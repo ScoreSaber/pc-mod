@@ -1,6 +1,5 @@
 using ScoreSaber.Core.Api;
 using ScoreSaber.Features.Leaderboards.Domain;
-using ScoreSaber.Features.Replays;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,7 +27,7 @@ namespace ScoreSaber.Features.Replays.Services {
             }
 
             if (scoreMap.HasLocalReplay) {
-                byte[] replay = _replayStorageService.ReadLocalReplay(scoreMap.Parent.BeatmapLevel, scoreMap.Parent.BeatmapKey, scoreMap);
+                byte[] replay = _replayStorageService.ReadLocalReplay(scoreMap.Score.Player.Id, scoreMap.Parent.SongHash, scoreMap.Parent.BeatmapLevel, scoreMap.Parent.BeatmapKey);
                 if (replay != null) {
                     return replay;
                 }

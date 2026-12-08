@@ -5,7 +5,6 @@ namespace ScoreSaber.Core.Presentation {
     internal static class PlayerPresentation {
         private const string Denyah = "76561198064659288";
         private const string CyanSnow = "76561198019856958";
-        private const string Williums = "76561198182060577";
         private const string Umbranox = "76561198283584459";
         private const string Woops = "76561198077062414";
         private const string Jones = "76561198066901156";
@@ -21,14 +20,6 @@ namespace ScoreSaber.Core.Presentation {
 
         internal static bool UsesFurryFont(string playerId) {
             return playerId == CyanSnow;
-        }
-
-        internal static bool UsesWilliumsPanel(string playerId) {
-            return playerId == Williums;
-        }
-
-        internal static bool UsesDenyahPanel(string playerId) {
-            return playerId == Denyah;
         }
 
         internal static Tuple<string, string> GetCrownDetails(string playerId) {

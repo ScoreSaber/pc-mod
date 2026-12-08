@@ -15,6 +15,7 @@ namespace ScoreSaber.Features.ScoreSubmission.Services {
         private readonly GameSessionService _gameSessionService;
         private readonly ReplayService _replayService;
         private readonly ReplayStorageService _replayStorageService;
+        private readonly RecentReplayCache _recentReplayCache;
         private readonly ScoreUploadPayloadBuilder _payloadBuilder;
         private readonly IScoreSaberApiClient _apiClient;
 
@@ -22,23 +23,25 @@ namespace ScoreSaber.Features.ScoreSubmission.Services {
             GameSessionService gameSessionService,
             ReplayService replayService,
             ReplayStorageService replayStorageService,
+            RecentReplayCache recentReplayCache,
             ScoreUploadPayloadBuilder payloadBuilder,
             IScoreSaberApiClient apiClient) {
             _gameSessionService = gameSessionService;
             _replayService = replayService;
             _replayStorageService = replayStorageService;
+            _recentReplayCache = recentReplayCache;
             _payloadBuilder = payloadBuilder;
             _apiClient = apiClient;
         }
 
-        internal async Task<ScoreUploadResult> SubmitScore(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, LevelCompletionResults results, float playOutcomeTime, ScoreSaberPlayOutcome? playOutcomeOverride, bool saveLocalReplay, Action<ScoreSubmissionStatus> statusChanged, bool forceAuthenticationRefresh, bool notifyAuthenticationStatus, CancellationToken cancellationToken) {
+        internal async Task<ScoreUploadResult> SubmitScore(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, LevelCompletionResults results, float playOutcomeTime, ScoreSaberPlayOutcome? playOutcomeOverride, bool saveLocalReplay, Action<ScoreSubmissionStatus> statusChanged) {
             Report(statusChanged, ScoreUploadStatus.Packaging, "Packaging score...");
             ReplaySerializationResult replay = await WriteSerializedReplay(statusChanged);
             if (replay == null || replay.Replay == null) {
                 return Error("Failed to upload (failed to serialize replay)");
             }
 
-            if (!await EnsureScoreUploadSession(forceAuthenticationRefresh, notifyAuthenticationStatus, cancellationToken)) {
+            if (!await EnsureScoreUploadSession()) {
                 return Error("ScoreSaber is not authenticated");
             }
 
@@ -46,20 +49,18 @@ namespace ScoreSaber.Features.ScoreSubmission.Services {
             ScoreUploadPayload payload = _payloadBuilder.Build(beatmapLevel, beatmapKey, results, _gameSessionService.LocalPlayerInfo, outcomeTime, playOutcomeOverride);
 
             Plugin.Log.Debug($"Upload payload size: data={payload.EncryptedScoreData.Length} chars, replay={replay.Replay.Length} bytes");
-            ScoreUploadResult result = await UploadWithRetries(payload.EncryptedScoreData, payload.ScoreData.InfoHash, replay.Replay, statusChanged, notifyAuthenticationStatus, cancellationToken);
-            if (result.Success && saveLocalReplay) {
-                _replayStorageService.SaveLocalReplay(payload.ScoreData, beatmapKey, replay.Replay);
+            ScoreUploadResult result = await UploadWithRetries(payload.EncryptedScoreData, payload.ScoreData.InfoHash, replay.Replay, statusChanged);
+            if (result.Success) {
+                _recentReplayCache.Save(payload.ScoreData, replay.Replay);
+                if (saveLocalReplay) {
+                    _replayStorageService.SaveLocalReplay(payload.ScoreData, beatmapKey, replay.Replay);
+                }
             }
 
             return result;
         }
 
         internal void DiscardReplay() => _replayService.DiscardReplay();
-
-        internal Task WriteReplayOnly(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, LevelCompletionResults results, float playOutcomeTime) {
-            _replayService.DiscardReplay();
-            return Task.CompletedTask;
-        }
 
         private async Task<ReplaySerializationResult> WriteSerializedReplay(Action<ScoreSubmissionStatus> statusChanged) {
             Report(statusChanged, ScoreUploadStatus.Packaging, "Packaging replay...");
@@ -74,25 +75,25 @@ namespace ScoreSaber.Features.ScoreSubmission.Services {
 
         private static float GetPlayOutcomeTime(LevelCompletionResults results, float playOutcomeTime, float recordedFailTime) => results.levelEndStateType == LevelCompletionResults.LevelEndStateType.Failed && recordedFailTime > 0f ? recordedFailTime : playOutcomeTime;
 
-        private async Task<ScoreUploadResult> UploadWithRetries(string uploadData, string uploadVersionHash, byte[] replay, Action<ScoreSubmissionStatus> statusChanged, bool notifyAuthenticationStatus, CancellationToken cancellationToken) {
+        private async Task<ScoreUploadResult> UploadWithRetries(string uploadData, string uploadVersionHash, byte[] replay, Action<ScoreSubmissionStatus> statusChanged) {
             for (int attempt = 1; attempt <= MaxUploadAttempts; attempt++) {
                 Report(statusChanged, ScoreUploadStatus.Uploading, "Uploading score...");
                 Plugin.Log.Info("Attempting score upload...");
 
-                ScoreUploadResult result = await _apiClient.UploadScore(_gameSessionService.GameSession, uploadData, uploadVersionHash, replay, cancellationToken);
+                ScoreUploadResult result = await _apiClient.UploadScore(_gameSessionService.GameSession, uploadData, uploadVersionHash, replay, CancellationToken.None);
                 if (result.Success) {
                     return result;
                 }
 
-                Plugin.Log.Error($"Failed to upload score: {result.Message}");
                 if (attempt < MaxUploadAttempts && IsRetryable(result)) {
                     if (RequiresAuthenticationRefresh(result) && !_gameSessionService.CanUseUploadProtocolV2) {
                         return result;
                     }
 
+                    Plugin.Log.Warn($"Score upload attempt {attempt} failed, retrying: {result.Message}");
                     Report(statusChanged, ScoreUploadStatus.Retrying, $"Failed, attempting again ({attempt} of {MaxUploadAttempts} tries...)");
-                    await Task.Delay(1000, cancellationToken);
-                    if (RequiresAuthenticationRefresh(result) && !await RefreshUploadTrust(cancellationToken)) {
+                    await Task.Delay(1000, CancellationToken.None);
+                    if (RequiresAuthenticationRefresh(result) && !await RefreshUploadTrust()) {
                         return result;
                     }
                     continue;
@@ -104,21 +105,19 @@ namespace ScoreSaber.Features.ScoreSubmission.Services {
             return Error("Failed to upload score");
         }
 
-        private Task<bool> EnsureScoreUploadSession(bool forceAuthenticationRefresh, bool notifyAuthenticationStatus, CancellationToken cancellationToken) {
+        private Task<bool> EnsureScoreUploadSession() {
             if (!_gameSessionService.CanUseUploadProtocolV2) {
-                return _gameSessionService.EnsureAuthenticated(forceAuthenticationRefresh, cancellationToken, notifyAuthenticationStatus);
+                return _gameSessionService.EnsureAuthenticated(false, CancellationToken.None, false);
             }
 
-            if (!_gameSessionService.HasAuthenticatedSession ||
-                forceAuthenticationRefresh ||
-                !_gameSessionService.GameSession.UsesUploadProtocolV2) {
-                return _gameSessionService.EnsureAuthenticated(forceAuthenticationRefresh || _gameSessionService.HasAuthenticatedSession, cancellationToken, notifyAuthenticationStatus);
+            if (!_gameSessionService.HasAuthenticatedSession || !_gameSessionService.GameSession.UsesUploadProtocolV2) {
+                return _gameSessionService.EnsureAuthenticated(_gameSessionService.HasAuthenticatedSession, CancellationToken.None, false);
             }
 
             return Task.FromResult(true);
         }
 
-        private Task<bool> RefreshUploadTrust(CancellationToken cancellationToken) => _gameSessionService.CanUseUploadProtocolV2 ? _gameSessionService.RefreshUploadTrust(cancellationToken) : Task.FromResult(false);
+        private Task<bool> RefreshUploadTrust() => _gameSessionService.CanUseUploadProtocolV2 ? _gameSessionService.RefreshUploadTrust(CancellationToken.None) : Task.FromResult(false);
 
         private static bool IsRetryable(ScoreUploadResult result) {
             int statusCode = result?.Error?.StatusCode ?? 0;
@@ -148,7 +147,6 @@ namespace ScoreSaber.Features.ScoreSubmission.Services {
         private static ScoreUploadResult Error(string message) {
             return new ScoreUploadResult {
                 Status = ScoreUploadStatus.Error,
-                Success = false,
                 Message = message,
                 Error = ScoreSaberApiError.FromMessage(message)
             };

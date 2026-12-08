@@ -12,7 +12,7 @@ namespace ScoreSaber.Features.ScoreSubmission.Domain {
 
     internal class ScoreUploadResult {
         internal ScoreUploadStatus Status { get; set; }
-        internal bool Success { get; set; }
+        internal bool Success => Status == ScoreUploadStatus.Success;
         internal string Message { get; set; } = string.Empty;
         internal ScoreSaberApiError Error { get; set; }
     }

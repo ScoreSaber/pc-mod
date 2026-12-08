@@ -14,13 +14,11 @@ namespace ScoreSaber.Features.Replays.Installers {
 
         public override void InstallBindings() {
 
-            if (_replayState.IsPlaybackEnabled && !_replayState.IsLegacyReplay && !_fpfcSettings.Enabled) {
+            if (_replayState.Playback == ReplayPlayback.Modern && !_fpfcSettings.Enabled) {
                 Container.BindInterfacesTo<ImberManager>().AsSingle();
-                Container.BindInterfacesAndSelfTo<ImberScrubber>().AsSingle();
-                Container.BindInterfacesAndSelfTo<ImberSpecsReporter>().AsSingle();
                 Container.BindInterfacesAndSelfTo<ImberUIPositionController>().AsSingle();
-                Container.Bind<MainImberPanelView>().FromNewComponentAsViewController().AsSingle();
-                Container.Bind(typeof(ITickable), typeof(SpectateAreaController)).To<SpectateAreaController>().AsSingle();
+                Container.Bind<ReplayHandPanel>().FromNewComponentAsViewController().AsSingle();
+                Container.BindInterfacesAndSelfTo<SpectateAreaController>().AsSingle();
             }
         }
     }

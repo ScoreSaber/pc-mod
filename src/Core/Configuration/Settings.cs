@@ -1,16 +1,22 @@
 ﻿using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace ScoreSaber.Core.Configuration {
     internal class Settings {
-        public bool hideReplayUI = false;
+        public bool pinDesktopReplayUI { get; set; } = false;
 
         public int fileVersion { get; set; }
         public bool disableScoreSaber { get; set; }
         public bool showLocalPlayerRank { get; set; }
-        public bool showScorePP { get; set; }
+        [JsonProperty(ItemConverterType = typeof(StringEnumConverter))]
+        public HashSet<LeaderboardElement> hiddenLeaderboardElements { get; set; }
+        private bool? _legacyShowScorePP;
+        [JsonProperty("showScorePP")]
+        private bool? legacyShowScorePP { set => _legacyShowScorePP = value; }
         public bool showStatusText { get; set; }
+        public string dismissedUpdateVersion { get; set; }
         public bool saveLocalReplays { get; set; }
         public bool enableCountryLeaderboards { get; set; }
         public string locationFilterMode { get; set; }
@@ -20,9 +26,18 @@ namespace ScoreSaber.Core.Configuration {
         public bool shareHsvProfiles { get; set; } = false;
         public bool publicLivePresenceOptOut { get; set; } = false;
         public bool liveChatOverlayEnabled { get; set; } = true;
+        public bool liveChatOverlayAlwaysShow { get; set; } = false;
         public bool liveChatOverlayGameplayEnabled { get; set; } = true;
         public float liveChatOverlayScale { get; set; } = 1.15f;
         public float liveChatOverlayTextScale { get; set; } = 1.25f;
+        public bool liveChatOverlayLocked { get; set; } = false;
+        public bool hasCustomLiveChatOverlayPose { get; set; } = false;
+        public float liveChatOverlayPosX { get; set; }
+        public float liveChatOverlayPosY { get; set; }
+        public float liveChatOverlayPosZ { get; set; }
+        public float liveChatOverlayRotX { get; set; }
+        public float liveChatOverlayRotY { get; set; }
+        public float liveChatOverlayRotZ { get; set; }
         public float replayCameraFOV { get; set; }
         public float replayCameraXOffset { get; set; }
         public float replayCameraYOffset { get; set; }
@@ -33,18 +48,18 @@ namespace ScoreSaber.Core.Configuration {
         public bool enableReplayFrameRenderer { get; set; }
         public string replayFramePath { get; set; }
         public bool hideNAScoresFromLeaderboard { get; set; }
-        public bool hasClickedScoreSaberLogo { get; set; }
         public bool hasOpenedReplayUI { get; set; }
         public bool leftHandedReplayUI { get; set; }
         public bool lockedReplayUIMode { get; set; }
         public List<SpectatorPoseRoot> spectatorPositions { get; set; }
 
         public void SetDefaults() {
-
+            pinDesktopReplayUI = false;
             disableScoreSaber = false;
             showLocalPlayerRank = true;
-            showScorePP = true;
+            hiddenLeaderboardElements = DefaultHiddenLeaderboardElements();
             showStatusText = true;
+            dismissedUpdateVersion = null;
             saveLocalReplays = true;
             enableCountryLeaderboards = true;
             locationFilterMode = "Country";
@@ -54,9 +69,18 @@ namespace ScoreSaber.Core.Configuration {
             shareHsvProfiles = false;
             publicLivePresenceOptOut = false;
             liveChatOverlayEnabled = true;
+            liveChatOverlayAlwaysShow = false;
             liveChatOverlayGameplayEnabled = true;
             liveChatOverlayScale = 1.15f;
             liveChatOverlayTextScale = 1.25f;
+            liveChatOverlayLocked = false;
+            hasCustomLiveChatOverlayPose = false;
+            liveChatOverlayPosX = 0f;
+            liveChatOverlayPosY = 0f;
+            liveChatOverlayPosZ = 0f;
+            liveChatOverlayRotX = 0f;
+            liveChatOverlayRotY = 0f;
+            liveChatOverlayRotZ = 0f;
             replayCameraFOV = 70f;
             replayCameraXOffset = 0.0f;
             replayCameraYOffset = 0.0f;
@@ -67,12 +91,35 @@ namespace ScoreSaber.Core.Configuration {
             enableReplayFrameRenderer = false;
             replayFramePath = "Z:\\Example\\Directory\\";
             hideNAScoresFromLeaderboard = false;
-            hasClickedScoreSaberLogo = false;
             hasOpenedReplayUI = false;
             leftHandedReplayUI = false;
             lockedReplayUIMode = false;
             SetDefaultSpectatorPositions();
         }
+
+        internal bool Migrate() {
+            bool migrated = false;
+            if (hiddenLeaderboardElements == null) {
+                hiddenLeaderboardElements = DefaultHiddenLeaderboardElements();
+                if (_legacyShowScorePP == false) {
+                    hiddenLeaderboardElements.Add(LeaderboardElement.PP);
+                }
+                migrated = true;
+            }
+            if (spectatorPositions == null || spectatorPositions.Count == 0) {
+                SetDefaultSpectatorPositions();
+            }
+            if (string.IsNullOrEmpty(locationFilterMode)) {
+                locationFilterMode = "Country";
+            }
+
+            return migrated;
+        }
+
+        internal bool Shows(LeaderboardElement element) => !hiddenLeaderboardElements.Contains(element);
+
+        private static HashSet<LeaderboardElement> DefaultHiddenLeaderboardElements() =>
+            new HashSet<LeaderboardElement> { LeaderboardElement.Score, LeaderboardElement.ProfileFollowers, LeaderboardElement.ProfileBadges };
 
         public void SetDefaultSpectatorPositions() {
 
@@ -114,5 +161,21 @@ namespace ScoreSaber.Core.Configuration {
                 return new Vector3(x, y, z);
             }
         }
+    }
+
+    internal enum LeaderboardElement {
+        Flags,
+        Avatars,
+        Devices,
+        Accuracy,
+        PP,
+        Combo,
+        PersonalBest,
+        StatusChip,
+        ProfileFollowers,
+        ProfileRanks,
+        ProfileDevices,
+        ProfileBadges,
+        Score
     }
 }

@@ -9,22 +9,17 @@ using ScoreSaber.Features.Replays;
 using ScoreSaber.Features.ScoreSubmission.Domain;
 using ScoreSaber.Features.ScoreSubmission.Services;
 using System;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using UnityEngine;
 using Zenject;
 
 namespace ScoreSaber.Features.ScoreSubmission {
     internal interface IScoreSubmissionStatusSource {
-        bool IsUploading { get; }
         event Action<ScoreSubmissionStatus> StatusChanged;
     }
 
     internal class ScoreSubmissionController : IInitializable, IDisposable, IScoreSubmissionStatusSource {
         public event Action<ScoreSubmissionStatus> StatusChanged;
-
-        public bool IsUploading { get; private set; }
 
         private readonly ScoreSubmissionWorkflow _submissionWorkflow;
         private readonly ScoreSubmissionService _scoreSubmissionService;
@@ -33,9 +28,10 @@ namespace ScoreSaber.Features.ScoreSubmission {
         private readonly ReplayState _replayState;
         private readonly LiveReplayStreamingService _liveReplayStreamingService;
         private readonly CompeteGameplayState _competeGameplayState;
+        private readonly PracticeViewController _practiceViewController;
         private int _visibleUploadCount;
 
-        public ScoreSubmissionController(ScoreSubmissionWorkflow submissionWorkflow, ScoreSubmissionService scoreSubmissionService, LeaderboardPlayerScoreCache playerScoreCache, GameSessionService gameSessionService, ReplayState replayState, LiveReplayStreamingService liveReplayStreamingService, CompeteGameplayState competeGameplayState) {
+        public ScoreSubmissionController(ScoreSubmissionWorkflow submissionWorkflow, ScoreSubmissionService scoreSubmissionService, LeaderboardPlayerScoreCache playerScoreCache, GameSessionService gameSessionService, ReplayState replayState, LiveReplayStreamingService liveReplayStreamingService, CompeteGameplayState competeGameplayState, [InjectOptional] PracticeViewController practiceViewController) {
             _submissionWorkflow = submissionWorkflow;
             _scoreSubmissionService = scoreSubmissionService;
             _playerScoreCache = playerScoreCache;
@@ -43,6 +39,7 @@ namespace ScoreSaber.Features.ScoreSubmission {
             _replayState = replayState;
             _liveReplayStreamingService = liveReplayStreamingService;
             _competeGameplayState = competeGameplayState;
+            _practiceViewController = practiceViewController;
             Plugin.Log.Debug("Upload service setup!");
         }
 
@@ -51,7 +48,7 @@ namespace ScoreSaber.Features.ScoreSubmission {
         }
 
         private void HandleStandardLevelFinished(StandardLevelScenesTransitionSetupData transition, LevelCompletionResults results) {
-            HandleLevelFinished(new ScoreSubmissionRequest(transition.gameMode, transition.GetBeatmapLevel(), transition.GetBeatmapKey(), results, transition.practiceSettings != null, GetCurrentSongTime()));
+            HandleLevelFinished(new ScoreSubmissionRequest(transition.gameMode, transition.GetBeatmapLevel(), transition.GetBeatmapKey(), results, transition.practiceSettings != null, results.endSongTime));
         }
 
         private void HandleMultiplayerLevelFinished(MultiplayerLevelScenesTransitionSetupData transition, MultiplayerResultsData resultsData) {
@@ -68,37 +65,31 @@ namespace ScoreSaber.Features.ScoreSubmission {
                 return;
             }
 
-            HandleLevelFinished(new ScoreSubmissionRequest(transition.gameMode, transition.GetBeatmapLevel(), transition.GetBeatmapKey(), multiplayerResults.levelCompletionResults, false, GetCurrentSongTime()));
+            HandleLevelFinished(new ScoreSubmissionRequest(transition.gameMode, transition.GetBeatmapLevel(), transition.GetBeatmapKey(), multiplayerResults.levelCompletionResults, false, multiplayerResults.levelCompletionResults.endSongTime));
         }
 
         private void HandleLevelFinished(ScoreSubmissionRequest request) {
             try {
                 ScoreSaberPlayOutcome? playOutcomeOverride = GetPlayOutcomeOverride(request);
                 _liveReplayStreamingService.Complete(request.Results, request.PlayOutcomeTime, playOutcomeOverride);
-                ScoreSubmissionDecision decision = Decide(request, playOutcomeOverride);
-                Plugin.Log.Debug($"Score submission decision: {decision.Action} {decision.Reason}");
-
-                switch (decision.Action) {
-                    case ScoreSubmissionAction.Ignore:
-                        _submissionWorkflow.DiscardReplay();
-                        return;
-                    case ScoreSubmissionAction.WriteReplayOnly:
-                        WriteReplayOnly(request);
-                        return;
-                    case ScoreSubmissionAction.SubmitScore:
-                        SubmitScore(request, decision.Visibility, playOutcomeOverride).RunTask();
-                        return;
+                if (!TryDecideSubmission(request, playOutcomeOverride, out bool showStatus, out string reason)) {
+                    Plugin.Log.Debug($"Score submission decision: Ignore {reason}");
+                    _submissionWorkflow.DiscardReplay();
+                    return;
                 }
+
+                Plugin.Log.Debug($"Score submission decision: SubmitScore {reason}");
+                SubmitScore(request, showStatus, playOutcomeOverride).RunTask();
             } catch (Exception ex) {
                 Report(ScoreUploadStatus.Error, "Failed to upload score, error written to log.");
                 Plugin.Log.Error($"Failed to upload score: {ex}");
             }
         }
 
-        private async Task SubmitScore(ScoreSubmissionRequest request, ScoreSubmissionVisibility visibility, ScoreSaberPlayOutcome? playOutcomeOverride) {
-            bool visibleUpload = visibility == ScoreSubmissionVisibility.Visible && ShouldShowUploadStatus(request);
+        private async Task SubmitScore(ScoreSubmissionRequest request, bool showStatus, ScoreSaberPlayOutcome? playOutcomeOverride) {
+            bool visibleUpload = showStatus && ShouldShowUploadStatus(request);
             if (visibleUpload) {
-                IsUploading = Interlocked.Increment(ref _visibleUploadCount) > 0;
+                Interlocked.Increment(ref _visibleUploadCount);
             }
 
             try {
@@ -109,19 +100,16 @@ namespace ScoreSaber.Features.ScoreSubmission {
                     request.PlayOutcomeTime,
                     playOutcomeOverride,
                     visibleUpload,
-                    visibleUpload ? Emit : (Action<ScoreSubmissionStatus>)null,
-                    false,
-                    false,
-                    CancellationToken.None);
+                    visibleUpload ? Emit : (Action<ScoreSubmissionStatus>)null);
 
                 if (result.Success) {
                     Plugin.Log.Info("Score uploaded!");
+                } else {
+                    Plugin.Log.Error($"Failed to upload score: {result.Message}");
                 }
+
                 if (visibleUpload) {
                     Emit(ScoreSubmissionStatus.FromResult(result));
-                }
-                if (!result.Success) {
-                    Plugin.Log.Error($"Failed to upload score: {result.Message}");
                 }
             } catch (Exception ex) {
                 if (visibleUpload) {
@@ -129,13 +117,8 @@ namespace ScoreSaber.Features.ScoreSubmission {
                 }
                 Plugin.Log.Error($"Failed to upload score: {ex}");
             } finally {
-                if (visibleUpload) {
-                    int remainingVisibleUploads = Interlocked.Decrement(ref _visibleUploadCount);
-                    if (remainingVisibleUploads <= 0) {
-                        _visibleUploadCount = 0;
-                        IsUploading = false;
-                        Report(ScoreUploadStatus.Done, string.Empty);
-                    }
+                if (visibleUpload && Interlocked.Decrement(ref _visibleUploadCount) == 0) {
+                    Report(ScoreUploadStatus.Done, string.Empty);
                 }
             }
         }
@@ -168,59 +151,67 @@ namespace ScoreSaber.Features.ScoreSubmission {
 
         private string GetPlayerId() => _gameSessionService.GameSession != null ? _gameSessionService.GameSession.PlayerId : _gameSessionService.LocalPlayerInfo != null ? _gameSessionService.LocalPlayerInfo.playerId : string.Empty;
 
-        private void WriteReplayOnly(ScoreSubmissionRequest request) => _submissionWorkflow.WriteReplayOnly(request.BeatmapLevel, request.BeatmapKey, request.Results, request.PlayOutcomeTime).RunTask();
-
         private void Report(ScoreUploadStatus status, string statusText) => Emit(ScoreSubmissionStatus.Progress(status, statusText));
 
         private void Emit(ScoreSubmissionStatus status) => StatusChanged?.Invoke(status);
 
-        private ScoreSubmissionDecision Decide(ScoreSubmissionRequest request, ScoreSaberPlayOutcome? playOutcomeOverride) {
+        private bool TryDecideSubmission(ScoreSubmissionRequest request, ScoreSaberPlayOutcome? playOutcomeOverride, out bool showStatus, out string reason) {
+            showStatus = false;
+
             if (_replayState.IsPlaybackEnabled) {
-                return ScoreSubmissionDecision.Ignore("replay playback is active");
+                reason = "replay playback is active";
+                return false;
             }
 
             if (request.GameMode != "Solo" && request.GameMode != "Multiplayer") {
-                return ScoreSubmissionDecision.Ignore("unsupported game mode");
+                reason = "unsupported game mode";
+                return false;
             }
 
             if (!ScoreSaberBeatmapKey.IsSupported(request.BeatmapKey)) {
-                return ScoreSubmissionDecision.Ignore("unsupported or WIP ScoreSaber level id");
+                reason = "unsupported or WIP ScoreSaber level id";
+                return false;
             }
 
-            if (request.Practicing || IsPracticeViewActive()) {
-                return ScoreSubmissionDecision.WriteReplayOnly("practice run");
+            if (request.Practicing || (_practiceViewController != null && _practiceViewController.isInViewControllerHierarchy)) {
+                reason = "practice run";
+                return false;
             }
 
             if (request.Results.multipliedScore <= 0) {
-                return ScoreSubmissionDecision.Ignore("score is 0, server would reject it");
+                reason = "score is 0, server would reject it";
+                return false;
             }
 
-            if (playOutcomeOverride.HasValue && playOutcomeOverride.Value == ScoreSaberPlayOutcome.Quit) {
-                return ScoreSubmissionDecision.SubmitScore(ScoreSubmissionVisibility.Silent, "live map was stopped by host");
+            if (playOutcomeOverride == ScoreSaberPlayOutcome.Quit) {
+                reason = "live map was stopped by host";
+                return true;
             }
 
             if (request.Results.levelEndStateType == LevelCompletionResults.LevelEndStateType.Failed) {
-                return ScoreSubmissionDecision.SubmitScore(ScoreSubmissionVisibility.Silent, "level failed");
+                reason = "level failed";
+                return true;
             }
 
             if (request.Results.levelEndAction == LevelCompletionResults.LevelEndAction.Restart) {
-                return ScoreSubmissionDecision.SubmitScore(ScoreSubmissionVisibility.Silent, "level was restarted");
+                reason = "level was restarted";
+                return true;
             }
 
             if (request.Results.levelEndAction == LevelCompletionResults.LevelEndAction.Quit) {
-                return ScoreSubmissionDecision.SubmitScore(ScoreSubmissionVisibility.Silent, "level was quit");
+                reason = "level was quit";
+                return true;
             }
 
             if (request.Results.levelEndStateType != LevelCompletionResults.LevelEndStateType.Cleared) {
-                return ScoreSubmissionDecision.WriteReplayOnly($"level was not cleared ({request.Results.levelEndStateType}, {request.Results.levelEndAction})");
+                reason = $"level was not cleared ({request.Results.levelEndStateType}, {request.Results.levelEndAction})";
+                return false;
             }
 
-            return ScoreSubmissionDecision.SubmitScore(ScoreSubmissionVisibility.Visible, "level cleared");
+            showStatus = true;
+            reason = "level cleared";
+            return true;
         }
-
-        private static bool IsPracticeViewActive() => Resources.FindObjectsOfTypeAll<PracticeViewController>().FirstOrDefault()?.isInViewControllerHierarchy ?? false;
-
-        private static float GetCurrentSongTime() => Resources.FindObjectsOfTypeAll<AudioTimeSyncController>().FirstOrDefault()?.songTime ?? 0f;
 
         private ScoreSaberPlayOutcome? GetPlayOutcomeOverride(ScoreSubmissionRequest request) {
             string songHash;
@@ -237,7 +228,7 @@ namespace ScoreSaber.Features.ScoreSubmission {
         }
     }
 
-    internal class ScoreSubmissionRequest {
+    internal readonly struct ScoreSubmissionRequest {
         internal ScoreSubmissionRequest(string gameMode, BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, LevelCompletionResults results, bool practicing, float playOutcomeTime) {
             GameMode = gameMode;
             BeatmapLevel = beatmapLevel;
@@ -253,34 +244,5 @@ namespace ScoreSaber.Features.ScoreSubmission {
         internal LevelCompletionResults Results { get; }
         internal bool Practicing { get; }
         internal float PlayOutcomeTime { get; }
-    }
-
-    internal enum ScoreSubmissionAction {
-        Ignore,
-        WriteReplayOnly,
-        SubmitScore
-    }
-
-    internal enum ScoreSubmissionVisibility {
-        Visible,
-        Silent
-    }
-
-    internal class ScoreSubmissionDecision {
-        private ScoreSubmissionDecision(ScoreSubmissionAction action, string reason, ScoreSubmissionVisibility visibility) {
-            Action = action;
-            Reason = reason ?? string.Empty;
-            Visibility = visibility;
-        }
-
-        internal ScoreSubmissionAction Action { get; }
-        internal string Reason { get; }
-        internal ScoreSubmissionVisibility Visibility { get; }
-
-        internal static ScoreSubmissionDecision Ignore(string reason) => new ScoreSubmissionDecision(ScoreSubmissionAction.Ignore, reason, ScoreSubmissionVisibility.Silent);
-
-        internal static ScoreSubmissionDecision WriteReplayOnly(string reason) => new ScoreSubmissionDecision(ScoreSubmissionAction.WriteReplayOnly, reason, ScoreSubmissionVisibility.Silent);
-
-        internal static ScoreSubmissionDecision SubmitScore(ScoreSubmissionVisibility visibility, string reason) => new ScoreSubmissionDecision(ScoreSubmissionAction.SubmitScore, reason, visibility);
     }
 }

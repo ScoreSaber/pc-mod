@@ -7,6 +7,7 @@ namespace ScoreSaber.Features.Replays {
         public override void InstallBindings() {
             Container.Bind<ReplayLoader>().AsSingle().NonLazy();
             Container.Bind<ReplayStorageService>().AsSingle();
+            Container.Bind<RecentReplayCache>().AsSingle();
             Container.Bind<ReplayQueryService>().AsSingle();
             Container.BindInterfacesTo<ResultsViewReplayButtonController>().AsSingle();
             Container.BindInterfacesTo<ReplayXrEventHandler>().AsSingle().NonLazy();

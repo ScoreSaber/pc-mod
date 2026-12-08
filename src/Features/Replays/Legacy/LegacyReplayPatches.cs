@@ -23,7 +23,7 @@ namespace ScoreSaber.Patches {
         [AffinityPrefix]
         void PatchNoteWasCut(NoteController noteController) {
 
-            if (_replayState.IsPlaybackEnabled && _replayState.IsLegacyReplay) {
+            if (_replayState.Playback == ReplayPlayback.Legacy) {
                 NoteData noteData = noteController.noteData;
                 if (noteData.colorType != ColorType.None) {
                     _legacyReplayPlayer.cutOrMissedNotes++;
@@ -35,7 +35,7 @@ namespace ScoreSaber.Patches {
         [AffinityPrefix]
         bool PatchNoteWasMissed(NoteController noteController) {
 
-            if (_replayState.IsPlaybackEnabled && _replayState.IsLegacyReplay) {
+            if (_replayState.Playback == ReplayPlayback.Legacy) {
                 NoteData noteData = noteController.noteData;
                 if (noteData.colorType != ColorType.None) {
                     _legacyReplayPlayer.cutOrMissedNotes++;
@@ -49,7 +49,7 @@ namespace ScoreSaber.Patches {
         [AffinityPrefix]
         bool PatchMissedNoteEffectSpawnerHandleNoteWasMissed() {
 
-            if (_replayState.IsPlaybackEnabled && _replayState.IsLegacyReplay) {
+            if (_replayState.Playback == ReplayPlayback.Legacy) {
                 return _legacyReplayPlayer.IsRealMiss();
             }
 
@@ -60,7 +60,7 @@ namespace ScoreSaber.Patches {
         [AffinityPrefix]
         bool PatchSpawnFlyingSprite() {
 
-            if (_replayState.IsPlaybackEnabled && _replayState.IsLegacyReplay) {
+            if (_replayState.Playback == ReplayPlayback.Legacy) {
                 return _legacyReplayPlayer.IsRealMiss();
             }
 

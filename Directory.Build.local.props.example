@@ -59,7 +59,6 @@
   <PropertyGroup>
     <ScoreSaberWebsiteBaseUrl>https://scoresaber.com</ScoreSaberWebsiteBaseUrl>
     <ScoreSaberApiBaseUrl>https://api.scoresaber.local</ScoreSaberApiBaseUrl>
-    <ScoreSaberCdnBaseUrl>https://cdn.scoresaber.com</ScoreSaberCdnBaseUrl>
   </PropertyGroup>
   -->
 

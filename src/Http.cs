@@ -61,37 +61,6 @@ namespace ScoreSaber {
             }
         }
 
-        internal async Task<byte[]> DownloadRawAsync(string url) {
-            using (UnityWebRequest request = UnityWebRequest.Get(url)) {
-                await SendHttpAsyncRequest(request);
-                if (request.IsConnectionError() || request.IsProtocolError()) {
-                    throw ThrowHttpException(request);
-                }
-
-                return request.downloadHandler.data;
-            }
-        }
-
-        internal async Task<string> GetAsync(string url) {
-            url = $"{options.baseURL}{url}";
-            using (UnityWebRequest request = UnityWebRequest.Get(url)) {
-                request.timeout = 5;
-                await SendHttpAsyncRequest(request);
-                if (request.IsConnectionError() || request.IsProtocolError()) {
-                    throw ThrowHttpException(request);
-                }
-
-                return Encoding.UTF8.GetString(request.downloadHandler.data);
-            }
-        }
-
-        internal async Task<byte[]> DownloadAsync(string url) {
-            url = $"{options.baseURL}{url}";
-            return await DownloadRawAsync(url);
-        }
-
-        internal Task<string> PostAsync(string url, WWWForm form) => PostAsync(url, form, null);
-
         internal async Task<string> PostAsync(string url, WWWForm form, IDictionary<string, string> headers) {
             url = $"{options.baseURL}{url}";
             using (UnityWebRequest request = UnityWebRequest.Post(url, form)) {
@@ -115,7 +84,6 @@ namespace ScoreSaber {
             string errorBody = request.downloadHandler.data == null ? string.Empty : Encoding.UTF8.GetString(request.downloadHandler.data);
             return new HttpErrorException(
                 request.IsConnectionError(),
-                request.IsProtocolError(),
                 (int)request.responseCode,
                 errorBody
             );
@@ -124,20 +92,16 @@ namespace ScoreSaber {
 
     internal class HttpErrorException : Exception {
         internal bool isNetworkError { get; set; }
-        internal bool isHttpError { get; set; }
-        internal bool isScoreSaberError { get; set; }
         internal int statusCode { get; set; }
         internal string errorBody { get; set; }
         internal ScoreSaberError scoreSaberError { get; set; }
-        internal HttpErrorException(bool _isNetworkError, bool _isHttpError, int _statusCode, string _scoreSaberErrorMessage = "") {
+        internal HttpErrorException(bool _isNetworkError, int _statusCode, string _scoreSaberErrorMessage = "") {
             isNetworkError = _isNetworkError;
-            isHttpError = _isHttpError;
             statusCode = _statusCode;
             errorBody = _scoreSaberErrorMessage;
             if (_scoreSaberErrorMessage != string.Empty) {
                 try {
                     scoreSaberError = JsonConvert.DeserializeObject<ScoreSaberError>(_scoreSaberErrorMessage);
-                    isScoreSaberError = true;
                 } catch (Exception) { }
             }
         }

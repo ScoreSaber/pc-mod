@@ -22,7 +22,6 @@ namespace ScoreSaber.Features.Replays.Playback {
         private PlayerTransforms _playerTransforms;
         private Camera _spectatorCamera;
         private Camera _desktopCamera;
-        private bool _saberEnabled = true;
         private Vector3 _spectatorOffset;
 
         private bool initialFPFCState;
@@ -108,9 +107,6 @@ namespace ScoreSaber.Features.Replays.Playback {
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.H))
-                _saberEnabled = !_saberEnabled;
-
             while (audioTimeSyncController.songTime >= _poses[_nextIndex].Time) {
                 _nextIndex++;
 
@@ -129,21 +125,15 @@ namespace ScoreSaber.Features.Replays.Playback {
 
             var originParentTransform = _playerTransforms._originParentTransform;
 
-            if (_saberEnabled) {
+            _saberManager.leftSaber.OverridePositionAndRotation(
+                originParentTransform.TransformPoint(Vector3.Lerp(activePose.Left.Position.Convert(), nextPose.Left.Position.Convert(), lerpTime)),
+                originParentTransform.rotation * Quaternion.Lerp(activePose.Left.Rotation.Convert(), nextPose.Left.Rotation.Convert(), lerpTime)
+            );
 
-                _saberManager.leftSaber.OverridePositionAndRotation(
-                    originParentTransform.TransformPoint(Vector3.Lerp(activePose.Left.Position.Convert(), nextPose.Left.Position.Convert(), lerpTime)),
-                    originParentTransform.rotation * Quaternion.Lerp(activePose.Left.Rotation.Convert(), nextPose.Left.Rotation.Convert(), lerpTime)
-                );
-
-                _saberManager.rightSaber.OverridePositionAndRotation(
-                    originParentTransform.TransformPoint(Vector3.Lerp(activePose.Right.Position.Convert(), nextPose.Right.Position.Convert(), lerpTime)),
-                    originParentTransform.rotation * Quaternion.Lerp(activePose.Right.Rotation.Convert(), nextPose.Right.Rotation.Convert(), lerpTime)
-                );
-            } else {
-                _saberManager.leftSaber.OverridePositionAndRotation(Vector3.zero, new Quaternion(0, 0, 0, 0));
-                _saberManager.rightSaber.OverridePositionAndRotation(Vector3.zero, new Quaternion(0, 0, 0, 0));
-            }
+            _saberManager.rightSaber.OverridePositionAndRotation(
+                originParentTransform.TransformPoint(Vector3.Lerp(activePose.Right.Position.Convert(), nextPose.Right.Position.Convert(), lerpTime)),
+                originParentTransform.rotation * Quaternion.Lerp(activePose.Right.Rotation.Convert(), nextPose.Right.Rotation.Convert(), lerpTime)
+            );
 
 
             var pos = originParentTransform.TransformPoint(Vector3.Lerp(activePose.Head.Position.Convert(), nextPose.Head.Position.Convert(), lerpTime));

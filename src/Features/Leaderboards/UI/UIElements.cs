@@ -1,0 +1,249 @@
+using BeatSaberMarkupLanguage;
+using BeatSaberMarkupLanguage.Attributes;
+using BeatSaberMarkupLanguage.Components;
+using HMUI;
+using IPA.Utilities;
+using ScoreSaber.Core.Presentation;
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace ScoreSaber.Features.Leaderboards.UI {
+    internal static class UIElements {
+        internal const float DigitBaselineOffset = -0.088f;
+        private const float BlockerWidth = 860f;
+        private const float BlockerHeight = 600f;
+
+        private static readonly FieldAccessor<ModalView, GameObject>.Accessor ModalBlocker =
+            FieldAccessor<ModalView, GameObject>.GetAccessor("_blockerGO");
+
+        internal static RectTransform CreateRect(RectTransform parent, string name, Vector2 position, Vector2 size) {
+            var rectTransform = new GameObject(name, typeof(RectTransform)) { layer = 5 }.GetComponent<RectTransform>();
+            rectTransform.SetParent(parent, false);
+            rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            rectTransform.anchoredPosition = position;
+            rectTransform.sizeDelta = size;
+            return rectTransform;
+        }
+
+        internal static RectTransform CreateFreeRect(RectTransform stack, string name) {
+            RectTransform rect = CreateRect(stack, name, Vector2.zero, Vector2.zero);
+            Stretch(rect);
+            return rect;
+        }
+
+        internal static void Stretch(RectTransform rect, float inset = 0f) => Stretch(rect, inset, inset);
+
+        internal static void Stretch(RectTransform rect, float insetX, float insetY) {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(insetX, insetY);
+            rect.offsetMax = new Vector2(-insetX, -insetY);
+        }
+
+        internal static void PlayClickSound() {
+            if (BeatSaberUI.BasicUIAudioManager != null) {
+                BeatSaberUI.BasicUIAudioManager.HandleButtonClickEvent();
+            }
+        }
+
+        internal static void ShowModal(ModalView modal, bool animated = true, bool moveToCenter = true, int? minSortingOrder = null, Action position = null) {
+            if (modal == null) {
+                return;
+            }
+
+            if (modal.TryGetComponent(out PanelAnimation animation)) {
+                UnityEngine.Object.DestroyImmediate(animation);
+            }
+
+            modal.Show(animated, moveToCenter);
+            position?.Invoke();
+
+            GameObject blocker = ModalBlocker(ref modal);
+            if (blocker != null) {
+                var blockerRect = (RectTransform)blocker.transform;
+                blockerRect.anchorMin = new Vector2(0.5f, 0.5f);
+                blockerRect.anchorMax = new Vector2(0.5f, 0.5f);
+                blockerRect.pivot = new Vector2(0.5f, 0.5f);
+                blockerRect.anchoredPosition = Vector2.zero;
+                blockerRect.sizeDelta = new Vector2(BlockerWidth, BlockerHeight);
+            }
+
+            if (minSortingOrder is int order) {
+                Canvas modalCanvas = modal.GetComponent<Canvas>();
+                if (modalCanvas != null) {
+                    modalCanvas.overrideSorting = true;
+                    modalCanvas.sortingOrder = Math.Max(modalCanvas.sortingOrder, order);
+                    if (blocker != null && blocker.TryGetComponent(out Canvas blockerCanvas)) {
+                        blockerCanvas.overrideSorting = true;
+                        blockerCanvas.sortingOrder = modalCanvas.sortingOrder - 1;
+                    }
+                }
+            }
+        }
+
+        internal static ImageView CreateImage(RectTransform parent, string name, Vector2 position, Vector2 size) {
+            ImageView image = CreateRect(parent, name, position, size).gameObject.AddComponent<ImageView>();
+            image.material = Utilities.ImageResources.NoGlowMat;
+            image.sprite = Utilities.ImageResources.BlankSprite;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        internal static CurvedTextMeshPro CreateText(RectTransform parent, string name, Vector2 position, Vector2 size, float fontSize, TextAlignmentOptions alignment) {
+            CurvedTextMeshPro text = CurvedTextFactory.Create(parent, string.Empty, position);
+            text.name = name;
+            text.rectTransform.sizeDelta = size;
+            text.fontSize = fontSize;
+            text.color = LeaderboardStyle.Foreground;
+            text.alignment = alignment;
+            text.maxVisibleLines = 1;
+            text.SetWordWrapping(false);
+            text.raycastTarget = false;
+            return text;
+        }
+
+        internal static CurvedTextMeshPro CreateNumber(RectTransform parent, string name, Vector2 position, Vector2 size, float fontSize, TextAlignmentOptions alignment) =>
+            CreateText(parent, name, position + new Vector2(0f, fontSize * DigitBaselineOffset), size, fontSize, alignment);
+
+        internal static void FixTextSize(CurvedTextMeshPro text, float width, float height) {
+            LayoutElement layout = text.TryGetComponent(out LayoutElement existing) ? existing : text.gameObject.AddComponent<LayoutElement>();
+            layout.preferredWidth = width;
+            layout.preferredHeight = height;
+        }
+
+        internal static void AddCardBackground(RectTransform host, ScoreSaberUIMaterials materials, float radius) {
+            ImageView border = AddBackgroundLayer(host, "CardBorder", 0f);
+            ImageView fill = AddBackgroundLayer(host, "CardFill", 0f);
+            materials.ConfigureRoundedRect(fill, radius);
+            materials.ConfigureOutlinedRect(border, radius);
+            fill.color = LeaderboardStyle.Card;
+            border.color = LeaderboardStyle.Hairline;
+        }
+
+        internal static void AddPillBackground(RectTransform host, float height, ScoreSaberUIMaterials materials, Color accent) {
+            const float borderWidth = 0.2f;
+            ImageView fill = AddBackgroundLayer(host, "PillFill", borderWidth);
+            ImageView border = AddBackgroundLayer(host, "PillBorder", 0f);
+            materials.ConfigureRoundedRect(border, ScoreSaberUIMaterials.CapsuleRadius(height));
+            materials.ConfigureRoundedRect(fill, ScoreSaberUIMaterials.CapsuleRadius(height - borderWidth * 2f));
+            border.color = LeaderboardStyle.WithAlpha(accent, 0.55f);
+            fill.color = LeaderboardStyle.WithAlpha(Color.Lerp(LeaderboardStyle.Background, accent, 0.14f), 0.95f);
+        }
+
+        private static ImageView AddBackgroundLayer(RectTransform host, string name, float inset) {
+            ImageView layer = CreateImage(host, name, Vector2.zero, Vector2.zero);
+            Stretch(layer.rectTransform, inset);
+            layer.transform.SetAsFirstSibling();
+            layer.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            return layer;
+        }
+
+        internal static ImageView CreateDeviceImage(RectTransform parent, string name, Vector2 size) {
+            ImageView image = CreateImage(parent, name, Vector2.zero, size);
+            image.preserveAspect = true;
+            image.color = LeaderboardStyle.Muted;
+            image.raycastTarget = true;
+            BeatSaberUI.DiContainer.InstantiateComponent<HoverHint>(image.gameObject);
+            return image;
+        }
+
+        internal static ImageView CreateAvatar(RectTransform parent, Vector2 position, float size) {
+            ImageView avatar = CreateImage(parent, "Avatar", position, new Vector2(size, size));
+            Outline outline = avatar.gameObject.AddComponent<Outline>();
+            outline.effectColor = LeaderboardStyle.WithAlpha(LeaderboardStyle.Border, 0.8f);
+            outline.effectDistance = new Vector2(0.08f, -0.08f);
+            outline.useGraphicAlpha = false;
+            return avatar;
+        }
+    }
+
+    internal sealed class PointerTarget : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler {
+        internal Action Clicked { get; set; }
+        internal Action<bool> Hovered { get; set; }
+
+        public void OnPointerClick(PointerEventData eventData) => Clicked?.Invoke();
+
+        public void OnPointerEnter(PointerEventData eventData) => Hovered?.Invoke(true);
+
+        public void OnPointerExit(PointerEventData eventData) => Hovered?.Invoke(false);
+    }
+
+    internal sealed class StatCard {
+        [UIComponent("value")]
+        private readonly CurvedTextMeshPro _value = null;
+
+        internal StatCard(string label) => Label = label;
+
+        internal Component Card => _value.transform.parent;
+
+        [UIValue("label")]
+        private string Label { get; }
+
+        internal void Set(string value, Color? color = null) {
+            _value.text = value;
+            _value.color = color ?? LeaderboardStyle.Foreground;
+        }
+    }
+
+    internal sealed class StatChip {
+        private const float HorizontalPadding = 1.4f;
+
+        private readonly RectTransform _root;
+        private readonly ImageView _border;
+        private readonly ImageView _background;
+        private readonly CurvedTextMeshPro _text;
+        private readonly LayoutElement _layout;
+        private readonly float? _fixedWidth;
+
+        internal StatChip(RectTransform parent, string name, float height, float fontSize, ScoreSaberUIMaterials materials, float? width = null) {
+            _fixedWidth = width;
+            var size = new Vector2(width ?? height, height);
+            _root = UIElements.CreateRect(parent, name, Vector2.zero, size);
+            _layout = _root.gameObject.AddComponent<LayoutElement>();
+            _border = UIElements.CreateImage(_root, "Border", Vector2.zero, size);
+            _background = UIElements.CreateImage(_root, "Background", Vector2.zero, size);
+            UIElements.Stretch(_border.rectTransform);
+            UIElements.Stretch(_background.rectTransform, 0.24f);
+            materials.ConfigureRoundedRect(_border);
+            materials.ConfigureRoundedRect(_background, 0.66f);
+            _text = UIElements.CreateText(_root, "Text", Vector2.zero, size, fontSize, TextAlignmentOptions.Center);
+            UIElements.Stretch(_text.rectTransform);
+            _text.rectTransform.anchoredPosition = new Vector2(0f, fontSize * UIElements.DigitBaselineOffset);
+            _text.fontStyle = FontStyles.Bold;
+            SetSize(size);
+        }
+
+        internal float Width => _root.sizeDelta.x;
+
+        internal RectTransform Root => _root;
+
+        internal void SetLabelled(string label, string value, Color accent) =>
+            Set($"<color={LeaderboardStyle.MutedHex}>{label}</color>  {value}", accent, LeaderboardStyle.Foreground);
+
+        internal void SetPosition(Vector2 position) => _root.anchoredPosition = position;
+
+        internal void Set(string text, Color accent, Color? textColor = null) {
+            _text.text = text;
+            _text.color = textColor ?? accent;
+            _border.color = LeaderboardStyle.WithAlpha(accent, 0.82f);
+            _background.color = LeaderboardStyle.WithAlpha(Color.Lerp(LeaderboardStyle.Background, accent, 0.13f), 0.94f);
+            if (_fixedWidth == null) {
+                SetSize(new Vector2(_text.GetPreferredValues(text).x + HorizontalPadding * 2f, _root.sizeDelta.y));
+            }
+        }
+
+        internal void SetX(float x) => _root.anchoredPosition = new Vector2(x, _root.anchoredPosition.y);
+
+        internal void SetActive(bool active) => _root.gameObject.SetActive(active);
+
+        private void SetSize(Vector2 size) {
+            _root.sizeDelta = size;
+            _layout.preferredWidth = size.x;
+            _layout.preferredHeight = size.y;
+        }
+    }
+}

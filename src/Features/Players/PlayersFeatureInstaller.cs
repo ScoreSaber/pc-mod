@@ -10,7 +10,7 @@ namespace ScoreSaber.Features.Players {
             Container.Bind<PlayerProfileService>().AsSingle();
             Container.BindInterfacesAndSelfTo<LocalPlayerPanelSession>().AsSingle().NonLazy();
             Container.Bind<GlobalPlayerQueryService>().AsSingle();
-            Container.Bind<GlobalPlayerSession>().AsSingle();
+            Container.Bind<PlayerPlaysService>().AsSingle();
         }
     }
 }

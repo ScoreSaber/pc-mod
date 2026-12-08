@@ -1,4 +1,3 @@
-using BeatSaberMarkupLanguage;
 using BeatSaberMarkupLanguage.Tags;
 using ScoreSaber.Core.Presentation;
 using System.Reflection;
@@ -32,8 +31,7 @@ namespace ScoreSaber.Features.Players.Profile {
         }
 
         private void Parse(GameObject gameObj, ProfileDetailView host) {
-            BsmlParser.Instance.Parse(BSMLHotReload.ResourceContent(_assembly, ProfileResource, ProfileLayout), gameObj, host);
-            host.SetProfileBadges(null);
+            BSMLHotReload.ParseResource(_assembly, ProfileResource, gameObj, host, ProfileLayout);
         }
     }
 }

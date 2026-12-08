@@ -15,14 +15,13 @@ using ScoreSaber.Live.V1;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using Zenject;
 
 namespace ScoreSaber.Features.Live.Ludus.Services {
-    internal class LudusSessionService : IInitializable, ITickable, IDisposable {
+    internal class LudusSessionService : IInitializable, IDisposable {
         private const float ReconnectMinDelaySeconds = 0.5f;
         private const float ReconnectMaxDelaySeconds = 10f;
         private const int GameplayMainThreadQueueActionBudget = 8;
@@ -32,7 +31,6 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
         private static readonly TimeSpan FreshGameSessionAuthGuard = TimeSpan.FromMinutes(3);
         private static readonly TimeSpan GameSessionReconnectRefreshInterval = TimeSpan.FromHours(3);
         private static readonly TimeSpan GameSessionRefreshRetryDelay = TimeSpan.FromMinutes(10);
-        private static readonly Regex DisplayMarkupTagPattern = new Regex(@"<[^>\r\n]{1,128}>", RegexOptions.Compiled);
 
         internal event Action<int> PlayerFollowRequested;
         internal event Action<IReadOnlyList<LiveRoomViewerState>> ViewerListUpdated;
@@ -70,9 +68,8 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
         private float _nextHeartbeatAt;
         private float _nextMainThreadQueueBacklogLogAt;
         private string _nextLudusUrl;
-        private float _nextReconnectAt;
+        private float? _reconnectAt;
         private int _reconnectAttempt;
-        private bool _reconnectScheduled;
         private bool _active;
         private bool _forceAuthenticationRefreshOnNextConnect;
         private DateTime _lastConnectionAuthRefreshAtUtc = DateTime.MinValue;
@@ -166,7 +163,6 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
         internal string ScoreSaberPlayerId => _gameSessionService.GameSession?.PlayerId ?? string.Empty;
         internal string GameSessionId => _gameSessionService.GameSession?.SessionId ?? string.Empty;
         internal string LocalAuthType => _gameSessionService.LocalPlayerInfo?.authType ?? string.Empty;
-        internal IReadOnlyList<LiveRoomViewerState> CurrentViewers => _currentViewers;
         internal int CurrentViewerCount => _currentViewers.Count;
         internal IReadOnlyList<LiveChatEntry> CurrentChatMessages => _chatMessages.MessagesFor(CurrentLudusMatchId);
 
@@ -235,8 +231,7 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
         private void ResetSessionConnection(bool clearChatMessages) {
             _active = false;
             _roomContext = LudusRoomContextType.LudusRoomContextTypeUnspecified;
-            _reconnectScheduled = false;
-            _nextReconnectAt = 0f;
+            _reconnectAt = null;
             _reconnectAttempt = 0;
             _pendingTournamentRoom = null;
             _tournamentRoom = null;
@@ -364,7 +359,9 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
         }
 
         private void ApplyClientContext(DecodedLudusEnvelope envelope) {
-            _clientType = NormalizeClientType(envelope.ClientType);
+            _clientType = envelope.ClientType == LudusClientType.LudusClientTypeUnspecified
+                ? LudusClientType.LudusClientTypePlayer
+                : envelope.ClientType;
             ApplyRoomContext(envelope.RoomContext, envelope.TournamentId, envelope.CurrentMatchId);
             ChatMessagesChanged?.Invoke(CurrentChatMessages);
         }
@@ -507,9 +504,9 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
             PrepareConnectionAttempt();
 
             try {
-                string url = NormalizeLudusUrl(_nextLudusUrl ?? ScoreSaberEndpoints.LudusUrl);
+                Uri url = BuildLudusUri(_nextLudusUrl ?? ScoreSaberEndpoints.LudusUrl);
                 Plugin.Log.Info($"Ludus: Connecting to {url}");
-                await ConnectSessionTransport(new Uri(url), cancellationToken);
+                await ConnectSessionTransport(url, cancellationToken);
                 _reconnectAttempt = 0;
                 SendConnect();
                 _transport.StartReceiveLoop();
@@ -618,12 +615,11 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
         }
 
         private void ReconnectIfDue() {
-            if (!_active || !_reconnectScheduled || Time.realtimeSinceStartup < _nextReconnectAt) {
+            if (!_active || !_reconnectAt.HasValue || Time.realtimeSinceStartup < _reconnectAt.Value) {
                 return;
             }
 
-            _reconnectScheduled = false;
-            _nextReconnectAt = 0f;
+            _reconnectAt = null;
             EnsureSessionConnection(CancellationToken.None).RunTask();
         }
 
@@ -655,13 +651,12 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
             _connectionId = null;
             _heartbeatIntervalSeconds = 5f;
             _nextHeartbeatAt = 0f;
-            _reconnectScheduled = false;
-            _nextReconnectAt = 0f;
+            _reconnectAt = null;
             _transport.Prepare();
         }
 
         private void ScheduleReconnect(string reason, float? delayOverrideSeconds) {
-            if (!_active || _reconnectScheduled) {
+            if (!_active || _reconnectAt.HasValue) {
                 return;
             }
 
@@ -672,8 +667,7 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
                 _reconnectAttempt++;
             }
 
-            _nextReconnectAt = Time.realtimeSinceStartup + delay;
-            _reconnectScheduled = true;
+            _reconnectAt = Time.realtimeSinceStartup + delay;
             string status = string.IsNullOrEmpty(reason) ? $"Ludus reconnecting in {delay:0.#}s" : $"Ludus reconnecting in {delay:0.#}s: {reason}";
             Plugin.Log.Warn(status);
         }
@@ -739,18 +733,8 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
         }
 
         private string LocalPlayerDisplayName() {
-            string name = CleanDisplayName(_gameSessionService.LocalPlayerInfo?.playerName);
-            return string.IsNullOrWhiteSpace(name)
-                ? "Player"
-                : name;
-        }
-
-        private static string CleanDisplayName(string value) {
-            if (string.IsNullOrEmpty(value)) {
-                return string.Empty;
-            }
-
-            return string.Join(" ", DisplayMarkupTagPattern.Replace(value, string.Empty).Split(new[] { ' ', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries));
+            string name = LiveChatLinkService.StripDisplayMarkup(_gameSessionService.LocalPlayerInfo?.playerName);
+            return string.IsNullOrWhiteSpace(name) ? "Player" : name;
         }
 
         private LivePlayerPlatform LocalPlatform() => _gameSessionService.LocalPlayerInfo?.authType switch {
@@ -759,13 +743,7 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
             _ => LivePlayerPlatform.LivePlayerPlatformUnspecified
         };
 
-        private static LudusClientType NormalizeClientType(LudusClientType clientType) {
-            return clientType == LudusClientType.LudusClientTypeUnspecified
-                ? LudusClientType.LudusClientTypePlayer
-                : clientType;
-        }
-
-        private static string NormalizeLudusUrl(string configuredUrl) {
+        private static Uri BuildLudusUri(string configuredUrl) {
             string value = configuredUrl.Trim();
             if (!value.Contains("://")) {
                 value = $"wss://{value}";
@@ -777,13 +755,10 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
 
             var uri = new Uri(value);
             if (string.IsNullOrEmpty(uri.AbsolutePath) || uri.AbsolutePath == "/") {
-                var builder = new UriBuilder(uri) {
-                    Path = "v1/connect"
-                };
-                return builder.Uri.ToString();
+                return new UriBuilder(uri) { Path = "v1/connect" }.Uri;
             }
 
-            return value;
+            return uri;
         }
 
         private static bool RoomMatches(CompeteRoom current, CompeteRoom expected) {

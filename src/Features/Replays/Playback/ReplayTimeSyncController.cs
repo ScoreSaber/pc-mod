@@ -1,5 +1,7 @@
 ﻿using IPA.Utilities;
+using ScoreSaber.Features.Replays.Format;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using Zenject;
 
@@ -9,7 +11,10 @@ namespace ScoreSaber.Features.Replays.Playback {
             FieldAccessor<BeatmapCallbacksController.InitData, float>.GetAccessor("startFilterTime");
         private static readonly FieldAccessor<BeatmapCallbacksController, float>.Accessor CallbackStartFilterTime =
             FieldAccessor<BeatmapCallbacksController, float>.GetAccessor("_startFilterTime");
-        private const float KeyboardSeekSeconds = 5f;
+        internal const float SeekSeconds = 5f;
+        internal const float SpeedStep = 0.05f;
+        private const float MinSpeed = 0.1f;
+        private const float MaxSpeed = 2f;
 
         private static readonly KeyCode[] TimeJumpKeys = {
             KeyCode.Alpha1,
@@ -26,37 +31,62 @@ namespace ScoreSaber.Features.Replays.Playback {
 
         private readonly List<IScroller> _scrollers;
         private readonly AudioManager _audioManager;
+        private readonly IGamePause _gamePause;
+        private readonly float _failLimit;
         private AudioTimeSyncController.InitData _audioInitData;
         private BasicBeatmapObjectManager _basicBeatmapObjectManager;
         private NoteCutSoundEffectManager _noteCutSoundEffectManager;
         private BeatmapCallbacksController.InitData _callbackInitData;
         private BeatmapCallbacksController _beatmapObjectCallbackController;
-        private readonly BeatmapObjectSpawnController _beatmapObjectSpawnController;
-        private bool _paused;
 
-        public ReplayTimeSyncController(List<IScroller> scrollers, BasicBeatmapObjectManager basicBeatmapObjectManager, NoteCutSoundEffectManager noteCutSoundEffectManager, BeatmapObjectSpawnController beatmapObjectSpawnController, AudioTimeSyncController.InitData audioInitData, BeatmapCallbacksController.InitData initData, BeatmapCallbacksController beatmapObjectCallbackController) {
+        public ReplayTimeSyncController(
+            List<IScroller> scrollers,
+            BasicBeatmapObjectManager basicBeatmapObjectManager,
+            NoteCutSoundEffectManager noteCutSoundEffectManager,
+            AudioTimeSyncController.InitData audioInitData,
+            BeatmapCallbacksController.InitData initData,
+            BeatmapCallbacksController beatmapObjectCallbackController,
+            [InjectOptional] IGamePause gamePause,
+            [InjectOptional] ReplayFile replayFile) {
+
             _scrollers = scrollers;
             _callbackInitData = initData;
             _audioInitData = audioInitData;
             _basicBeatmapObjectManager = basicBeatmapObjectManager;
             _noteCutSoundEffectManager = noteCutSoundEffectManager;
-            _beatmapObjectSpawnController = beatmapObjectSpawnController;
             _beatmapObjectCallbackController = beatmapObjectCallbackController;
             _audioManager = noteCutSoundEffectManager._audioManager;
+            _gamePause = gamePause;
+            bool canPlayPastFail = replayFile != null && replayFile.metadata.Modifiers?.Contains("NF") == true;
+            _failLimit = replayFile != null && !canPlayPastFail && replayFile.metadata.FailTime > 0f ? replayFile.metadata.FailTime : 0f;
         }
 
+        internal bool IsPlaying => audioTimeSyncController.IsPlaying();
+
+        internal float SongTime => audioTimeSyncController.songTime;
+
+        internal float SongLength => audioTimeSyncController.songLength;
+
+        internal float SpeedRatio => audioTimeSyncController.timeScale / _audioInitData.timeScale;
+
+        private float SeekLimit => _failLimit > 0f ? Mathf.Min(_failLimit, audioTimeSyncController.songLength) : audioTimeSyncController.songLength;
+
         public void Tick() {
+            if (_gamePause?.isPaused == true) {
+                return;
+            }
+
             int index = TimeJumpKeyIndex();
             if (index >= 0) {
-                OverrideTime(audioTimeSyncController.songLength * (index * 0.1f));
+                OverrideTime(Mathf.Clamp(audioTimeSyncController.songLength * (index * 0.1f), 0f, SeekLimit));
             }
 
-            if (Input.GetKeyDown(KeyCode.Minus) && audioTimeSyncController.timeScale > 0.1f) {
-                OverrideTimeScale(audioTimeSyncController.timeScale - 0.1f);
+            if (Input.GetKeyDown(KeyCode.Minus)) {
+                StepSpeed(-SpeedStep * 2f);
             }
 
-            if (Input.GetKeyDown(KeyCode.Equals) && audioTimeSyncController.timeScale < 2.0f) {
-                OverrideTimeScale(audioTimeSyncController.timeScale + 0.1f);
+            if (Input.GetKeyDown(KeyCode.Equals)) {
+                StepSpeed(SpeedStep * 2f);
             }
 
             if (Input.GetKeyDown(KeyCode.R)) {
@@ -64,49 +94,46 @@ namespace ScoreSaber.Features.Replays.Playback {
             }
 
             if (Input.GetKeyDown(KeyCode.Space)) {
-                if (_paused) {
-                    audioTimeSyncController.Resume();
-                } else {
-                    CancelAllHitSounds();
-                    audioTimeSyncController.Pause();
-                }
-                _paused = !_paused;
+                TogglePause();
             }
 
             if (Input.GetKeyDown(KeyCode.LeftArrow)) {
-                OverrideTime(Mathf.Max(0f, audioTimeSyncController.songTime - KeyboardSeekSeconds));
+                SeekBy(-SeekSeconds);
             }
             if (Input.GetKeyDown(KeyCode.RightArrow)) {
-                OverrideTime(Mathf.Min(audioTimeSyncController.songLength, audioTimeSyncController.songTime + KeyboardSeekSeconds));
+                SeekBy(SeekSeconds);
             }
         }
 
-        private static int TimeJumpKeyIndex() {
-            for (int i = 0; i < TimeJumpKeys.Length; i++) {
-                if (Input.GetKeyDown(TimeJumpKeys[i])) {
-                    return i;
-                }
+        internal void TogglePause() {
+            if (IsPlaying) {
+                CancelAllHitSounds();
+                audioTimeSyncController.Pause();
+            } else if (audioTimeSyncController.IsPaused()) {
+                audioTimeSyncController.Resume();
             }
-
-            return -1;
         }
 
-        private void UpdateTimes() {
-            foreach (var scroller in _scrollers)
-                scroller.TimeUpdate(audioTimeSyncController.songTime);
+        internal void StepSpeed(float delta) {
+            float ratio = Mathf.Round(SpeedRatio / SpeedStep) * SpeedStep + delta;
+            OverrideTimeScale(Mathf.Clamp(ratio, MinSpeed, MaxSpeed) * _audioInitData.timeScale);
         }
+
+        internal void SetSpeed(float ratio) => OverrideTimeScale(Mathf.Clamp(ratio, MinSpeed, MaxSpeed) * _audioInitData.timeScale);
+
+        internal void ResetSpeed() => OverrideTimeScale(_audioInitData.timeScale);
+
+        internal void SeekBy(float seconds) => OverrideTime(Mathf.Clamp(audioTimeSyncController.songTime + seconds, 0f, SeekLimit));
 
         public void OverrideTime(float time) {
 
             if (Mathf.Abs(time - audioTimeSyncController.songTime) <= 0.25f)
                 return;
 
-            var _audioTimeSyncController = audioTimeSyncController; // UMBRAMEGALUL
+            var _audioTimeSyncController = audioTimeSyncController;
             HarmonyPatches.CutSoundEffectOverride.Buffer = true;
             CancelAllHitSounds();
 
-            // Forcibly enabling all the note/obstacle components to ensure their dissolve coroutine executes (it no likey when game pausey).
-            // TODO: do we have to do this for arcs aswell?
             ResetBeatmapObjects(_basicBeatmapObjectManager._basicGameNotePoolContainer.activeItems);
             ResetBeatmapObjects(_basicBeatmapObjectManager._burstSliderHeadGameNotePoolContainer.activeItems);
             ResetBeatmapObjects(_basicBeatmapObjectManager._burstSliderGameNotePoolContainer.activeItems);
@@ -136,20 +163,32 @@ namespace ScoreSaber.Features.Replays.Playback {
             UpdateTimes();
         }
 
-        private static void ResetBeatmapObjects<T>(IEnumerable<T> controllers) where T : Behaviour, IBeatmapObjectController {
-            foreach (var controller in controllers) {
-                controller.Hide(false);
-                controller.Pause(false);
-                controller.enabled = true;
-                controller.gameObject.SetActive(true);
-                controller.Dissolve(0f);
+        private static int TimeJumpKeyIndex() {
+            for (int i = 0; i < TimeJumpKeys.Length; i++) {
+                if (Input.GetKeyDown(TimeJumpKeys[i])) {
+                    return i;
+                }
             }
+
+            return -1;
         }
 
-        public void OverrideTimeScale(float newScale) {
+        private void CancelAllHitSounds() {
+
+            var activeItems = _noteCutSoundEffectManager._noteCutSoundEffectPoolContainer.activeItems;
+            for (int i = 0; i < activeItems.Count; i++) {
+                var effect = activeItems[i];
+                if (effect.isActiveAndEnabled)
+                    effect.StopPlayingAndFinish();
+            }
+            _noteCutSoundEffectManager._prevNoteATime = -1f;
+            _noteCutSoundEffectManager._prevNoteBTime = -1f;
+        }
+
+        private void OverrideTimeScale(float newScale) {
 
             CancelAllHitSounds();
-            var _audioTimeSyncController = audioTimeSyncController; // UMBRAMEGALUL
+            var _audioTimeSyncController = audioTimeSyncController;
             _audioTimeSyncController._audioSource.pitch = newScale;
 
             _audioTimeSyncController._timeScale = newScale;
@@ -160,16 +199,19 @@ namespace ScoreSaber.Features.Replays.Playback {
             _audioTimeSyncController.Update();
         }
 
-        public void CancelAllHitSounds() {
-
-            var activeItems = _noteCutSoundEffectManager._noteCutSoundEffectPoolContainer.activeItems;
-            for (int i = 0; i < activeItems.Count; i++) {
-                var effect = activeItems[i];
-                if (effect.isActiveAndEnabled)
-                    effect.StopPlayingAndFinish();
+        private static void ResetBeatmapObjects<T>(IEnumerable<T> controllers) where T : Behaviour, IBeatmapObjectController {
+            foreach (var controller in controllers) {
+                controller.Hide(false);
+                controller.Pause(false);
+                controller.enabled = true;
+                controller.gameObject.SetActive(true);
+                controller.Dissolve(0f);
             }
-            _noteCutSoundEffectManager.SetField("_prevNoteATime", -1f);
-            _noteCutSoundEffectManager.SetField("_prevNoteBTime", -1f);
+        }
+
+        private void UpdateTimes() {
+            foreach (var scroller in _scrollers)
+                scroller.TimeUpdate(audioTimeSyncController.songTime);
         }
     }
 }

@@ -1,7 +1,6 @@
 using ScoreSaber.Core;
 using ScoreSaber.Features.Leaderboards.Services;
 using ScoreSaber.Features.Leaderboards.UI;
-using ScoreSaber.Features.Leaderboards.UI.Avatars;
 using ScoreSaber.Features.Players.Services;
 using ScoreSaber.Features.ScoreSubmission;
 using ScoreSaber.Features.ScoreSubmission.Domain;
@@ -15,7 +14,7 @@ namespace ScoreSaber.Features.Leaderboards {
         private readonly GameSessionService _gameSessionService;
         private readonly LocalPlayerPanelSession _localPlayerPanelSession;
         private readonly LeaderboardScreenSession _leaderboardSession;
-        private readonly LeaderboardAvatarHost _avatarHost;
+        private readonly ModUpdateService _modUpdateService;
 
         public LeaderboardStatusController(
             PanelView panelView,
@@ -23,25 +22,31 @@ namespace ScoreSaber.Features.Leaderboards {
             GameSessionService gameSessionService,
             LocalPlayerPanelSession localPlayerPanelSession,
             LeaderboardScreenSession leaderboardSession,
-            LeaderboardAvatarHost avatarHost) {
+            ModUpdateService modUpdateService) {
             _panelView = panelView;
             _submissionStatusSource = submissionStatusSource;
             _gameSessionService = gameSessionService;
             _localPlayerPanelSession = localPlayerPanelSession;
             _leaderboardSession = leaderboardSession;
-            _avatarHost = avatarHost;
+            _modUpdateService = modUpdateService;
         }
 
         public void Initialize() {
             _panelView.Ready += PanelViewReady;
+            _panelView.UpdateDismissed += _modUpdateService.DismissCurrentUpdate;
+            _modUpdateService.UpdateAvailableChanged += _panelView.SetUpdateNotice;
             _gameSessionService.LoginStatusChanged += GameSessionServiceLoginStatusChanged;
             _submissionStatusSource.StatusChanged += SubmissionStatusSourceStatusChanged;
             if (_gameSessionService.Status != GameSessionService.LoginStatus.None) {
                 ApplyLoginStatus(_gameSessionService.Status, _gameSessionService.StatusText, true);
             }
+            _panelView.SetUpdateNotice(_modUpdateService.AvailableVersion);
         }
 
-        private void PanelViewReady() => ApplyLoginStatus(_gameSessionService.Status, _gameSessionService.StatusText, false);
+        private void PanelViewReady() {
+            ApplyLoginStatus(_gameSessionService.Status, _gameSessionService.StatusText, false);
+            _panelView.SetUpdateNotice(_modUpdateService.AvailableVersion);
+        }
 
         private void GameSessionServiceLoginStatusChanged(GameSessionService.LoginStatus loginStatus, string status) => ApplyLoginStatus(loginStatus, status, true);
 
@@ -55,6 +60,7 @@ namespace ScoreSaber.Features.Leaderboards {
                     break;
                 case GameSessionService.LoginStatus.Success:
                     _panelView.SetPromptSuccess(status, false, 2f);
+                    _modUpdateService.CheckForUpdate();
                     if (refreshLeaderboard) {
                         _leaderboardSession.RefreshFromFirstPage();
                     }
@@ -66,15 +72,12 @@ namespace ScoreSaber.Features.Leaderboards {
         }
 
         private void SubmissionStatusSourceStatusChanged(ScoreSubmissionStatus status) {
-            if (status.Message != string.Empty) {
+            if (!string.IsNullOrEmpty(status.Message)) {
                 Plugin.Log.Debug(status.Message);
             }
 
             switch (status.Status) {
                 case ScoreUploadStatus.Packaging:
-                    _panelView.SetPromptInfo(status.Message, true);
-                    _avatarHost.ClearAvatars();
-                    break;
                 case ScoreUploadStatus.Uploading:
                     _panelView.SetPromptInfo(status.Message, true);
                     break;
@@ -96,6 +99,8 @@ namespace ScoreSaber.Features.Leaderboards {
 
         public void Dispose() {
             _panelView.Ready -= PanelViewReady;
+            _panelView.UpdateDismissed -= _modUpdateService.DismissCurrentUpdate;
+            _modUpdateService.UpdateAvailableChanged -= _panelView.SetUpdateNotice;
             _gameSessionService.LoginStatusChanged -= GameSessionServiceLoginStatusChanged;
             _submissionStatusSource.StatusChanged -= SubmissionStatusSourceStatusChanged;
         }

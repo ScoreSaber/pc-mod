@@ -160,9 +160,11 @@ namespace ScoreSaber.Features.Live.Compete.UI.ViewControllers.Room.Center {
             roomTitle = room.DisplayName;
             songStatus = room.SongStatus;
             readyText = room.LocalPlayerReady ? "Not Ready" : "Ready";
-            _songPreview.SetSong(room.Song);
+            bool songChanged = _songPreview.SetSong(room.Song);
             NotifySongPreviewChanged();
-            _songPreview.RefreshVisuals();
+            if (songChanged) {
+                _songPreview.RefreshVisuals();
+            }
         }
 
         internal void ShowPrompt(CompeteOrganizerPrompt prompt) {

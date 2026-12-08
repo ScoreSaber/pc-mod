@@ -31,5 +31,12 @@ namespace ScoreSaber.Features.Leaderboards.Domain {
         internal double Stars { get; set; }
         internal int RealmId { get; set; }
         internal string RealmName { get; set; } = string.Empty;
+
+        internal BeatmapDifficulty BeatmapDifficulty => (BeatmapDifficulty)Math.Max(0, (Difficulty - 1) / 2);
+
+        internal string CharacteristicName =>
+            !string.IsNullOrEmpty(GameMode) && GameMode.StartsWith("Solo", StringComparison.Ordinal)
+                ? GameMode.Substring(4)
+                : (GameMode ?? string.Empty);
     }
 }

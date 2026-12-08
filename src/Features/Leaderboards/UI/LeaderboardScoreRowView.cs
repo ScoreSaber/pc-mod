@@ -1,0 +1,227 @@
+using HMUI;
+using ScoreSaber.Core;
+using ScoreSaber.Core.Configuration;
+using ScoreSaber.Core.Presentation;
+using ScoreSaber.Features.Leaderboards.Domain;
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace ScoreSaber.Features.Leaderboards.UI {
+    internal sealed class LeaderboardScoreRowView : RecycledRowView, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler {
+        private const float ChipHeight = 4.4f;
+        private const float ChipFontSize = 2.9f;
+        private const float ChipGap = 1.1f;
+        private const float RankRight = -36.2f;
+        private const float ContentRight = 42.6f;
+        private const float FlagSize = 3.2f;
+        private const float AvatarSize = 4.8f;
+        private const float DeviceGap = 1.4f;
+        private const float DeviceSpacing = 0.5f;
+
+        private SettingsService _settings;
+        private CurvedTextMeshPro _rankText;
+        private ImageView _flagImage;
+        private ImageView _avatarImage;
+        private CurvedTextMeshPro _nameText;
+        private ImageView _headsetImage;
+        private ImageView _leftControllerImage;
+        private ImageView _rightControllerImage;
+        private StatChip _scoreChip;
+        private StatChip _accuracyChip;
+        private StatChip _ppChip;
+        private StatChip _comboChip;
+        private RemoteImageBinding _avatarBinding;
+        private RemoteImageBinding _flagBinding;
+        private LeaderboardDeviceIconService _deviceIcons;
+        private Action<ScoreMap> _selected;
+        private Action<string> _playerSelected;
+        private ScoreMap _score;
+        private bool _highlighted;
+
+        internal void Initialize(
+            SettingsService settings,
+            RemoteImageService remoteImageService,
+            ScoreSaberUIMaterials materials,
+            LeaderboardDeviceIconService deviceIcons,
+            Action<ScoreMap> selected,
+            Action<string> playerSelected,
+            UIAnimator animator) {
+
+            _settings = settings;
+            _deviceIcons = deviceIcons;
+            _selected = selected;
+            _playerSelected = playerSelected;
+
+            RectTransform root = InitializeContent(animator);
+            InitializeHoverBackground(materials);
+
+            _rankText = UIElements.CreateNumber(root, "Rank", new Vector2(RankRight - 4.2f, 0f), new Vector2(8.4f, 5.8f), 3.4f, TextAlignmentOptions.Right);
+            _rankText.fontStyle = FontStyles.Bold;
+            _rankText.fontSizeMin = 2.2f;
+            _rankText.fontSizeMax = 3.4f;
+            _rankText.enableAutoSizing = true;
+
+            _flagImage = UIElements.CreateImage(root, "Flag", Vector2.zero, new Vector2(FlagSize, FlagSize));
+            _flagImage.preserveAspect = true;
+            _flagBinding = new RemoteImageBinding(_flagImage, remoteImageService);
+
+            _avatarImage = UIElements.CreateAvatar(root, Vector2.zero, AvatarSize);
+            _avatarBinding = new RemoteImageBinding(_avatarImage, remoteImageService, circular: true);
+
+            _nameText = UIElements.CreateText(root, "PlayerName", Vector2.zero, new Vector2(29f, 5.8f), 3.4f, TextAlignmentOptions.CaplineLeft);
+            _nameText.overflowMode = TextOverflowModes.Ellipsis;
+            _nameText.raycastTarget = true;
+            PointerTarget nameTarget = _nameText.gameObject.AddComponent<PointerTarget>();
+            nameTarget.Clicked = NameClicked;
+            nameTarget.Hovered = hovered => _nameText.fontStyle = hovered && _score != null ? FontStyles.Underline : FontStyles.Normal;
+
+            _headsetImage = UIElements.CreateDeviceImage(root, "Headset", new Vector2(4.2f, 2.1f));
+            _leftControllerImage = UIElements.CreateDeviceImage(root, "LeftController", new Vector2(2.6f, 2f));
+            _rightControllerImage = UIElements.CreateDeviceImage(root, "RightController", new Vector2(2.6f, 2f));
+
+            _scoreChip = new StatChip(root, "Score", ChipHeight, ChipFontSize, materials, 13.4f);
+            _accuracyChip = new StatChip(root, "Accuracy", ChipHeight, ChipFontSize, materials, 11.2f);
+            _ppChip = new StatChip(root, "PP", ChipHeight, ChipFontSize, materials, 12.6f);
+            _comboChip = new StatChip(root, "Combo", ChipHeight, ChipFontSize, materials, 7.4f);
+        }
+
+        internal void Bind(ScoreMap score, bool ranked, bool highlighted) {
+            LeaderboardScore value = score.Score;
+            Settings settings = _settings.Current;
+            _score = score;
+            _highlighted = highlighted;
+            ResetBackground(Color.clear);
+            _nameText.fontStyle = FontStyles.Normal;
+
+            _rankText.text = "#" + LeaderboardFormatting.Number(value.Rank);
+            _rankText.color = highlighted ? LeaderboardStyle.Primary : LeaderboardStyle.Foreground;
+            _nameText.text = value.Player.Name;
+            _nameText.color = highlighted ? LeaderboardStyle.Primary : LeaderboardStyle.PlayerName(value.Player);
+
+            bool showFlag = settings.Shows(LeaderboardElement.Flags);
+            bool showAvatar = settings.Shows(LeaderboardElement.Avatars);
+            bool showDevices = settings.Shows(LeaderboardElement.Devices);
+            _flagBinding.Load(showFlag ? ScoreSaberEndpoints.Flag(value.Player.Country) : null);
+            _avatarBinding.Load(showAvatar ? value.Player.Avatar : null);
+            _deviceIcons.ShowDevices(_headsetImage, _leftControllerImage, _rightControllerImage, value, showDevices);
+
+            bool hasScore = settings.Shows(LeaderboardElement.Score);
+            _scoreChip.SetActive(hasScore);
+            if (hasScore) {
+                _scoreChip.Set(LeaderboardFormatting.Number(value.ModifiedScore), LeaderboardStyle.Border, LeaderboardStyle.ChipText);
+            }
+
+            bool hasPP = ranked && settings.Shows(LeaderboardElement.PP) && value.PP > 0;
+            _ppChip.SetActive(hasPP);
+            if (hasPP) {
+                _ppChip.Set(LeaderboardFormatting.PP(value.PP), LeaderboardStyle.PP, LeaderboardStyle.ChipText);
+            }
+
+            bool hasAccuracy = settings.Shows(LeaderboardElement.Accuracy);
+            _accuracyChip.SetActive(hasAccuracy);
+            if (hasAccuracy) {
+                _accuracyChip.Set(LeaderboardFormatting.Percent(score.Accuracy), LeaderboardStyle.Accuracy, LeaderboardStyle.ChipText);
+            }
+
+            bool hasCombo = settings.Shows(LeaderboardElement.Combo) && value.MaxCombo != 0;
+            _comboChip.SetActive(hasCombo);
+            if (hasCombo) {
+                _comboChip.Set(
+                    value.FullCombo ? "FC" : "x " + LeaderboardFormatting.Number(value.MissedNotes + value.BadCuts),
+                    value.FullCombo ? LeaderboardStyle.Positive : LeaderboardStyle.Negative);
+            }
+
+            LayOut(showFlag, showAvatar, showDevices, hasScore, hasAccuracy, hasPP, hasCombo);
+        }
+
+        private void LayOut(bool showFlag, bool showAvatar, bool showDevices, bool hasScore, bool hasAccuracy, bool hasPP, bool hasCombo) {
+            float x = RankRight;
+            if (showAvatar) {
+                x += 1.2f;
+                _avatarImage.rectTransform.anchoredPosition = new Vector2(x + AvatarSize / 2f, 0f);
+                x += AvatarSize;
+            }
+
+            if (showFlag) {
+                x += 1f;
+                _flagImage.rectTransform.anchoredPosition = new Vector2(x + FlagSize / 2f, 0f);
+                x += FlagSize;
+            }
+
+            float nameLeft = x + 1.1f;
+            float chipsLeft = ContentRight;
+            PlaceChip(_comboChip, hasCombo, ref chipsLeft);
+            PlaceChip(_ppChip, hasPP, ref chipsLeft);
+            PlaceChip(_accuracyChip, hasAccuracy, ref chipsLeft);
+            PlaceChip(_scoreChip, hasScore, ref chipsLeft);
+
+            float rowWidth = showDevices ? LeaderboardDeviceIconService.MeasureRow(_headsetImage, _leftControllerImage, _rightControllerImage, DeviceSpacing) : 0f;
+            float devicesWidth = rowWidth > 0f ? DeviceGap + rowWidth : 0f;
+            float available = Mathf.Max(6f, chipsLeft - 2.4f - nameLeft - devicesWidth);
+
+            float preferred = _nameText.GetPreferredValues(_nameText.text).x;
+            float nameWidth = preferred > 0f ? Mathf.Min(preferred + 0.4f, available) : available;
+            _nameText.rectTransform.sizeDelta = new Vector2(nameWidth, 5.8f);
+            _nameText.rectTransform.anchoredPosition = new Vector2(nameLeft + nameWidth / 2f, 0f);
+
+            if (rowWidth > 0f) {
+                LeaderboardDeviceIconService.LayOutRow(_headsetImage, _leftControllerImage, _rightControllerImage, nameLeft + nameWidth + DeviceGap, 0f, DeviceSpacing);
+            }
+        }
+
+        private static void PlaceChip(StatChip chip, bool active, ref float right) {
+            if (!active) {
+                return;
+            }
+
+            chip.SetX(right - chip.Width / 2f);
+            right -= chip.Width + ChipGap;
+        }
+
+        public override void Clear() {
+            base.Clear();
+            ResetBackground(Color.clear);
+            _nameText.fontStyle = FontStyles.Normal;
+            _score = null;
+            _avatarBinding.Clear();
+            _flagBinding.Clear();
+        }
+
+        public void OnPointerClick(PointerEventData eventData) {
+            if (_score == null) {
+                return;
+            }
+
+            UIElements.PlayClickSound();
+            _selected(_score);
+        }
+
+        private void NameClicked() {
+            if (_score == null) {
+                return;
+            }
+
+            UIElements.PlayClickSound();
+            _playerSelected(_score.Score.Player.Id);
+        }
+
+        public void OnPointerEnter(PointerEventData eventData) {
+            if (_score != null) {
+                Animator.FadeColor(Background, LeaderboardStyle.WithAlpha(_highlighted ? LeaderboardStyle.Primary : LeaderboardStyle.Foreground, 0.16f));
+            }
+        }
+
+        public void OnPointerExit(PointerEventData eventData) {
+            if (_score != null) {
+                Animator.FadeColor(Background, LeaderboardStyle.WithAlpha(Background.color, 0f), UIAnimator.Standard);
+            }
+        }
+
+        private void OnDestroy() {
+            _avatarBinding.Dispose();
+            _flagBinding.Dispose();
+        }
+    }
+}

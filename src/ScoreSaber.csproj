@@ -377,6 +377,14 @@
       <HintPath>$(GameReferences)\Beat Saber_Data\Managed\IPA.Loader.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="UnityEngine.SubsystemsModule">
+      <HintPath>$(GameReferences)\Beat Saber_Data\Managed\UnityEngine.SubsystemsModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(GameReferences)\Beat Saber_Data\Managed\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="UnityEngine.XRModule">
       <HintPath>$(GameReferences)\Beat Saber_Data\Managed\UnityEngine.XRModule.dll</HintPath>
       <Private>False</Private>
@@ -397,9 +405,12 @@
   <ItemGroup>
     <EmbeddedResource Include="$(ManifestPath)" LogicalName="$(AssemblyName).manifest.json" />
     <EmbeddedResource Include="Features\Leaderboards\UI\PanelView.bsml" />
-    <EmbeddedResource Include="Features\Leaderboards\UI\ScoreSaberLeaderboardOverlayController.bsml" />
     <EmbeddedResource Include="Features\Leaderboards\Adapters\LeaderboardCore\ScoreSaberLeaderboardCoreViewController.bsml" />
-    <EmbeddedResource Include="Features\MainMenu\Settings\ViewControllers\MainSettingsViewController.bsml" />
+    <EmbeddedResource Include="Features\SettingsMenu\SettingsModal.bsml" />
+    <EmbeddedResource Include="Features\Leaderboards\UI\LeaderboardMenu.bsml" />
+    <EmbeddedResource Include="Features\Leaderboards\UI\ScoreDetails\ScoreDetailModal.bsml" />
+    <EmbeddedResource Include="Features\MainMenu\MainFlow\PlayerProfile\PlayerScoresViewController.bsml" />
+    <EmbeddedResource Include="Features\MainMenu\MainFlow\PlayerProfile\PlayerOverviewViewController.bsml" />
     <EmbeddedResource Include="Features\MainMenu\MainFlow\GlobalLeaderboard\GlobalViewController.bsml" />
     <EmbeddedResource Include="Features\Live\Compete\UI\ViewControllers\Entry\CompeteModeSelectionViewController.bsml" />
     <EmbeddedResource Include="Features\Live\UI\ViewControllers\TournamentBrowserViewController.bsml" />
@@ -410,10 +421,11 @@
     <EmbeddedResource Include="Features\Live\Compete\UI\ViewControllers\CodeEntry\CompeteCodeEntryViewController.bsml" />
     <EmbeddedResource Include="Features\Live\Compete\UI\ViewControllers\Shared\CompeteLoadingViewController.bsml" />
     <EmbeddedResource Include="Features\MainMenu\MainFlow\Teams\UI\TeamViewController.bsml" />
-    <EmbeddedResource Include="Features\MainMenu\MainFlow\FAQ\FAQViewController.bsml" />
+    <EmbeddedResource Include="Features\MainMenu\MainFlow\About\AboutViewController.bsml" />
     <EmbeddedResource Include="Features\Players\Profile\ProfileDetailView.bsml" />
+    <EmbeddedResource Include="Features\Realms\RealmSwitcher.bsml" />
     <EmbeddedResource Include="Features\MainMenu\MainFlow\Teams\UI\TeamHost.bsml" />
-    <EmbeddedResource Include="Features\Replays\UI\imber-panel.bsml" />
+    <EmbeddedResource Include="Features\Replays\UI\ReplayHandPanel.bsml" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\country.png" />
@@ -434,9 +446,9 @@
     <EmbeddedResource Include="Resources\cmb.png" />
     <EmbeddedResource Include="Resources\cmb-blush.png" />
     <EmbeddedResource Include="Resources\logo-large.png" />
-    <EmbeddedResource Include="Resources\bri-ish.png" />
+    <EmbeddedResource Include="Resources\devices\*.png" />
+    <EmbeddedResource Include="Resources\icons\*.png" />
     <EmbeddedResource Include="Resources\crown-bronze.png" />
-    <EmbeddedResource Include="Resources\crown-gold.png" />
     <EmbeddedResource Include="Resources\crown-silver.png" />
     <EmbeddedResource Include="Resources\crown-umby.png" />
     <EmbeddedResource Include="Resources\crown-rain.png" />
@@ -463,7 +475,6 @@
   <ItemGroup>
     <AssemblyMetadata Include="ScoreSaberWebsiteBaseUrl" Value="$(ScoreSaberWebsiteBaseUrl)" />
     <AssemblyMetadata Include="ScoreSaberApiBaseUrl" Value="$(ScoreSaberApiBaseUrl)" />
-    <AssemblyMetadata Include="ScoreSaberCdnBaseUrl" Value="$(ScoreSaberCdnBaseUrl)" />
   </ItemGroup>
   <ItemGroup>
     <OutputCopy Include="$(OutputPath)$(AssemblyName).dll" OutputPath="Plugins\$(AssemblyName).dll" />

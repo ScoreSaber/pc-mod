@@ -1,6 +1,4 @@
 using ScoreSaber.Features.Live.Compete.Domain;
-using ScoreSaber.Core.Presentation;
-using HMUI;
 using BeatSaberMarkupLanguage.Attributes;
 using System;
 
@@ -9,24 +7,19 @@ namespace ScoreSaber.Features.Live.Compete.UI.Cells {
         private const string DefaultAvatar = "ScoreSaber.Resources.user.png";
 
         private CompetePlayer _player;
-        private readonly Action<string, string> _profileClicked;
-        private readonly ScoreSaberUIMaterials _materials;
+        private readonly Action<string> _profileClicked;
         private string _key;
 
         [UIValue("avatar-url")]
         private string avatarUrl => string.IsNullOrEmpty(_player.AvatarUrl) ? DefaultAvatar : _player.AvatarUrl;
 
-        [UIComponent("profile-image")]
-        private readonly ImageView _profileImage = null;
-
-        internal CompetePlayerCell(CompetePlayer player, ScoreSaberUIMaterials materials, Action<string, string> profileClicked)
+        internal CompetePlayerCell(CompetePlayer player, Action<string> profileClicked)
             : base(
                 player.IsLocalPlayer ? $"{player.DisplayName} (you)" : player.DisplayName,
                 player.Rank,
                 player.Status) {
 
             _player = player;
-            _materials = materials;
             _profileClicked = profileClicked;
             _key = PlayerKey(player);
         }
@@ -54,14 +47,7 @@ namespace ScoreSaber.Features.Live.Compete.UI.Cells {
                 return;
             }
 
-            _profileClicked?.Invoke(_player.PlayerId, _player.DisplayName);
-        }
-
-        [UIAction("#post-parse")]
-        private void Parsed() {
-            if (_profileImage != null && _materials != null) {
-                _profileImage.material = _materials.RoundedImageMaterial;
-            }
+            _profileClicked?.Invoke(_player.PlayerId);
         }
 
         private static string PlayerKey(CompetePlayer player) {

@@ -1,5 +1,7 @@
+# $Input is a PowerShell automatic variable, so the parameter keeps -Input only as an alias
 param(
-    [string]$Input = "https://scoresaber.com/api/openapi.json"
+    [Alias("Input")]
+    [string]$Spec = "https://scoresaber.com/api/openapi.json"
 )
 
 Set-StrictMode -Version Latest
@@ -15,7 +17,7 @@ try {
     New-Item -ItemType Directory -Path $generatedDir -Force | Out-Null
 
     dotnet run --project (Join-Path $repoRoot "tools/openapi/ScoreSaber.OpenApiTools/ScoreSaber.OpenApiTools.csproj") -- `
-        --input $Input `
+        --input $Spec `
         --output $specFile
 
     dotnet nswag openapi2csclient `

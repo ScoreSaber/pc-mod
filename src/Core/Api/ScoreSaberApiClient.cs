@@ -20,14 +20,16 @@ using GeneratedApiException = ScoreSaber.Core.Api.Generated.ApiException;
 
 namespace ScoreSaber.Core.Api {
 
-    internal class ScoreSaberApiClient : IScoreSaberApiClient {
+    internal class ScoreSaberApiClient : IScoreSaberApiClient, IDisposable {
         private readonly HttpClient _httpClient;
+        private readonly ScoreSaberApiGeneratedClient _client;
         private readonly Http _http;
         private readonly UploadTrustClient _uploadTrustClient;
         private readonly ScoreSaberClock _clock;
 
         public ScoreSaberApiClient(IHttpService httpService, Http http, ScoreSaberRuntimeInfo runtimeInfo, ScoreSaberClock clock) {
             _httpClient = new HttpClient(new SiraUtilHttpMessageHandler(httpService));
+            _client = new ScoreSaberApiGeneratedClient(ScoreSaberEndpoints.ApiBaseUrl + "/", _httpClient);
             _http = http;
             _uploadTrustClient = new UploadTrustClient(runtimeInfo);
             _clock = clock;
@@ -35,7 +37,6 @@ namespace ScoreSaber.Core.Api {
 
         public async Task<GameAuthenticationResult> AuthenticateGame(GameAuthenticationRequest request, CancellationToken cancellationToken) {
             try {
-                var client = CreateClient();
                 var generatedRequest = new GameAuthenticateRequest {
                     At = request.AuthType,
                     PlayerId = request.PlayerId,
@@ -45,7 +46,7 @@ namespace ScoreSaber.Core.Api {
                 };
                 _uploadTrustClient.ApplyAuthMetadata(generatedRequest);
 
-                GameAuthenticateResponse response = await client.AuthenticateGameAsync(generatedRequest, cancellationToken);
+                GameAuthenticateResponse response = await _client.AuthenticateGameAsync(generatedRequest, cancellationToken);
 
                 if (string.IsNullOrEmpty(response.SessionId) || string.IsNullOrEmpty(response.Key)) {
                     return GameAuthenticationResult.Failure(
@@ -74,6 +75,8 @@ namespace ScoreSaber.Core.Api {
         }
 
         public async Task<ScoreUploadResult> UploadScore(GameSession session, string uploadData, string uploadVersionHash, byte[] replay, CancellationToken cancellationToken) {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (session == null || !session.IsAuthenticated) {
                 return ErrorUploadResult("ScoreSaber is not authenticated", "Missing game session");
             }
@@ -107,6 +110,7 @@ namespace ScoreSaber.Core.Api {
                     _clock.UnixTimeMilliseconds() / 1000L);
 
                 Plugin.Log.Debug("ScoreSaber API POST /api/v2/game/upload using Unity multipart");
+                cancellationToken.ThrowIfCancellationRequested();
                 string responseBody = await _http.PostAsync(
                     "/api/v2/game/upload",
                     form,
@@ -116,14 +120,14 @@ namespace ScoreSaber.Core.Api {
                 bool success = response != null && response.Success;
                 return new ScoreUploadResult {
                     Status = success ? ScoreUploadStatus.Success : ScoreUploadStatus.Error,
-                    Success = success,
                     Message = success ? "Score uploaded!" : "Failed to upload score"
                 };
+            } catch (OperationCanceledException) {
+                throw;
             } catch (HttpErrorException ex) {
                 string message = GetHttpErrorMessage(ex);
                 return new ScoreUploadResult {
                     Status = ScoreUploadStatus.Error,
-                    Success = false,
                     Message = message,
                     Error = new ScoreSaberApiError {
                         StatusCode = ex.statusCode,
@@ -135,7 +139,6 @@ namespace ScoreSaber.Core.Api {
             } catch (Exception ex) {
                 return new ScoreUploadResult {
                     Status = ScoreUploadStatus.Error,
-                    Success = false,
                     Message = ex.Message,
                     Error = ScoreSaberApiError.FromMessage(ex.Message)
                 };
@@ -144,20 +147,24 @@ namespace ScoreSaber.Core.Api {
 
         public async Task<LeaderboardSnapshot> GetLeaderboard(LeaderboardQuery query, GameSession session, CancellationToken cancellationToken) {
             Task<LeaderboardDetails> leaderboardTask = GetLeaderboardDetails(query, cancellationToken);
-            Task<LeaderboardScoresSnapshot> scoresTask = GetLeaderboardScores(query, session, cancellationToken);
+            Task<LeaderboardScoresSnapshot> scoresTask = GetLeaderboardScoresOrEmpty(query, session, cancellationToken);
 
-            LeaderboardScoresSnapshot scores;
-            try {
-                scores = await scoresTask;
-            } catch (GeneratedApiException ex) when (IsNoPlayerScoreResponse(query, ex)) {
-                scores = new LeaderboardScoresSnapshot();
-            }
+            await Task.WhenAll(leaderboardTask, scoresTask);
 
+            LeaderboardScoresSnapshot scores = scoresTask.Result;
             return new LeaderboardSnapshot {
-                Leaderboard = await leaderboardTask,
+                Leaderboard = leaderboardTask.Result,
                 Scores = scores.Scores,
                 PlayerScore = scores.PlayerScore
             };
+        }
+
+        private async Task<LeaderboardScoresSnapshot> GetLeaderboardScoresOrEmpty(LeaderboardQuery query, GameSession session, CancellationToken cancellationToken) {
+            try {
+                return await GetLeaderboardScores(query, session, cancellationToken);
+            } catch (GeneratedApiException ex) when (IsNoPlayerScoreResponse(query, ex)) {
+                return new LeaderboardScoresSnapshot();
+            }
         }
 
         private static string GetHttpErrorMessage(HttpErrorException exception) {
@@ -182,7 +189,7 @@ namespace ScoreSaber.Core.Api {
         }
 
         public async Task<LeaderboardDetails> GetLeaderboardDetails(LeaderboardQuery query, CancellationToken cancellationToken) {
-            LeaderboardResponse response = await CreateClient().GetLeaderboardAsync(
+            LeaderboardResponse response = await _client.GetLeaderboardAsync(
                 query.SongHash,
                 query.GameMode,
                 query.Difficulty,
@@ -193,28 +200,29 @@ namespace ScoreSaber.Core.Api {
         }
 
         public Task<MapDetailsResponse> GetMapById(int mapId, CancellationToken cancellationToken) {
-            return CreateClient().GetMapByIdAsync(mapId, null, cancellationToken);
+            return _client.GetMapByIdAsync(mapId, null, cancellationToken);
         }
 
         public Task<MapDetailsResponse> GetMapByHash(string hash, CancellationToken cancellationToken) {
-            return CreateClient().GetMapByHashAsync(hash, null, cancellationToken);
+            return _client.GetMapByHashAsync(hash, null, cancellationToken);
         }
 
         public async Task<PagedResult<PlayerSummary>> GetPlayers(PlayerListQuery query, GameSession session, CancellationToken cancellationToken) {
-            PlayerListResponse response = await CreateClient().GetPlayersAsync(
+            PlayerListResponse response = await _client.GetPlayersAsync(
                 query.Page,
                 query.Limit,
                 GetCountries(query),
                 GetPlayerScope(query.Scope),
-                null,
+                string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(),
                 query.RealmId,
-                null,
-                null,
-                null,
-                GetPlayerPivot(query.Scope),
-                GetSessionId(session),
-                GetSessionKey(session),
-                cancellationToken);
+                includeInactive: null,
+                live: null,
+                sort: null,
+                sortDirection: null,
+                pivot: GetPlayerPivot(query.Scope),
+                x_session_id: GetSessionId(session),
+                x_session_key: GetSessionKey(session),
+                cancellationToken: cancellationToken);
 
             return new PagedResult<PlayerSummary> {
                 Items = response.Data.Select(player => GeneratedModelMapper.ToDomain(player)).ToList(),
@@ -224,46 +232,68 @@ namespace ScoreSaber.Core.Api {
 
         public async Task<PlayerProfile> GetPlayerProfile(string playerId, bool full, int? realmId, CancellationToken cancellationToken) {
             if (full) {
-                PlayerProfileResponse response = await CreateClient().GetPlayerAsync(playerId, realmId, cancellationToken);
+                PlayerProfileResponse response = await _client.GetPlayerAsync(playerId, realmId, cancellationToken);
                 return GeneratedModelMapper.ToDomain(response);
             }
 
-            PlayerBasicProfileResponse basicResponse = await CreateClient().GetPlayerBasicAsync(playerId, realmId, cancellationToken);
+            PlayerBasicProfileResponse basicResponse = await _client.GetPlayerBasicAsync(playerId, realmId, cancellationToken);
             return GeneratedModelMapper.ToDomain(basicResponse);
         }
 
         public async Task<List<PlayerHistoryPoint>> GetGlobalPlayerHistory(string playerId, CancellationToken cancellationToken) {
-            List<GlobalPlayerHistoryEntry> response = await CreateClient().GetGlobalPlayerHistoryAsync(playerId, cancellationToken);
+            List<GlobalPlayerHistoryEntry> response = await _client.GetGlobalPlayerHistoryAsync(playerId, cancellationToken);
             return response.Select(point => GeneratedModelMapper.ToDomain(point)).ToList();
         }
 
+        public async Task<PagedResult<PlayerPlay>> GetPlayerPlays(string playerId, PlayerPlaysTab tab, int page, int limit, CancellationToken cancellationToken, string search = null) {
+            PlayerScoresResponse response = await _client.GetPlayerScoresAsync(
+                playerId,
+                page,
+                limit,
+                tab == PlayerPlaysTab.Top ? Sort3.Top : Sort3.Recent,
+                search: string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
+                personalBest: tab == PlayerPlaysTab.All ? "all" : "true",
+                cancellationToken: cancellationToken);
+
+            return new PagedResult<PlayerPlay> {
+                Items = response.Data.Select(play => GeneratedModelMapper.ToDomain(play)).ToList(),
+                Metadata = GeneratedModelMapper.ToDomain(response.Metadata)
+            };
+        }
+
+        public Task<ScoreStatsResponse> GetScoreStats(int scoreId, CancellationToken cancellationToken) => _client.GetScoreStatsAsync(scoreId, cancellationToken);
+
         public async Task<byte[]> DownloadReplay(int scoreId, CancellationToken cancellationToken) {
-            using (FileResponse response = await CreateClient().DownloadReplayAsync(scoreId, cancellationToken)) {
+            using (FileResponse response = await _client.DownloadReplayAsync(scoreId, cancellationToken)) {
                 using (var memoryStream = new MemoryStream()) {
-                    await response.Stream.CopyToAsync(memoryStream);
+                    await response.Stream.CopyToAsync(memoryStream, 81920, cancellationToken);
                     return memoryStream.ToArray();
                 }
             }
         }
 
         public Task<List<LivePlayerTournamentSummary>> ListLivePlayerTournaments(GameSession session, CancellationToken cancellationToken) {
-            return CreateClient().ListLivePlayerTournamentsAsync(GetSessionKey(session), GetSessionId(session), cancellationToken);
+            return _client.ListLivePlayerTournamentsAsync(GetSessionKey(session), GetSessionId(session), cancellationToken);
         }
 
         public Task<List<LivePlayerRoomSummary>> ListLivePlayerRooms(string tournamentId, GameSession session, CancellationToken cancellationToken) {
-            return CreateClient().ListLivePlayerRoomsAsync(tournamentId, GetSessionKey(session), GetSessionId(session), cancellationToken);
+            return _client.ListLivePlayerRoomsAsync(tournamentId, GetSessionKey(session), GetSessionId(session), cancellationToken);
         }
 
         public Task<LivePlayerRoomDetails> GetLivePlayerRoom(string tournamentId, string matchId, GameSession session, CancellationToken cancellationToken) {
-            return CreateClient().GetLivePlayerRoomAsync(tournamentId, matchId, GetSessionKey(session), GetSessionId(session), cancellationToken);
+            return _client.GetLivePlayerRoomAsync(tournamentId, matchId, GetSessionKey(session), GetSessionId(session), cancellationToken);
         }
 
         public Task<LivePlayerRoomDetails> GetLivePlayerRoomByInviteCode(string inviteCode, GameSession session, CancellationToken cancellationToken) {
-            return CreateClient().GetLivePlayerRoomByInviteCodeAsync(inviteCode, GetSessionKey(session), GetSessionId(session), cancellationToken);
+            return _client.GetLivePlayerRoomByInviteCodeAsync(inviteCode, GetSessionKey(session), GetSessionId(session), cancellationToken);
+        }
+
+        public void Dispose() {
+            _httpClient.Dispose();
         }
 
         private async Task<LeaderboardScoresSnapshot> GetLeaderboardScores(LeaderboardQuery query, GameSession session, CancellationToken cancellationToken) {
-            LeaderboardScoresResponse response = await CreateClient().GetLeaderboardScoresAsync(
+            LeaderboardScoresResponse response = await _client.GetLeaderboardScoresAsync(
                 query.SongHash,
                 query.GameMode,
                 query.Difficulty,
@@ -290,14 +320,9 @@ namespace ScoreSaber.Core.Api {
             };
         }
 
-        private ScoreSaberApiGeneratedClient CreateClient() {
-            return new ScoreSaberApiGeneratedClient(ScoreSaberEndpoints.ApiBaseUrl + "/", _httpClient);
-        }
-
         private static ScoreUploadResult ErrorUploadResult(string message, string errorMessage) {
             return new ScoreUploadResult {
                 Status = ScoreUploadStatus.Error,
-                Success = false,
                 Message = message,
                 Error = ScoreSaberApiError.FromMessage(errorMessage)
             };

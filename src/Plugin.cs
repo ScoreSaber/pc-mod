@@ -6,16 +6,18 @@ using BeatSaberMarkupLanguage.Util;
 using ScoreSaber.Core;
 using ScoreSaber.Core.Configuration;
 using ScoreSaber.Core.Platform;
+using ScoreSaber.Core.Presentation;
+using ScoreSaber.Core.Presentation.BSML;
 using ScoreSaber.Features.Live;
 using ScoreSaber.Features.Replays;
 using ScoreSaber.Features.Replays.Installers;
 using ScoreSaber.Features.ScoreSubmission.Services;
 using ScoreSaber.Features.Players.Profile;
+using ScoreSaber.Features.Realms;
 using SiraUtil.Web;
 using SiraUtil.Zenject;
 using System.Diagnostics;
 using System.Reflection;
-using UnityEngine;
 using IPALogger = IPA.Logging.Logger;
 
 namespace ScoreSaber {
@@ -29,10 +31,12 @@ namespace ScoreSaber {
 
         internal Http HttpInstance { get; private set; }
         internal ReplayState ReplayState { get; private set; }
+        internal ScoreSaberUIMaterials UIMaterials { get; private set; }
 
         internal System.Version LibVersion;
         internal Harmony harmony;
         internal PluginMetadata Metadata;
+        private BSMLParser _registeredParser;
 
         [Init]
         public Plugin(IPALogger logger, PluginMetadata metadata, Zenjector zenjector) {
@@ -42,6 +46,7 @@ namespace ScoreSaber {
             Metadata = metadata;
             SettingsService = new SettingsService();
             ReplayState = new ReplayState();
+            UIMaterials = new ScoreSaberUIMaterials();
             ReplayStateRegistry.Use(ReplayState);
 
             zenjector.UseLogger(logger);
@@ -72,13 +77,32 @@ namespace ScoreSaber {
             if (!SettingsService.Current.disableScoreSaber) {
                 harmony = new Harmony("com.umbranox.BeatSaber.ScoreSaber");
                 harmony.PatchAll(Assembly.GetExecutingAssembly());
-                PlayerPrefs.SetInt("lbPatched", 1);
             }
         }
 
         private void MainMenuInit() {
-            BsmlParser.Instance.RegisterTypeHandler(new ProfileDetailViewTypeHandler());
-            BsmlParser.Instance.RegisterTag(new ProfileDetailViewTag(Metadata.Assembly));
+            BSMLParser parser = BsmlParser.Instance;
+            if (ReferenceEquals(_registeredParser, parser)) {
+                return;
+            }
+
+            _registeredParser = parser;
+            parser.RegisterTag(new ProfileDetailViewTag(Metadata.Assembly));
+            parser.RegisterTag(new RealmSwitcherTag());
+            parser.RegisterTag(new RowTag());
+            parser.RegisterTag(new ColumnTag());
+            parser.RegisterTag(new PillTag(UIMaterials));
+            parser.RegisterTag(new CardTag(UIMaterials));
+            parser.RegisterTag(new SeparatorTag());
+            parser.RegisterTag(new GridTag());
+            parser.RegisterTag(new ButtonTag(UIMaterials));
+            parser.RegisterTypeHandler(new ScoreSaberImageHandler(UIMaterials));
+            parser.RegisterTypeHandler(new ScoreSaberTextHandler());
+            parser.RegisterTypeHandler(new ScoreSaberGridHandler());
+            parser.RegisterTypeHandler(new ScoreSaberButtonHandler(UIMaterials));
+            parser.RegisterMacro(new PaletteMacro());
+            parser.RegisterMacro(new FilterBarMacro());
+            parser.RegisterMacro(new PagedListMacro());
         }
 
         // BS Utils and SiraUtil reflect this property and call SetValue on it, no touchy!

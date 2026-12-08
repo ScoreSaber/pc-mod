@@ -26,5 +26,17 @@ namespace ScoreSaber.Features.Leaderboards.Domain {
         internal DateTime CreatedAt { get; set; }
         internal PlayerSummary Player { get; set; } = new PlayerSummary();
         internal PlayerDevice Device { get; set; } = new PlayerDevice();
+
+        internal string HeadsetName => !string.IsNullOrEmpty(Device.HMD) ? Device.HMD : LegacyHMDId switch {
+            1 => "Rift CV1",
+            2 => "Vive",
+            4 => "Vive Pro",
+            8 => "Windows MR",
+            16 => "Rift S",
+            32 => "Quest",
+            64 => "Valve Index",
+            128 => "Vive Cosmos",
+            _ => string.Empty
+        };
     }
 }

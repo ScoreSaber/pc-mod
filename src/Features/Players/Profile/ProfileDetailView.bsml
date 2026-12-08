@@ -1,50 +1,89 @@
-﻿<modal id="profile-modal-root" show-event="present-profile" clickerino-offerino-closerino="true" hide-event="close-modals" size-delta-x="90" size-delta-y="50"  xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
-  <vertical child-control-height="false" spacing="1" pref-height="50" horizontal-fit="PreferredSize" vertical-fit="PreferredSize" bg="round-rect-panel" bg-color="#69696999">
-    <horizontal id="profile-top" bg="round-rect-panel" bg-color="#555EBC" horizontal-fit="PreferredSize" vertical-fit="PreferredSize" anchor-pos-y="1" pref-width="90" size-delta-x="90">
-      <horizontal horizontal-fit="PreferredSize" vertical-fit="PreferredSize" spacing="2" child-align="MiddleCenter">
-        <img id="profile-prefix-picture" preserve-aspect="true" pref-width="6" pref-height="6" hover-hint="dfgdfgdfgsaasdafvwevwev" />
-        <clickable-text id="player-name-text" text="Loading..." align="Center" anchor-pos-y="20" font-size="5" size-delta-y="6" size-delta-x="45" overflow-mode="Ellipsis" on-click="profile-url-click" hover-hint="Opens in browser" />
-      </horizontal>
-    </horizontal>
-    <horizontal active="~profile-set" pref-width="90" pref-height="40" spacing="2">
-      <vertical horizontal-fit="PreferredSize" pref-width="35">
-        <vertical pad-left="2" pref-width="35">
-          <img id="profile-picture" preserve-aspect="true" />
+﻿<modal id='profile-modal-root' click-off-closes='true' size-delta-x='78' size-delta-y='52' xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
+  <macro.ss-palette />
+  <ss-col id='profile-content' active='~profile-set' pref-width='78' pref-height='52' pad='3' spacing='1.2' child-align='UpperCenter'>
+    <ss-row pref-width='72' pref-height='15' child-align='MiddleLeft' spacing='2.4'>
+      <clickable-image id='avatar-image' on-click='open-profile' hover-hint='Open on ScoreSaber' preserve-aspect='true' pref-width='14' pref-height='14' ss-outline-color='~avatar-ring' />
+
+      <ss-col pref-width='41.8' pref-height='15' child-align='UpperLeft' spacing='0.6'>
+        <ss-row pref-width='41.8' pref-height='5' child-align='MiddleLeft' spacing='0.8'>
+          <image id='flag-image' preserve-aspect='true' pref-width='3.4' pref-height='3.4' />
+          <image id='prefix-image' preserve-aspect='true' hover-hint='' pref-width='4' pref-height='4' />
+          <text id='name-text' text='' font-size='4.4' bold='true' align='CaplineLeft' overflow-mode='Ellipsis' word-wrapping='false' ss-pref-width='25' ss-pref-height='5.6' ss-auto-size='true' ss-font-min='2.8' ss-font-max='4.4' />
+        </ss-row>
+
+        <ss-row pref-width='41.8' pref-height='4' child-align='MiddleLeft' spacing='1.2'>
+          <ss-pill>
+            <text id='pp-text' text='' font-size='2.9' bold='true' color='~primary' align='Capline' />
+          </ss-pill>
+          <text id='followers-text' text='' font-size='2.2' color='~muted' align='Left' ss-pref-height='3' />
+          <horizontal id='status-tag' bg='round-rect-panel' bg-color='~surface' pref-height='3.4' horizontal-fit='PreferredSize' child-expand-width='false' child-align='MiddleCenter' pad-left='1' pad-right='1'>
+            <text id='status-text' text='' font-size='2' bold='true' color='~muted' align='Center' />
+          </horizontal>
+        </ss-row>
+
+        <ss-row pref-width='41.8' pref-height='5.4' child-align='MiddleLeft' spacing='0.9'>
+          <ss-row pref-width='26' pref-height='5.4' child-align='MiddleLeft' spacing='0.9'>
+            <stack pref-width='13.5' pref-height='5.4' flexible-width='0' flexible-height='0'>
+              <image ss-shape='rank-card' image-color='~primary' pref-width='13.5' pref-height='5.4' />
+              <ss-row pref-width='13' pref-height='5.4' child-align='MiddleLeft' spacing='0.5' pad-left='1'>
+                <image src='#GlobalIcon' image-color='~muted' preserve-aspect='true' pref-width='2' pref-height='2' />
+                <ss-col pref-width='10' pref-height='4.8' child-align='MiddleLeft' spacing='0'>
+                  <ss-row pref-height='2.8' child-align='MiddleLeft' spacing='0.4'>
+                    <text id='global-rank-text' text='' color='~primary' bold='true' font-size='2.6' align='Left' />
+                    <image id='rank-change-icon' active='false' preserve-aspect='true' pref-width='1.4' pref-height='1.4' />
+                    <text id='rank-change-text' text='' bold='true' font-size='2' align='Left' />
+                  </ss-row>
+                  <text text='GLOBAL' color='~muted' font-size='1.45' align='Left' />
+                </ss-col>
+              </ss-row>
+            </stack>
+            <stack pref-width='11' pref-height='5.4' flexible-width='0' flexible-height='0'>
+              <image ss-shape='rank-card' image-color='~primary' pref-width='11' pref-height='5.4' />
+              <ss-row pref-width='10.5' pref-height='5.4' child-align='MiddleLeft' spacing='0.5' pad-left='1'>
+                <image id='country-rank-image' preserve-aspect='true' pref-width='2.4' pref-height='2.4' />
+                <ss-col pref-width='7' pref-height='4.8' child-align='MiddleLeft' spacing='0'>
+                  <text id='country-rank-text' text='' color='~primary' bold='true' font-size='2.6' align='Left' />
+                  <text text='COUNTRY' color='~muted' font-size='1.4' align='Left' />
+                </ss-col>
+              </ss-row>
+            </stack>
+          </ss-row>
+          <ss-col pref-width='10.5' pref-height='5.4' child-align='MiddleCenter' spacing='0.3'>
+            <image id='headset-image' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='5.2' pref-height='2.4' />
+            <ss-row pref-width='10.5' pref-height='2.2' child-align='MiddleCenter' spacing='1.5'>
+              <image id='left-controller-image' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3.2' pref-height='2.2' />
+              <image id='right-controller-image' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3.2' pref-height='2.2' />
+            </ss-row>
+          </ss-col>
+        </ss-row>
+      </ss-col>
+
+      <ss-col pref-width='11.4' pref-height='11' child-align='MiddleCenter' spacing='1'>
+        <ss-button id='scores-button' on-click='open-scores' hover-hint='View player scores' icon='ScoreSaber.Resources.icons.list.png' text='Scores' pref-width='11.4' pref-height='5' />
+        <ss-button on-click='open-profile' hover-hint='Open on ScoreSaber' icon='ScoreSaber.Resources.icons.external-link.png' text='Web' pref-width='11.4' pref-height='5' />
+      </ss-col>
+    </ss-row>
+
+    <ss-separator pref-width='72' />
+
+    <ss-grid columns='4' cell-size-x='17.1' cell-size-y='8.2' spacing-x='1.2' spacing-y='1.2' pref-width='72' pref-height='17.6' child-align='UpperLeft'>
+      <macro.for-each hosts='stat-cards'>
+        <macro.ss-palette />
+        <vertical bg='round-rect-panel' bg-color='~surface' pad-left='2' pad-right='1' child-control-width='true' child-expand-width='true' child-expand-height='false' child-align='MiddleLeft' spacing='0.3'>
+          <text text='~label' font-size='2.2' color='~muted' align='CaplineLeft' word-wrapping='false' ss-pref-height='3' />
+          <text id='value' text='' font-size='3.2' bold='true' align='CaplineLeft' overflow-mode='Overflow' word-wrapping='false' ss-pref-height='4.4' />
         </vertical>
-        <macro.as-host host="badge-host">
-          <grid id="badge-grid" cell-size-x="9" cell-size-y="3.5" spacing-x="2" spacing-y="2" size-delta-x="35" vertical-fit="PreferredSize" child-align="MiddleCenter">
-            <macro.for-each hosts="badge-host-list">
-              <img id="image" active="false" hover-hint="~hover-hint" preserve-aspect="true" pref-width="9" pref-height="3.5" />
-            </macro.for-each>
-          </grid>
-        </macro.as-host>
-      </vertical>
-      <vertical pref-width=".75" pref-height="40">
-        <img id="profile-line-border" src="ScoreSaber.Resources.pixel.png" size-delta-x=".75" size-delta-y="45" />
-      </vertical>
-      <vertical pref-width="40" pref-height="45" pad="2">
-        <vertical horizontal-fit="PreferredSize" vertical-fit="PreferredSize" size-delta-x="50" size-delta-y="45" >
-          <vertical vertical-fit="PreferredSize" pref-width="45" pref-height="10">
-            <text text="Global Player Ranking" align="Left" italics="false" bold="true" font-size="4.5" size-delta-y="5" />
-            <text id="rank-text" text="#0" align="Left" size-delta-y="4" />
-          </vertical>
-          <vertical vertical-fit="PreferredSize" pref-width="45" pref-height="10">
-            <text text="Performance Points" align="Left" italics="false" bold="true" font-size="4.5" size-delta-y="5" />
-            <text id="pp-text" text="0pp" align="Left" size-delta-y="4" />
-          </vertical>
-          <vertical vertical-fit="PreferredSize" pref-width="45" pref-height="10">
-            <text text="Average Ranked Accuracy" align="Left" italics="false" bold="true" font-size="4.5" size-delta-y="5" />
-            <text id="ranked-acc-text" text="0%" align="Left" size-delta-y="4" />
-          </vertical>
-          <vertical vertical-fit="PreferredSize" pref-width="45" pref-height="10">
-            <text text="Total Score" align="Left" italics="false" bold="true" font-size="4.5" size-delta-y="5" />
-            <text id="total-score-text" text="0" align="Left" size-delta-y="4" />
-          </vertical>
-        </vertical>
-      </vertical>
-    </horizontal>
-    <horizontal active="~profile-set-loading">
-      <loading-indicator preserve-aspect="true"/>
-    </horizontal>
-  </vertical>
+      </macro.for-each>
+    </ss-grid>
+
+    <ss-row id='badges' pref-width='72' pref-height='4' child-align='MiddleCenter' spacing='1.2'>
+      <macro.for-each hosts='badge-slots'>
+        <image id='image' preserve-aspect='true' hover-hint='' pref-width='10.6' pref-height='4' />
+      </macro.for-each>
+    </ss-row>
+  </ss-col>
+
+  <ss-col active='~profile-set-loading' pref-width='78' pref-height='52' child-align='MiddleCenter'>
+    <loading-indicator preserve-aspect='true' pref-width='8' pref-height='8' />
+  </ss-col>
 </modal>

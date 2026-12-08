@@ -9,36 +9,32 @@ using Zenject;
 
 namespace ScoreSaber.Features.Replays.UI {
     internal class ImberUIPositionController : IInitializable, ITickable, IDisposable {
-        private bool _isActive = false;
-        private bool _isClicking = false;
-        private bool _didClickOnce = false;
-        private DateTime _lastTriggerDownTime;
-        private XRNode _handTrack = XRNode.LeftHand;
-        private readonly float _sensitivityToClick = 0.5f;
-        private readonly float _timeBufferToDoubleClick = 0.75f;
+        private const float TriggerThreshold = 0.5f;
+        private const float DoubleClickSeconds = 0.75f;
 
         private readonly IGamePause _gamePause;
-        private readonly ImberScrubber _imberScrubber;
-        private readonly MainImberPanelView _mainImberPanelView;
+        private readonly ReplayHandPanel _panel;
         private readonly SettingsService _settings;
         private readonly VRController _leftController;
         private readonly VRController _rightController;
-
-        private bool _isPaused;
         private readonly VRGraphicRaycaster _vrGraphicsRaycaster;
         private readonly Transform _menuControllerTransform;
         private readonly Transform _menuWrapperTransform;
         private readonly Transform _pauseMenuManagerTransform;
         private readonly CurvedCanvasSettings _curve;
         private readonly Canvas _canvas;
-        private Vector3 _controllerOffset;
 
+        private bool _triggerHeld;
+        private float? _firstClickTime;
+        private bool _isPaused;
+        private XRNode _handTrack = XRNode.LeftHand;
+        private Coroutine _followCoroutine;
 
-        public ImberUIPositionController(IGamePause gamePause, ImberScrubber imberScrubber, PauseMenuManager pauseMenuManager, MainImberPanelView mainImberPanelView, SettingsService settings) {
+        internal event Action<bool> VisibilityChanged;
 
+        public ImberUIPositionController(IGamePause gamePause, PauseMenuManager pauseMenuManager, ReplayHandPanel panel, SettingsService settings) {
             _gamePause = gamePause;
-            _imberScrubber = imberScrubber;
-            _mainImberPanelView = mainImberPanelView;
+            _panel = panel;
             _settings = settings;
             _leftController = pauseMenuManager.transform.Find("MenuControllers/ControllerLeft").GetComponent<VRController>();
             _rightController = pauseMenuManager.transform.Find("MenuControllers/ControllerRight").GetComponent<VRController>();
@@ -48,30 +44,62 @@ namespace ScoreSaber.Features.Replays.UI {
             _vrGraphicsRaycaster = _menuWrapperTransform.GetComponentInChildren<VRGraphicRaycaster>();
             _canvas = _vrGraphicsRaycaster.GetComponent<Canvas>();
             _curve = _canvas.GetComponent<CurvedCanvasSettings>();
-            _controllerOffset = new Vector3(0f, 0f, -2f);
         }
 
-        public void Initialize() {
+        private VRController Controller => _handTrack == XRNode.LeftHand ? _leftController : _rightController;
 
+        public void Initialize() {
             _gamePause.didPauseEvent += GamePause_didPauseEvent;
             _gamePause.didResumeEvent += GamePause_didResumeEvent;
-            _pauseMenuManagerTransform.position = new Vector3(_controllerOffset.x, _controllerOffset.y, _controllerOffset.z);
-
+            _pauseMenuManagerTransform.position = new Vector3(0f, 0f, -2f);
             if (_settings.Current.leftHandedReplayUI) {
                 _handTrack = XRNode.RightHand;
             }
         }
 
-        private void GamePause_didResumeEvent() {
+        public void Tick() {
+            VRController controller = Controller;
+            if (_firstClickTime.HasValue && Time.unscaledTime - _firstClickTime.Value > DoubleClickSeconds) {
+                _firstClickTime = null;
+            }
 
-            _isPaused = false;
-            _menuWrapperTransform.gameObject.SetActive(_isActive);
-            _menuControllerTransform.gameObject.SetActive(_isActive);
-            _vrGraphicsRaycaster.enabled = _isActive;
+            if (controller.triggerValue >= TriggerThreshold && !_triggerHeld) {
+                _triggerHeld = true;
+                if (_firstClickTime.HasValue) {
+                    _firstClickTime = null;
+                    SetVisible(!_panel.Visible);
+                } else {
+                    _firstClickTime = Time.unscaledTime;
+                }
+            } else if (controller.triggerValue < TriggerThreshold && _triggerHeld) {
+                _triggerHeld = false;
+            }
+
+            if (_panel.Visible && !_settings.Current.lockedReplayUIMode) {
+                FollowController(controller);
+            }
         }
 
-        private void GamePause_didPauseEvent() {
+        internal void SetVisible(bool visible) {
+            StopFollowCoroutine();
+            _panel.Visible = visible;
+            if (visible) {
+                MarkOpened();
+                _followCoroutine = _panel.StartCoroutine(FollowAfterLayout(Controller));
+            }
 
+            if (!_isPaused) {
+                ApplyMenuControllerState(visible);
+            }
+
+            VisibilityChanged?.Invoke(visible);
+        }
+
+        internal void UpdateTrackingHand(XRNode node) => _handTrack = node;
+
+        internal void SetControllerOffset(Vector3 value) => _pauseMenuManagerTransform.position = value;
+
+        private void GamePause_didPauseEvent() {
             _isPaused = true;
             _menuWrapperTransform.gameObject.SetActive(false);
             _curve.enabled = true;
@@ -79,96 +107,56 @@ namespace ScoreSaber.Features.Replays.UI {
             _menuWrapperTransform.gameObject.SetActive(true);
         }
 
-        public void Tick() {
-
-            VRController controller = _handTrack == XRNode.LeftHand ? _leftController : _rightController;
-
-            // Detect Trigger Double Click
-            if (_didClickOnce && DateTime.Now > _lastTriggerDownTime.AddSeconds(_timeBufferToDoubleClick)) {
-                _didClickOnce = false;
-            } else {
-                if (controller.triggerValue >= _sensitivityToClick && !_isClicking) {
-                    _isClicking = true;
-                    if (_didClickOnce) {
-                        _didClickOnce = false;
-                        // DID DOUBLE CLICK HERE!!!
-                        _isActive = !_isActive;
-                        _imberScrubber.visibility = _isActive;
-                        _mainImberPanelView.visibility = _isActive;
-                        OpenedUI();
-                        _mainImberPanelView.StartCoroutine(KillMe(controller));
-
-                        if (!_isPaused) {
-                            _curve.enabled = !_isActive;
-                            _canvas.enabled = !_isActive;
-                            _menuWrapperTransform.gameObject.SetActive(_isActive);
-                            _menuControllerTransform.gameObject.SetActive(_isActive);
-                            _vrGraphicsRaycaster.enabled = _isActive;
-                        }
-                    } else {
-                        _lastTriggerDownTime = DateTime.Now;
-                        _didClickOnce = true;
-                    }
-                } else if (controller.triggerValue < _sensitivityToClick && _isClicking) {
-                    _isClicking = false;
-                }
-            }
-
-            // Update Active UI Position
-            if (_isActive && !_settings.Current.lockedReplayUIMode) {
-
-                SetUIPosition(controller);
-            }
-        }
-
-        private IEnumerator KillMe(VRController controller) {
-            for (int i = 0; i < 5; i++) {
-                yield return new WaitForEndOfFrame();
-            }
-            SetUIPosition(controller);
-        }
-
-        private void SetUIPosition(VRController controller) {
-
-            Vector3 viewOffset = _handTrack == XRNode.LeftHand ? new Vector3(0.25f, 0.25f, 0.25f) : new Vector3(-0.25f, 0.25f, 0.25f);
-            Vector3 scrubberOffset = _handTrack == XRNode.LeftHand ? new Vector3(0.46f, -0.06f, 0.25f) : new Vector3(-0.46f, -0.06f, 0.25f);
-
-            _mainImberPanelView.Transform.SetLocalPositionAndRotation(controller.transform.TransformPoint(viewOffset), controller.transform.rotation);
-            _imberScrubber.transform.SetLocalPositionAndRotation(controller.transform.TransformPoint(scrubberOffset), controller.transform.rotation);
-        }
-
-        private void OpenedUI() {
-
-            if (!_settings.Current.hasOpenedReplayUI) {
-                GameObject replayPrompt = GameObject.Find("Replay Prompt");
-                if (replayPrompt != null) {
-                    GameObject.Destroy(replayPrompt);
-                }
-                _settings.Current.hasOpenedReplayUI = true;
-                _settings.Save();
-            }
-        }
-
-        public void UpdateTrackingHand(XRNode node) {
-
-            _handTrack = node;
-        }
-
-        public void SetActiveState(bool value) {
-
-            _isActive = value;
-        }
-
-        public void SetControllerOffset(Vector3 value) {
-
-            _controllerOffset = value;
-            _pauseMenuManagerTransform.position = new Vector3(_controllerOffset.x, _controllerOffset.y, _controllerOffset.z);
+        private void GamePause_didResumeEvent() {
+            _isPaused = false;
+            ApplyMenuControllerState(_panel.Visible);
         }
 
         public void Dispose() {
-
+            StopFollowCoroutine();
             _gamePause.didResumeEvent -= GamePause_didResumeEvent;
             _gamePause.didPauseEvent -= GamePause_didPauseEvent;
+        }
+
+        private void ApplyMenuControllerState(bool panelVisible) {
+            _curve.enabled = !panelVisible;
+            _canvas.enabled = !panelVisible;
+            _menuWrapperTransform.gameObject.SetActive(panelVisible);
+            _menuControllerTransform.gameObject.SetActive(panelVisible);
+            _vrGraphicsRaycaster.enabled = panelVisible;
+        }
+
+        private void StopFollowCoroutine() {
+            if (_followCoroutine != null && _panel != null) {
+                _panel.StopCoroutine(_followCoroutine);
+            }
+
+            _followCoroutine = null;
+        }
+
+        private void FollowController(VRController controller) {
+            Vector3 offset = _handTrack == XRNode.LeftHand ? new Vector3(0.3f, 0.2f, 0.25f) : new Vector3(-0.3f, 0.2f, 0.25f);
+            _panel.Transform.SetLocalPositionAndRotation(controller.transform.TransformPoint(offset), controller.transform.rotation);
+        }
+
+        private void MarkOpened() {
+            if (_settings.Current.hasOpenedReplayUI) {
+                return;
+            }
+
+            _settings.Current.hasOpenedReplayUI = true;
+            _settings.Save();
+        }
+
+        private IEnumerator FollowAfterLayout(VRController controller) {
+            for (int i = 0; i < 5; i++) {
+                yield return new WaitForEndOfFrame();
+            }
+
+            _followCoroutine = null;
+            if (_panel.Visible) {
+                FollowController(controller);
+            }
         }
     }
 }

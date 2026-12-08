@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 namespace ScoreSaber.Features.Players.Services {
 
     internal class GlobalPlayerQueryService {
+        internal const int PageSize = 8;
 
         private readonly IScoreSaberApiClient _apiClient;
         private readonly GameSessionService _gameSessionService;
@@ -17,32 +18,26 @@ namespace ScoreSaber.Features.Players.Services {
             Plugin.Log.Debug("GlobalPlayerQueryService Setup");
         }
 
-        public async Task<GlobalPlayerPage> GetPlayerPage(GlobalPlayerScope scope, int page, CancellationToken cancellationToken) {
-
-            PlayerListQuery query = BuildQuery(scope, page);
+        public async Task<GlobalPlayerPage> GetPlayerPage(GlobalPlayerScope scope, int page, CancellationToken cancellationToken, string search = null) {
+            var query = new PlayerListQuery {
+                Page = page,
+                Limit = PageSize,
+                Scope = scope switch {
+                    GlobalPlayerScope.AroundPlayer => PlayerQueryScope.AroundPlayer,
+                    GlobalPlayerScope.Friends => PlayerQueryScope.Friends,
+                    GlobalPlayerScope.Country => PlayerQueryScope.Country,
+                    GlobalPlayerScope.Region => PlayerQueryScope.Region,
+                    _ => PlayerQueryScope.Global
+                },
+                Search = search ?? string.Empty
+            };
             PagedResult<PlayerSummary> players = await _apiClient.GetPlayers(query, _gameSessionService.GameSession, cancellationToken);
             return new GlobalPlayerPage {
                 Scope = scope,
                 Page = page,
+                TotalPages = players.Metadata.TotalPages,
                 Players = players.Items.ToArray()
             };
         }
-
-        private PlayerListQuery BuildQuery(GlobalPlayerScope scope, int page) {
-            return new PlayerListQuery {
-                Page = page,
-                Limit = scope == GlobalPlayerScope.AroundPlayer ? 6 : 5,
-                Scope = QueryScopeFor(scope)
-            };
-        }
-
-        private static PlayerQueryScope QueryScopeFor(GlobalPlayerScope scope) => scope switch {
-            GlobalPlayerScope.AroundPlayer => PlayerQueryScope.AroundPlayer,
-            GlobalPlayerScope.Friends => PlayerQueryScope.Friends,
-            GlobalPlayerScope.Country => PlayerQueryScope.Country,
-            GlobalPlayerScope.Region => PlayerQueryScope.Region,
-            _ => PlayerQueryScope.Global
-        };
-
     }
 }

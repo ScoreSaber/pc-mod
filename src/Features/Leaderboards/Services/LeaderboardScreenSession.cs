@@ -12,10 +12,9 @@ namespace ScoreSaber.Features.Leaderboards.Services {
 
         private BeatmapKey? _beatmapKey;
         private LeaderboardScreenScope _scope = LeaderboardScreenScope.Global;
+        private LeaderboardScreenState _state = LeaderboardScreenState.Loading();
         private int _page = 1;
         private CancellationTokenSource _refreshCancellation;
-
-        internal LeaderboardScreenState CurrentState { get; private set; } = LeaderboardScreenState.Failed(LeaderboardScreenStatus.Error, string.Empty, false, null, string.Empty, false, 1);
 
         public LeaderboardScreenSession(
             LeaderboardScreenLoader leaderboardLoader) {
@@ -40,18 +39,13 @@ namespace ScoreSaber.Features.Leaderboards.Services {
         }
 
         internal void SelectScope(LeaderboardScreenScope scope) {
-            if (_scope == scope && _page == 1) {
-                Refresh();
-                return;
-            }
-
             _scope = scope;
             _page = 1;
             Refresh();
         }
 
         internal void PageUp() {
-            if (_page <= 1) {
+            if (_page <= 1 || !_state.CanPageUp) {
                 return;
             }
 
@@ -60,6 +54,10 @@ namespace ScoreSaber.Features.Leaderboards.Services {
         }
 
         internal void PageDown() {
+            if (_scope == LeaderboardScreenScope.AroundPlayer || !_state.CanPageDown) {
+                return;
+            }
+
             _page++;
             Refresh();
         }
@@ -67,14 +65,6 @@ namespace ScoreSaber.Features.Leaderboards.Services {
         internal void RefreshFromFirstPage() {
             _page = 1;
             Refresh();
-        }
-
-        internal ScoreMap GetScore(int index) {
-            if (CurrentState?.Leaderboard == null || index < 0 || index >= CurrentState.Leaderboard.Scores.Length) {
-                return null;
-            }
-
-            return CurrentState.Leaderboard.Scores[index];
         }
 
         private void Refresh() => LoadCurrent().RunTask();
@@ -88,7 +78,7 @@ namespace ScoreSaber.Features.Leaderboards.Services {
             _refreshCancellation = new CancellationTokenSource();
             CancellationToken cancellationToken = _refreshCancellation.Token;
 
-            Publish(LeaderboardScreenState.Loading(_page));
+            SetState(LeaderboardScreenState.Loading());
 
             try {
                 LeaderboardScreenState state = await _leaderboardLoader.Load(_beatmapKey.Value, _scope, _page, cancellationToken);
@@ -96,23 +86,24 @@ namespace ScoreSaber.Features.Leaderboards.Services {
                     return;
                 }
 
-                Publish(state);
+                SetState(state);
             } catch (OperationCanceledException) {
+            } catch (Exception) when (cancellationToken.IsCancellationRequested) {
             } catch (Exception ex) {
                 Plugin.Log.Error($"Failed to load LeaderboardCore ScoreSaber leaderboard: {ex}");
-                Publish(LeaderboardScreenState.Failed(LeaderboardScreenStatus.Error, "Failed to load leaderboard, score won't upload", true, null, string.Empty, false, _page));
+                SetState(LeaderboardScreenState.Failed(LeaderboardScreenStatus.Error, "Failed to load leaderboard"));
             }
+        }
+
+        private void SetState(LeaderboardScreenState state) {
+            _state = state;
+            StateChanged?.Invoke(state);
         }
 
         private void CancelRefresh() {
             _refreshCancellation?.Cancel();
             _refreshCancellation?.Dispose();
             _refreshCancellation = null;
-        }
-
-        private void Publish(LeaderboardScreenState state) {
-            CurrentState = state;
-            StateChanged?.Invoke(state);
         }
 
         public void Dispose() {

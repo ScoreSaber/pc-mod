@@ -11,6 +11,7 @@
 
     <vertical pref-width="82" pref-height="52" pad-left="0" pad-right="2" pad-top="2" pad-bottom="2">
       <custom-list active="~has-tournaments" id="tournament-list" list-width="80" visible-cells="4" cell-size="12" contents="tournaments" select-cell="tournament-selected" show-scrollbar="true">
+        <macro.ss-palette />
         <stack pref-width="80" pref-height="12" min-width="80">
           <vertical horizontal-fit="PreferredSize" vertical-fit="PreferredSize" child-control-width="true" child-expand-width="false" pref-width="80" pref-height="12" min-width="80" spacing="0">
             <horizontal horizontal-fit="PreferredSize" vertical-fit="PreferredSize" child-control-width="true" child-expand-width="false" pref-width="80" pref-height="10.8" min-width="80" spacing="2">
@@ -21,7 +22,7 @@
                 <text text="~row-detail" align="Right" font-size="2.8" pref-width="21" min-width="21" pref-height="4.5" overflow-mode="Ellipsis" />
               </vertical>
             </horizontal>
-            <image id="row-separator" src="#WhitePixel" image-color="#FFFFFF22" pref-width="80" min-width="80" pref-height="0.35" />
+            <ss-separator id="row-separator" image-color="~hairline" pref-width="80" min-width="80" pref-height="0.35" />
           </vertical>
         </stack>
       </custom-list>

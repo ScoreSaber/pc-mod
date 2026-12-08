@@ -53,7 +53,11 @@ namespace ScoreSaber.Features.Live.Compete.UI.Components {
             _contentTransform = contentTransform;
         }
 
-        internal void SetSong(CompeteSongSelection song) {
+        internal bool SetSong(CompeteSongSelection song) {
+            if (ReferenceEquals(_song, song)) {
+                return false;
+            }
+
             _song = song;
             IsEmpty = song == null;
             Name = song == null ? string.Empty : song.Name;
@@ -68,6 +72,7 @@ namespace ScoreSaber.Features.Live.Compete.UI.Components {
             Njs = song == null ? "--" : song.Njs;
             JumpDistance = song == null ? "--" : song.JumpDistance;
             Stars = song == null ? "--" : song.Stars;
+            return true;
         }
 
         internal void RefreshVisuals() {

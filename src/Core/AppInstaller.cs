@@ -9,12 +9,13 @@ namespace ScoreSaber.Core {
     internal class AppInstaller : Installer {
 
         public override void InstallBindings() {
-            Container.BindInstance(new ScoreSaberRuntimeInfo(Plugin.Instance.LibVersion, IPA.Utilities.UnityGame.GameVersion.SemverValue, IPA.Utilities.UnityGame.GameVersion.ToString())).AsSingle();
+            Container.BindInstance(new ScoreSaberRuntimeInfo(Plugin.Instance.LibVersion, Plugin.Instance.Metadata?.HVersion, IPA.Utilities.UnityGame.GameVersion.SemverValue, IPA.Utilities.UnityGame.GameVersion.ToString())).AsSingle();
             Container.BindInstance(Plugin.SettingsService).AsSingle();
             Container.BindInstance(Plugin.Instance.HttpInstance).AsSingle();
+            Container.Bind<ModUpdateService>().AsSingle();
             Container.BindInstance(Plugin.Instance.ReplayState).AsSingle();
 
-            Container.Bind<ScoreSaberUIMaterials>().AsSingle();
+            Container.BindInstance(Plugin.Instance.UIMaterials).AsSingle();
             Container.BindInterfacesAndSelfTo<ScoreSaberClock>().AsSingle().NonLazy();
             Container.Bind<ReplayFileCodec>().AsSingle();
             Container.Bind<ReplayService>().AsSingle().NonLazy();

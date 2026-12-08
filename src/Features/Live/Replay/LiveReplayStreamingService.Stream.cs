@@ -7,21 +7,21 @@ using System;
 namespace ScoreSaber.Features.Live.Replay {
     internal partial class LiveReplayStreamingService {
         internal void Complete(LevelCompletionResults results, float playOutcomeTime, ScoreSaberPlayOutcome? playOutcomeOverride = null) {
-            if (!_recording) {
+            if (_phase == StreamPhase.Idle) {
                 return;
             }
 
-            _recording = false;
-            if (!_streaming || _ludus == null) {
-                TrySendIdlePresence();
-                ResetStream();
-                return;
-            }
-
+            bool streaming = _phase == StreamPhase.Streaming;
+            _phase = StreamPhase.Idle;
             try {
+                if (!streaming || _ludus == null) {
+                    return;
+                }
+
                 if (!Flush()) {
                     return;
                 }
+
                 _ludus.SendReplayPacket(new ReplayStreamPacket {
                     StreamId = _streamId,
                     PlayerId = _ludus.LocalPlayerId,
@@ -34,11 +34,11 @@ namespace ScoreSaber.Features.Live.Replay {
                         CumulativeEventCounts = CloneCounts(_counts)
                     }
                 });
-                TrySendIdlePresence();
                 Plugin.Log.Info($"Live replay: Stream finished ({_chunkCount} chunks).");
             } catch (Exception ex) {
                 Plugin.Log.Warn($"Failed to finish live replay stream: {ex.Message}");
             } finally {
+                TrySendIdlePresence();
                 ResetStream();
             }
         }
@@ -50,7 +50,7 @@ namespace ScoreSaber.Features.Live.Replay {
                 return;
             }
 
-            if (!_streaming) {
+            if (_phase != StreamPhase.Streaming) {
                 _playingPresenceSent = false;
                 return;
             }
@@ -73,9 +73,9 @@ namespace ScoreSaber.Features.Live.Replay {
                 Plugin.Log.Info("Live replay: Public presence stream stopped.");
             } catch (Exception ex) {
                 Plugin.Log.Warn($"Failed to stop public presence stream: {ex.Message}");
+            } finally {
+                ResetActiveStreamState(StreamPhase.Recording);
             }
-
-            ResetPublicStreamState();
         }
 
         private void PlayerFollowWasRequested(int viewerCount) {
@@ -87,12 +87,12 @@ namespace ScoreSaber.Features.Live.Replay {
 
             _playerFollowRequested = true;
             _followViewerCount = viewerCount;
-            Plugin.Log.Info($"Live replay: Follow requested{FormatViewerSource(viewerCount)}.");
+            Plugin.Log.Info($"Live replay: Follow requested{FormatViewerCount("by", viewerCount)}.");
             TryStartStreaming();
         }
 
         private void TryStartStreaming() {
-            if (_streaming || !_recording || _ludus == null || !_ludus.IsConnectedToLudus) {
+            if (_phase != StreamPhase.Recording || _ludus == null || !_ludus.IsConnectedToLudus) {
                 return;
             }
 
@@ -111,11 +111,9 @@ namespace ScoreSaber.Features.Live.Replay {
                 return;
             }
 
-            _streamId = $"pc-{Guid.NewGuid():N}";
-            _streaming = true;
-            Plugin.Log.Info($"Live replay: Streaming started{FormatViewerSuffix(_followViewerCount)}.");
-            _ludus.SendReplayPacket(new ReplayStreamPacket {
-                StreamId = _streamId,
+            string streamId = $"pc-{Guid.NewGuid():N}";
+            var startPacket = new ReplayStreamPacket {
+                StreamId = streamId,
                 PlayerId = _ludus.LocalPlayerId,
                 MatchId = _ludus.CurrentLudusMatchId,
                 Start = new ReplayStreamStart {
@@ -133,14 +131,21 @@ namespace ScoreSaber.Features.Live.Replay {
                     ReplayMetadata = StreamMetadata(),
                     ReplayExtensions = ToReplayExtensions(ReplayExtensionPayloads.CreateStartExtensions(_metadata, _hsvConfig))
                 }
-            });
+            };
+            if (!_ludus.SendReplayPacket(startPacket)) {
+                return;
+            }
+
+            _streamId = streamId;
+            _phase = StreamPhase.Streaming;
+            Plugin.Log.Info($"Live replay: Streaming started{FormatViewerCount("for", _followViewerCount)}.");
             if (_paused) {
                 PublishPauseState(_lastPauseSongTime);
             }
         }
 
         private void TrySendPlayingPresence() {
-            if (_playingPresenceSent || !_recording || _ludus == null || !_ludus.IsConnectedToLudus) {
+            if (_playingPresenceSent || _phase == StreamPhase.Idle || _ludus == null || !_ludus.IsConnectedToLudus) {
                 return;
             }
 
@@ -187,11 +192,11 @@ namespace ScoreSaber.Features.Live.Replay {
         }
 
         private void PublishPauseState(float songTime) {
-            if (!_recording || !_streaming || _ludus == null) {
+            if (_phase != StreamPhase.Streaming || _ludus == null) {
                 return;
             }
 
-            if (_pauseStatePublished && _publishedPausedState == _paused) {
+            if (_publishedPaused == _paused) {
                 return;
             }
 
@@ -208,14 +213,17 @@ namespace ScoreSaber.Features.Live.Replay {
             if (!Flush()) {
                 return;
             }
-            _pauseStatePublished = true;
-            _publishedPausedState = _paused;
+            _publishedPaused = _paused;
             Plugin.Log.Info(_paused ? "Live replay: Pause event sent." : "Live replay: Resume event sent.");
         }
 
         private bool Flush() {
-            if (_pendingEventCount == 0 || _ludus == null || !_ludus.IsConnectedToLudus || string.IsNullOrEmpty(_streamId)) {
+            if (_pendingEventCount == 0) {
                 return true;
+            }
+
+            if (_ludus == null || !_ludus.IsConnectedToLudus || string.IsNullOrEmpty(_streamId)) {
+                return false;
             }
 
             ulong sequence = _nextSequence;
@@ -242,47 +250,16 @@ namespace ScoreSaber.Features.Live.Replay {
         }
 
         private void RestartStreamAfterConnectionLoss() {
-            _streaming = false;
-            _playingPresenceSent = false;
-            _pauseStatePublished = false;
-            _publishedPausedState = false;
-            _streamId = string.Empty;
-            _nextSequence = 1;
-            _chunkCount = 0;
-            ResetBatch();
-            ResetCounts();
+            ResetActiveStreamState(StreamPhase.Recording);
             Plugin.Log.Info("Live replay: Stream interrupted; waiting for Ludus reconnect.");
         }
 
-        private void ResetPublicStreamState() {
-            _streaming = false;
-            _followViewerCount = 0;
-            _playingPresenceSent = false;
-            _pauseStatePublished = false;
-            _publishedPausedState = false;
-            _lastStreamSongTime = 0f;
-            _streamId = string.Empty;
-            _nextSequence = 1;
-            _chunkCount = 0;
-            _lastMaxScore = 0;
-            ResetBatch();
-            ResetCounts();
-        }
-
-        private static string FormatViewerSuffix(int viewerCount) {
+        private static string FormatViewerCount(string preposition, int viewerCount) {
             if (viewerCount <= 0) {
                 return string.Empty;
             }
 
-            return viewerCount == 1 ? " for 1 viewer" : $" for {viewerCount} viewers";
-        }
-
-        private static string FormatViewerSource(int viewerCount) {
-            if (viewerCount <= 0) {
-                return string.Empty;
-            }
-
-            return viewerCount == 1 ? " by 1 viewer" : $" by {viewerCount} viewers";
+            return viewerCount == 1 ? $" {preposition} 1 viewer" : $" {preposition} {viewerCount} viewers";
         }
 
         private void MarkEventTime(float time) {

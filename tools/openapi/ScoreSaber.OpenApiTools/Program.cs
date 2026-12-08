@@ -15,6 +15,7 @@ foreach (var operation in Operations.All) {
         ?? throw new InvalidOperationException($"Missing OpenAPI operation: {operation.Method.ToUpperInvariant()} {operation.Path}");
 
     sourceOperation["operationId"] = operation.OperationId;
+    CollapseParameterUnions(sourceOperation);
     sourceOperation["responses"] = BuildResponses(sourceOperation, operation, components);
 
     if (operation.RequestSchemaName != null) {
@@ -130,6 +131,11 @@ static JsonNode PromoteSchema(JsonNode schema, string schemaName, JsonObject com
         return schema.DeepClone();
     }
 
+    // zod tuples come through as anyOf of one repeated primitive, which nswag turns into empty classes
+    if (UniformAnyOfType(schemaObject) is string anyOfType) {
+        return new JsonObject { ["type"] = anyOfType };
+    }
+
     var type = GetString(schemaObject, "type");
     if (type == "array" && schemaObject["items"] != null) {
         var arraySchema = schemaObject.DeepClone().AsObject();
@@ -173,6 +179,28 @@ static JsonNode PromoteSchema(JsonNode schema, string schemaName, JsonObject com
     }
 
     return reference;
+}
+
+static void CollapseParameterUnions(JsonObject operation) {
+    if (operation["parameters"] is not JsonArray parameters) {
+        return;
+    }
+
+    foreach (var parameter in parameters.OfType<JsonObject>()) {
+        if (parameter["schema"] is JsonObject schema && UniformAnyOfType(schema) is string type) {
+            parameter["schema"] = new JsonObject { ["type"] = type };
+        }
+    }
+}
+
+static string? UniformAnyOfType(JsonObject schema) {
+    if (schema["anyOf"] is not JsonArray members || members.Count == 0) {
+        return null;
+    }
+
+    // an enum on one member only narrows the same primitive, so it collapses too
+    var types = members.Select(member => member is JsonObject memberObject && memberObject["properties"] == null ? GetString(memberObject, "type") : null).Distinct().ToList();
+    return types.Count == 1 && types[0] != "object" && types[0] != "array" ? types[0] : null;
 }
 
 static void InjectGameSessionHeaders(JsonObject operation) {
@@ -299,12 +327,14 @@ internal static class Operations {
         new("/api/v2/players/{id}/basic", "get", "GetPlayerBasic", null, "PlayerBasicProfileResponse"),
         new("/api/v2/players/{id}/history", "get", "GetPlayerHistory", null, "PlayerHistoryEntry"),
         new("/api/v2/players/{id}/global-history", "get", "GetGlobalPlayerHistory", null, "GlobalPlayerHistoryEntry"),
+        new("/api/v2/players/{id}/scores", "get", "GetPlayerScores", null, "PlayerScoresResponse"),
         new("/api/v2/realms", "get", "GetRealms", null, "RealmSummary"),
         new("/api/v2/realms/{id}", "get", "GetRealm", null, "RealmDetailsResponse"),
         new("/api/v2/live/player/tournaments", "get", "ListLivePlayerTournaments", null, "LivePlayerTournamentSummary", injectGameSessionHeaders: true),
         new("/api/v2/live/player/tournaments/{tournamentId}/rooms", "get", "ListLivePlayerRooms", null, "LivePlayerRoomSummary", injectGameSessionHeaders: true),
         new("/api/v2/live/player/tournaments/{tournamentId}/rooms/{matchId}", "get", "GetLivePlayerRoom", null, "LivePlayerRoomDetails", injectGameSessionHeaders: true),
         new("/api/v2/live/player/rooms/by-invite-code/{inviteCode}", "get", "GetLivePlayerRoomByInviteCode", null, "LivePlayerRoomDetails", injectGameSessionHeaders: true),
+        new("/api/v2/scores/{id}/stats", "get", "GetScoreStats", null, "ScoreStatsResponse"),
         new("/api/v2/scores/{id}/replay", "get", "DownloadReplay", null, null),
     };
 }

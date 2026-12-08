@@ -9,6 +9,8 @@ using GeneratedApiException = ScoreSaber.Core.Api.Generated.ApiException;
 
 namespace ScoreSaber.Features.Leaderboards.Services {
     internal class LeaderboardScreenLoader {
+        private const int PageSize = 10;
+
         private readonly BeatmapLevelsModel _beatmapLevelsModel;
         private readonly LeaderboardQueryService _leaderboardQueryService;
         private readonly BeatmapMaxScoreCache _maxScoreCache;
@@ -29,26 +31,18 @@ namespace ScoreSaber.Features.Leaderboards.Services {
         }
 
         internal async Task<LeaderboardScreenState> Load(BeatmapKey beatmapKey, LeaderboardScreenScope scope, int page, CancellationToken cancellationToken) {
-            if (ScoreSaberBeatmapKey.IsWip(beatmapKey)) {
-                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.Error, "ScoreSaber doesn't support WIP levels", false, null, string.Empty, false, page);
-            }
-
-            if (!ScoreSaberBeatmapKey.IsSupported(beatmapKey)) {
-                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.Error, string.Empty, false, null, string.Empty, false, page);
-            }
-
             BeatmapLevel beatmapLevel = _beatmapLevelsModel.GetBeatmapLevel(beatmapKey.levelId);
             if (beatmapLevel == null) {
-                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.Error, "Failed to load beatmap", false, null, string.Empty, false, page);
+                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.Error, "Failed to load beatmap");
             }
 
             if (!_gameSessionService.HasAuthenticatedSession) {
                 _gameSessionService.EnsureAuthenticated();
                 if (_gameSessionService.Status != GameSessionService.LoginStatus.Error) {
-                    return LeaderboardScreenState.Loading(page);
+                    return LeaderboardScreenState.Loading();
                 }
 
-                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.Error, "Authentication failed. Restart Beat Saber and try again.", false, null, string.Empty, false, page);
+                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.Error, "Authentication failed. Restart Beat Saber and try again.");
             }
 
             bool filterAroundCountry = ShouldFilterAroundCountry(scope);
@@ -56,48 +50,40 @@ namespace ScoreSaber.Features.Leaderboards.Services {
             LeaderboardMap leaderboard;
             try {
                 leaderboard = await _leaderboardQueryService.GetLeaderboardData(maxScore, beatmapLevel, beatmapKey, scope, page, filterAroundCountry, cancellationToken);
-            } catch (GeneratedApiException ex) when (IsLeaderboardNotFoundResponse(ex)) {
-                return LeaderboardScreenState.Failed(
-                    LeaderboardScreenStatus.NoLeaderboard,
-                    "Play this level to create a ScoreSaber leaderboard",
-                    true,
-                    null,
-                    "Unranked",
-                    false,
-                    page);
-            } catch (GeneratedApiException ex) when (IsNoPlayerScoreResponse(ex)) {
-                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.NoPlayerScore, GetApiMessage(ex), true, null, string.Empty, false, page);
             } catch (GeneratedApiException ex) {
-                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.Error, GetApiMessage(ex), true, null, string.Empty, false, page);
+                string message = GetApiMessage(ex);
+                if (ex.StatusCode == 404 && message.IndexOf("Leaderboard not found", StringComparison.OrdinalIgnoreCase) >= 0) {
+                    return LeaderboardScreenState.Failed(LeaderboardScreenStatus.NoLeaderboard, "Play this level to create a ScoreSaber leaderboard");
+                }
+
+                if (ex.StatusCode == 404 && message.IndexOf("hasn't set a score", StringComparison.OrdinalIgnoreCase) >= 0) {
+                    return LeaderboardScreenState.Failed(LeaderboardScreenStatus.NoPlayerScore, message);
+                }
+
+                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.Error, message);
             }
 
             return CreateLoadedState(leaderboard, scope, filterAroundCountry, page);
         }
 
         private LeaderboardScreenState CreateLoadedState(LeaderboardMap leaderboard, LeaderboardScreenScope scope, bool filterAroundCountry, int page) {
-            int playerScoreIndex = GetPlayerScoreIndex(leaderboard);
+            bool hasPlayerScore = HasPlayerScore(leaderboard);
             bool canPage = CanPageScope(scope, filterAroundCountry);
-            string rankedStatus = GetRankedStatus(leaderboard.LeaderboardInfo.Leaderboard);
-            if (scope == LeaderboardScreenScope.AroundPlayer && playerScoreIndex == -1 && !filterAroundCountry) {
-                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.NoPlayerScore, "You haven't set a score on this leaderboard", true, leaderboard, rankedStatus, canPage, page);
+            if (scope == LeaderboardScreenScope.AroundPlayer && !hasPlayerScore && !filterAroundCountry) {
+                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.NoPlayerScore, "You haven't set a score on this leaderboard", leaderboard);
             }
 
             if (leaderboard.Scores.Length == 0) {
                 string emptyText = page > 1 ? "No scores on this page" : "No scores on this leaderboard, be the first!";
-                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.Empty, emptyText, true, leaderboard, rankedStatus, canPage, page);
+                return LeaderboardScreenState.Failed(LeaderboardScreenStatus.Empty, emptyText, leaderboard, canPage && page > 1);
             }
 
-            return LeaderboardScreenState.Loaded(leaderboard, playerScoreIndex, rankedStatus, canPage, page);
+            return LeaderboardScreenState.Loaded(leaderboard, canPage && page > 1, canPage && leaderboard.Scores.Length >= PageSize);
         }
 
         private bool ShouldFilterAroundCountry(LeaderboardScreenScope scope) => scope == LeaderboardScreenScope.Country && _settings.Current.enableCountryLeaderboards;
 
         private static bool CanPageScope(LeaderboardScreenScope scope, bool filterAroundCountry) => scope != LeaderboardScreenScope.AroundPlayer || filterAroundCountry;
-
-        private static bool IsNoPlayerScoreResponse(GeneratedApiException ex) => ex.StatusCode == 404 && GetApiMessage(ex).IndexOf("hasn't set a score", StringComparison.OrdinalIgnoreCase) >= 0;
-
-        private static bool IsLeaderboardNotFoundResponse(GeneratedApiException ex) =>
-            ex.StatusCode == 404 && GetApiMessage(ex).IndexOf("Leaderboard not found", StringComparison.OrdinalIgnoreCase) >= 0;
 
         private static string GetApiMessage(GeneratedApiException ex) {
             if (!string.IsNullOrEmpty(ex.Response)) {
@@ -114,13 +100,6 @@ namespace ScoreSaber.Features.Leaderboards.Services {
             return string.IsNullOrEmpty(ex.Message) ? "Failed to load leaderboard" : ex.Message;
         }
 
-        private int GetPlayerScoreIndex(LeaderboardMap leaderboard) => Array.FindIndex(leaderboard.Scores, score => score.Score.Player.Id == _gameSessionService.LocalPlayerInfo.playerId);
-
-        private static string GetRankedStatus(LeaderboardDetails leaderboardInfo) => leaderboardInfo.Status switch {
-            LeaderboardStatus.Ranked => leaderboardInfo.PositiveModifiers ? "Ranked (DA = +0.02, GN +0.04)" : "Ranked (modifiers disabled)",
-            LeaderboardStatus.Qualified => "Qualified",
-            LeaderboardStatus.Loved => "Loved",
-            _ => "Unranked"
-        };
+        private bool HasPlayerScore(LeaderboardMap leaderboard) => Array.Exists(leaderboard.Scores, score => score.Score.Player.Id == _gameSessionService.LocalPlayerInfo.playerId);
     }
 }

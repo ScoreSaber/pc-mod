@@ -1,3 +1,4 @@
+using IPA.Utilities.Async;
 using Newtonsoft.Json;
 using SongCore;
 using System;
@@ -5,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -15,7 +17,12 @@ namespace ScoreSaber.Core.BeatSaver {
         private const int DownloadAttemptCount = 3;
         private const int DownloadRetryDelayMs = 750;
         private const int DownloadTimeoutSeconds = 45;
+        private const int SongRefreshTimeoutMs = 30000;
         private static readonly TimeSpan DownloadStallTimeout = TimeSpan.FromSeconds(30);
+        private static readonly object SongsLoadedLock = new object();
+        private static readonly List<TaskCompletionSource<bool>> SongsLoadedCompletions = new List<TaskCompletionSource<bool>>();
+        private static readonly object MapDownloadsLock = new object();
+        private static readonly Dictionary<string, Task> MapDownloadsByHash = new Dictionary<string, Task>(StringComparer.OrdinalIgnoreCase);
 
         private readonly Http _http;
 
@@ -24,12 +31,12 @@ namespace ScoreSaber.Core.BeatSaver {
         }
 
         internal async Task<BeatSaverMap> GetMapByHash(string hash, CancellationToken cancellationToken) {
-            string normalizedHash = NormalizeHash(hash);
-            if (string.IsNullOrEmpty(normalizedHash)) {
+            string trimmedHash = hash?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(trimmedHash)) {
                 throw new ArgumentException("BeatSaver hash is required", nameof(hash));
             }
 
-            string response = await _http.GetRawAsync($"https://api.beatsaver.com/maps/hash/{normalizedHash.ToLowerInvariant()}");
+            string response = await _http.GetRawAsync($"https://api.beatsaver.com/maps/hash/{trimmedHash.ToLowerInvariant()}");
             cancellationToken.ThrowIfCancellationRequested();
             return JsonConvert.DeserializeObject<BeatSaverMap>(response);
         }
@@ -45,19 +52,25 @@ namespace ScoreSaber.Core.BeatSaver {
         }
 
         internal async Task DownloadMapByHash(string hash, BeatSaverVersion version, CancellationToken cancellationToken) {
-            string normalizedHash = NormalizeHash(hash);
-            if (string.IsNullOrEmpty(normalizedHash)) {
+            string trimmedHash = hash?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(trimmedHash)) {
                 throw new ArgumentException("BeatSaver hash is required", nameof(hash));
             }
 
-            if (!IsBeatSaverHash(normalizedHash)) {
+            if (!IsDownloadableHash(trimmedHash)) {
                 throw new ArgumentException("BeatSaver hash must be a 40-character SHA1", nameof(hash));
             }
 
-            string lowerHash = normalizedHash.ToLowerInvariant();
-            string songUrl = string.IsNullOrEmpty(version?.DownloadUrl)
-                ? $"https://cdn.beatsaver.com/{lowerHash}.zip"
-                : version.DownloadUrl;
+            string lowerHash = trimmedHash.ToLowerInvariant();
+            string cdnUrl = $"https://cdn.beatsaver.com/{lowerHash}.zip";
+            var urls = new List<string>(2);
+            if (!string.IsNullOrWhiteSpace(version?.DownloadUrl)) {
+                urls.Add(version.DownloadUrl.Trim());
+            }
+            if (!urls.Any(existing => string.Equals(existing, cdnUrl, StringComparison.OrdinalIgnoreCase))) {
+                urls.Add(cdnUrl);
+            }
+
             string customSongsPath = Path.GetFullPath(CustomLevelPathHelper.customLevelsDirectoryPath);
             string customSongPath = Path.Combine(customSongsPath, lowerHash);
             string tempRootPath = Path.Combine(customSongsPath, $".ss-{lowerHash.Substring(0, 8)}-{Guid.NewGuid():N}");
@@ -69,7 +82,7 @@ namespace ScoreSaber.Core.BeatSaver {
                 Directory.CreateDirectory(tempRootPath);
                 TrySetHidden(tempRootPath, true);
 
-                await DownloadAndExtractMap(BuildDownloadUrls(songUrl, lowerHash), zipPath, tempSongPath, cancellationToken);
+                await DownloadAndExtractMap(urls, zipPath, tempSongPath, cancellationToken);
                 TrySetHidden(tempRootPath, false);
                 ReplaceDirectory(tempSongPath, customSongPath);
             } finally {
@@ -78,30 +91,120 @@ namespace ScoreSaber.Core.BeatSaver {
             }
         }
 
+        internal static bool IsDownloadableHash(string hash) {
+            string trimmed = hash?.Trim();
+            return trimmed != null && trimmed.Length == 40 && trimmed.All(Uri.IsHexDigit);
+        }
+
+        internal async Task DownloadAndRefresh(string hash, BeatSaverVersion version, CancellationToken cancellationToken, Action onRefreshing = null) {
+            string trimmedHash = hash?.Trim() ?? string.Empty;
+            Task downloadTask;
+            lock (MapDownloadsLock) {
+                if (!MapDownloadsByHash.TryGetValue(trimmedHash, out downloadTask)) {
+                    downloadTask = DownloadAndRefreshCore(trimmedHash, version, onRefreshing, cancellationToken);
+                    MapDownloadsByHash[trimmedHash] = downloadTask;
+                }
+            }
+
+            try {
+                await downloadTask;
+            } finally {
+                lock (MapDownloadsLock) {
+                    if (MapDownloadsByHash.TryGetValue(trimmedHash, out Task currentTask) && ReferenceEquals(currentTask, downloadTask)) {
+                        MapDownloadsByHash.Remove(trimmedHash);
+                    }
+                }
+            }
+        }
+
+        internal async Task RefreshSongs(CancellationToken cancellationToken) {
+            await WaitForCurrentSongRefresh(cancellationToken);
+            await StartSongRefresh(cancellationToken);
+        }
+
+        private async Task DownloadAndRefreshCore(string hash, BeatSaverVersion version, Action onRefreshing, CancellationToken cancellationToken) {
+            await DownloadMapByHash(hash, version, cancellationToken);
+            onRefreshing?.Invoke();
+            await RefreshSongs(cancellationToken);
+        }
+
+        private static async Task WaitForCurrentSongRefresh(CancellationToken cancellationToken) {
+            if (!Loader.AreSongsLoading) {
+                return;
+            }
+
+            var songsLoaded = new TaskCompletionSource<bool>();
+            EventInfo songsLoadedEvent = RegisterSongsLoadedWait(songsLoaded, out Delegate handler);
+            try {
+                if (Loader.AreSongsLoading) {
+                    await WaitForSongsLoaded(songsLoaded, cancellationToken);
+                }
+            } finally {
+                UnregisterSongsLoadedWait(songsLoadedEvent, handler, songsLoaded);
+            }
+        }
+
+        private static async Task StartSongRefresh(CancellationToken cancellationToken) {
+            var songsLoaded = new TaskCompletionSource<bool>();
+            EventInfo songsLoadedEvent = RegisterSongsLoadedWait(songsLoaded, out Delegate handler);
+            try {
+                await UnityMainThreadTaskScheduler.Factory.StartNew(() => Loader.Instance.RefreshSongs(false));
+                await WaitForSongsLoaded(songsLoaded, cancellationToken);
+            } finally {
+                UnregisterSongsLoadedWait(songsLoadedEvent, handler, songsLoaded);
+            }
+        }
+
+        private static async Task WaitForSongsLoaded(TaskCompletionSource<bool> songsLoaded, CancellationToken cancellationToken) {
+            Task timeout = Task.Delay(SongRefreshTimeoutMs, cancellationToken);
+            Task completed = await Task.WhenAny(songsLoaded.Task, timeout);
+            if (completed != songsLoaded.Task) {
+                cancellationToken.ThrowIfCancellationRequested();
+                throw new TimeoutException("Timed out waiting for SongCore to refresh songs");
+            }
+        }
+
+        private static EventInfo RegisterSongsLoadedWait(TaskCompletionSource<bool> songsLoaded, out Delegate handler) {
+            EventInfo songsLoadedEvent = typeof(Loader).GetEvent("SongsLoadedEvent");
+            MethodInfo handlerMethod = typeof(BeatSaverService).GetMethod(nameof(SongsLoaded), BindingFlags.NonPublic | BindingFlags.Static);
+            handler = Delegate.CreateDelegate(songsLoadedEvent.EventHandlerType, handlerMethod);
+            lock (SongsLoadedLock) {
+                SongsLoadedCompletions.Add(songsLoaded);
+            }
+            songsLoadedEvent.AddEventHandler(null, handler);
+            return songsLoadedEvent;
+        }
+
+        private static void UnregisterSongsLoadedWait(EventInfo songsLoadedEvent, Delegate handler, TaskCompletionSource<bool> songsLoaded) {
+            songsLoadedEvent.RemoveEventHandler(null, handler);
+            lock (SongsLoadedLock) {
+                SongsLoadedCompletions.Remove(songsLoaded);
+            }
+        }
+
+        private static void SongsLoaded(object loader, object songs) {
+            TaskCompletionSource<bool>[] completions;
+            lock (SongsLoadedLock) {
+                completions = SongsLoadedCompletions.ToArray();
+            }
+
+            foreach (TaskCompletionSource<bool> completion in completions) {
+                completion.TrySetResult(true);
+            }
+        }
+
         internal BeatSaverVersion SelectVersion(BeatSaverMap map, string hash) {
-            string normalizedHash = NormalizeHash(hash);
+            string trimmedHash = hash?.Trim() ?? string.Empty;
             BeatSaverVersion[] versions = map?.Versions ?? Array.Empty<BeatSaverVersion>();
-            return versions.FirstOrDefault(version => string.Equals(version.Hash, normalizedHash, StringComparison.OrdinalIgnoreCase)) ??
+            return versions.FirstOrDefault(version => string.Equals(version.Hash, trimmedHash, StringComparison.OrdinalIgnoreCase)) ??
                 versions.FirstOrDefault();
         }
 
         internal BeatSaverDifficulty SelectDifficulty(BeatSaverVersion version, string difficulty) {
             BeatSaverDifficulty[] diffs = version?.Diffs ?? Array.Empty<BeatSaverDifficulty>();
-            string normalizedDifficulty = NormalizeDifficulty(difficulty);
-            return diffs.FirstOrDefault(diff => string.Equals(NormalizeDifficulty(diff.Difficulty), normalizedDifficulty, StringComparison.OrdinalIgnoreCase)) ??
+            string target = difficulty?.Replace("+", "Plus") ?? string.Empty;
+            return diffs.FirstOrDefault(diff => string.Equals(diff.Difficulty?.Replace("+", "Plus") ?? string.Empty, target, StringComparison.OrdinalIgnoreCase)) ??
                 diffs.FirstOrDefault();
-        }
-
-        internal static string NormalizeHash(string hash) {
-            return hash?.Trim() ?? string.Empty;
-        }
-
-        internal static string NormalizeDifficulty(string difficulty) {
-            if (string.IsNullOrEmpty(difficulty)) {
-                return string.Empty;
-            }
-
-            return difficulty.Replace("+", "Plus");
         }
 
         private async Task DownloadAndExtractMap(IReadOnlyList<string> urls, string zipPath, string tempSongPath, CancellationToken cancellationToken) {
@@ -115,7 +218,10 @@ namespace ScoreSaber.Core.BeatSaver {
 
                     try {
                         await DownloadZipToFile(url, zipPath, cancellationToken);
-                        EnsureDownloadedZip(zipPath);
+                        var zipFile = new FileInfo(zipPath);
+                        if (!zipFile.Exists || zipFile.Length == 0) {
+                            throw new BeatSaverDownloadException("downloaded zip was empty", true);
+                        }
                         Directory.CreateDirectory(tempSongPath);
                         ExtractZip(zipPath, tempSongPath, cancellationToken);
                         TryDelete(zipPath);
@@ -128,7 +234,10 @@ namespace ScoreSaber.Core.BeatSaver {
                         TryDelete(zipPath);
                         TryDeleteDirectory(tempSongPath);
 
-                        if (attempt >= DownloadAttemptCount || !ShouldRetry(ex)) {
+                        bool retryable = ex is BeatSaverDownloadException downloadEx
+                            ? downloadEx.Retryable
+                            : ex is IOException || ex is InvalidDataException;
+                        if (attempt >= DownloadAttemptCount || !retryable) {
                             break;
                         }
 
@@ -178,37 +287,6 @@ namespace ScoreSaber.Core.BeatSaver {
                     throw CreateDownloadException(request);
                 }
             }
-        }
-
-        private static IReadOnlyList<string> BuildDownloadUrls(string songUrl, string lowerHash) {
-            var urls = new List<string>();
-            AddDownloadUrl(urls, songUrl);
-            AddDownloadUrl(urls, $"https://cdn.beatsaver.com/{lowerHash}.zip");
-            return urls;
-        }
-
-        private static void AddDownloadUrl(List<string> urls, string url) {
-            if (string.IsNullOrWhiteSpace(url)) {
-                return;
-            }
-
-            string trimmed = url.Trim();
-            if (urls.Any(existing => string.Equals(existing, trimmed, StringComparison.OrdinalIgnoreCase))) {
-                return;
-            }
-
-            urls.Add(trimmed);
-        }
-
-        private static void EnsureDownloadedZip(string zipPath) {
-            var zipFile = new FileInfo(zipPath);
-            if (!zipFile.Exists || zipFile.Length == 0) {
-                throw new BeatSaverDownloadException("downloaded zip was empty", true);
-            }
-        }
-
-        private static bool IsBeatSaverHash(string hash) {
-            return hash.Length == 40 && hash.All(Uri.IsHexDigit);
         }
 
         private static void ExtractZip(string zipPath, string tempSongPath, CancellationToken cancellationToken) {
@@ -277,15 +355,6 @@ namespace ScoreSaber.Core.BeatSaver {
             } catch (UnauthorizedAccessException ex) {
                 Plugin.Log.Warn($"Unable to restore previous BeatSaver map folder: {ex.Message}");
             }
-        }
-
-        private static bool ShouldRetry(Exception ex) {
-            BeatSaverDownloadException downloadException = ex as BeatSaverDownloadException;
-            if (downloadException != null) {
-                return downloadException.Retryable;
-            }
-
-            return ex is IOException || ex is InvalidDataException;
         }
 
         private static BeatSaverDownloadException CreateDownloadException(UnityWebRequest request) {

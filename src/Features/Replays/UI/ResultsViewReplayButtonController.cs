@@ -1,6 +1,5 @@
 ﻿using BeatSaberMarkupLanguage;
 using BeatSaberMarkupLanguage.Attributes;
-using IPA.Utilities.Async;
 using ScoreSaber.Features.Players.Services;
 using ScoreSaber.Core;
 using System;
@@ -34,15 +33,14 @@ namespace ScoreSaber.Features.Replays.UI {
         }
 
         public void Initialize() {
-
             _resultsViewController.didActivateEvent += ResultsViewController_didActivateEvent;
             _resultsViewController.continueButtonPressedEvent += ResultsViewController_continueButtonPressedEvent;
             _resultsViewController.restartButtonPressedEvent += ResultsViewController_restartButtonPressedEvent;
             _replayService.ReplaySerialized += ReplayServiceReplaySerialized;
+            _replayService.ReplayCleared += ClearReplay;
         }
 
         private void ResultsViewController_didActivateEvent(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling) {
-
             if (firstActivation) {
                 BsmlParser.Instance.Parse(
                     "<button-with-icon id=\"watch-replay-button\" icon=\"ScoreSaber.Resources.replay.png\" hover-hint=\"Watch Replay\" pref-width=\"15\" pref-height=\"13\" interactable=\"false\" on-click=\"replay-click\" />",
@@ -59,25 +57,23 @@ namespace ScoreSaber.Features.Replays.UI {
             WaitForReplay(++_waitForReplayVersion).RunTask();
         }
 
-        private void ResultsViewController_restartButtonPressedEvent(ResultsViewController obj) {
+        private void ResultsViewController_restartButtonPressedEvent(ResultsViewController obj) => ClearReplay();
 
+        private void ResultsViewController_continueButtonPressedEvent(ResultsViewController obj) => ClearReplay();
+
+        private void ClearReplay() {
             _serializedReplay = null;
             _waitForReplayVersion++;
-        }
-
-        private void ResultsViewController_continueButtonPressedEvent(ResultsViewController obj) {
-
-            _serializedReplay = null;
-            _waitForReplayVersion++;
+            if (watchReplayButton != null) {
+                watchReplayButton.interactable = false;
+            }
         }
 
         private void ReplayServiceReplaySerialized(byte[] replay) {
-
             _serializedReplay = replay;
         }
 
         private async Task WaitForReplay(int version) {
-
             await ScoreSaber.Core.TaskExtensions.WaitUntil(() => _serializedReplay != null || version != _waitForReplayVersion);
             if (version == _waitForReplayVersion && _serializedReplay != null) {
                 watchReplayButton.interactable = true;
@@ -85,12 +81,12 @@ namespace ScoreSaber.Features.Replays.UI {
         }
 
         public void Dispose() {
-
             _waitForReplayVersion++;
             _resultsViewController.didActivateEvent -= ResultsViewController_didActivateEvent;
             _resultsViewController.continueButtonPressedEvent -= ResultsViewController_continueButtonPressedEvent;
             _resultsViewController.restartButtonPressedEvent -= ResultsViewController_restartButtonPressedEvent;
             _replayService.ReplaySerialized -= ReplayServiceReplaySerialized;
+            _replayService.ReplayCleared -= ClearReplay;
         }
 
         [UIAction("replay-click")]
@@ -103,7 +99,7 @@ namespace ScoreSaber.Features.Replays.UI {
         private async Task WatchReplay() {
 
             try {
-                await _replayLoader.Load(_serializedReplay, _beatmapLevel, _beatmapKey, _levelCompletionResults.gameplayModifiers, _gameSessionService.LocalPlayerInfo.playerName);
+                await _replayLoader.Load(_serializedReplay, _beatmapLevel, _beatmapKey, _levelCompletionResults.gameplayModifiers, _gameSessionService.LocalPlayerInfo.playerId, _gameSessionService.LocalPlayerInfo.playerName);
             } catch (Exception ex) {
                 Plugin.Log.Error($"Failed to start replay: {ex}");
                 watchReplayButton.interactable = true;

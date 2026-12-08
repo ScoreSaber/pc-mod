@@ -8,7 +8,6 @@ using Zenject;
 
 namespace ScoreSaber.Features.Replays {
     internal class Recorder : IInitializable, IDisposable {
-        private readonly string _id;
         private readonly PoseRecorder _poseRecorder;
         private readonly ReplayService _replayService;
         private readonly MetadataRecorder _metadataRecorder;
@@ -24,6 +23,8 @@ namespace ScoreSaber.Features.Replays {
         private readonly IGamePause _gamePause;
         private readonly AudioTimeSyncController _audioTimeSyncController;
         private byte[] _hsvConfig;
+
+        internal string Id { get; }
 
         public Recorder(PoseRecorder poseRecorder, MetadataRecorder metadataRecorder, NoteEventRecorder noteEventRecorder, ScoreEventRecorder scoreEventRecorder, HeightEventRecorder heightEventRecorder, EnergyEventRecorder energyEventRecorder, PauseEventRecorder pauseEventRecorder, WallEventRecorder wallEventRecorder, HsvConfigRecorder hsvConfigRecorder, ReplayService replayService, LiveReplayStreamingService liveReplayStreamingService, SettingsService settings, [InjectOptional] IGamePause gamePause, [InjectOptional] AudioTimeSyncController audioTimeSyncController) {
 
@@ -42,13 +43,13 @@ namespace ScoreSaber.Features.Replays {
             _gamePause = gamePause;
             _audioTimeSyncController = audioTimeSyncController;
 
-            _id = Guid.NewGuid().ToString();
+            Id = Guid.NewGuid().ToString();
             Plugin.Log.Debug("Main replay recorder installed");
         }
 
         public void Initialize() {
 
-            _replayService.NewPlayStarted(_id, this);
+            _replayService.NewPlayStarted(this);
             _hsvConfig = _settings.Current.shareHsvProfiles ? _hsvConfigRecorder.Export() : null;
             _liveReplayStreamingService.Begin(_metadataRecorder.Export(), _hsvConfig);
             if (_gamePause != null) {

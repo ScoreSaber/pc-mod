@@ -30,7 +30,8 @@ namespace ScoreSaber.Features.Replays.Playback {
                 .Select(ce => ce.Time)
                 .OrderBy(time => time)
                 .ToArray();
-            _comboLostClip = comboUIController._animator.runtimeAnimatorController?.animationClips.FirstOrDefault(ac => ac.name == FullComboLostClipName);
+            RuntimeAnimatorController animatorController = comboUIController._animator.runtimeAnimatorController;
+            _comboLostClip = animatorController != null ? animatorController.animationClips.FirstOrDefault(ac => ac.name == FullComboLostClipName) : null;
         }
 
         public void TimeUpdate(float newTime) {

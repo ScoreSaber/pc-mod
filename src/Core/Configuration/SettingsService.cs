@@ -5,6 +5,10 @@ using System.IO;
 namespace ScoreSaber.Core.Configuration {
     internal class SettingsService {
         private const int CurrentVersion = 12;
+        private static readonly JsonSerializerSettings SerializerSettings = new JsonSerializerSettings {
+            ReferenceLoopHandling = ReferenceLoopHandling.Ignore,
+            Formatting = Formatting.Indented
+        };
 
         internal string DataPath => "UserData";
         internal string ConfigPath => DataPath + @"\ScoreSaber";
@@ -24,8 +28,11 @@ namespace ScoreSaber.Core.Configuration {
                 }
 
                 Current = JsonConvert.DeserializeObject<Settings>(File.ReadAllText(SettingsPath)) ?? CreateDefaultSettings();
+                bool migrated = Current.Migrate();
                 if (Current.fileVersion < CurrentVersion) {
                     Upgrade(Current);
+                    Save();
+                } else if (migrated) {
                     Save();
                 }
             } catch (Exception ex) {
@@ -39,28 +46,30 @@ namespace ScoreSaber.Core.Configuration {
                 EnsureDirectories();
                 Current.fileVersion = CurrentVersion;
 
-                var serializerSettings = new JsonSerializerSettings {
-                    ReferenceLoopHandling = ReferenceLoopHandling.Ignore,
-                    Formatting = Formatting.Indented
-                };
-                string serialized = JsonConvert.SerializeObject(Current, serializerSettings);
-                File.WriteAllText(SettingsPath, serialized);
+                string serialized = JsonConvert.SerializeObject(Current, SerializerSettings);
+                string tempPath = SettingsPath + ".tmp";
+                File.WriteAllText(tempPath, serialized);
+                if (File.Exists(SettingsPath)) {
+                    File.Replace(tempPath, SettingsPath, destinationBackupFileName: null);
+                } else {
+                    File.Move(tempPath, SettingsPath);
+                }
             } catch (Exception ex) {
                 Plugin.Log.Error("Failed to save settings " + ex.ToString());
             }
         }
 
-        internal string ReplayPathFor(string playerId, string songHash, BeatmapKey beatmapKey) => $@"{ReplayPath}\{playerId}-{songHash}-{beatmapKey.difficulty.SerializedName()}-{beatmapKey.CharacteristicSerializedName()}.dat";
+        internal string ReplayPathFor(string playerId, string songHash, BeatmapKey beatmapKey) =>
+            ReplayPathFor(playerId, songHash, beatmapKey.difficulty, beatmapKey.CharacteristicSerializedName());
+
+        internal string ReplayPathFor(string playerId, string songHash, BeatmapDifficulty difficulty, string characteristic) =>
+            $@"{ReplayPath}\{playerId}-{songHash}-{difficulty.SerializedName()}-{characteristic}.dat";
 
         internal string LegacyReplayPathFor(string playerId, string songName, string difficulty, string characteristic, string songHash) => $@"{ReplayPath}\{playerId}-{songName}-{difficulty}-{characteristic}-{songHash}.dat";
 
         internal string LegacyReplayPathFor(string playerId, string songName, string songHash) => $@"{ReplayPath}\{playerId}-{songName}-{songHash}.dat";
 
-        private void EnsureDirectories() {
-            Directory.CreateDirectory(DataPath);
-            Directory.CreateDirectory(ConfigPath);
-            Directory.CreateDirectory(ReplayPath);
-        }
+        private void EnsureDirectories() => Directory.CreateDirectory(ReplayPath);
 
         private static Settings CreateDefaultSettings() {
             var settings = new Settings();
@@ -69,12 +78,6 @@ namespace ScoreSaber.Core.Configuration {
         }
 
         private static void Upgrade(Settings settings) {
-            if (settings.spectatorPositions == null || settings.spectatorPositions.Count == 0) {
-                settings.SetDefaultSpectatorPositions();
-            }
-            if (settings.locationFilterMode == null) {
-                settings.locationFilterMode = "Country";
-            }
             if (settings.fileVersion < 8) {
                 settings.replayCameraSmoothing = true;
             }

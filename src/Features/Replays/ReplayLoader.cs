@@ -1,12 +1,14 @@
-﻿using IPA.Utilities.Async;
-using ScoreSaber.Core.Configuration;
+﻿using ScoreSaber.Core.Configuration;
 using ScoreSaber.Core.Gameplay;
+using ScoreSaber.Features.Players.Domain;
+using ScoreSaber.Features.Players.Services;
 using ScoreSaber.Features.Replays.Format;
 using ScoreSaber.Features.ScoreSubmission.Services;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Serialization.Formatters.Binary;
+using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -20,9 +22,9 @@ namespace ScoreSaber.Features.Replays {
         private readonly ReplayState _replayState;
         private readonly ScoreSubmissionService _scoreSubmissionService;
         private readonly SettingsService _settings;
+        private readonly PlayerProfileService _playerProfileService;
 
-        public ReplayLoader(PlayerDataModel playerDataModel, MenuTransitionsHelper menuTransitionsHelper, EnvironmentsListModel environmentsListModel, ReplayState replayState, ReplayFileCodec replayFileCodec, ScoreSubmissionService scoreSubmissionService, SettingsService settings) {
-
+        public ReplayLoader(PlayerDataModel playerDataModel, MenuTransitionsHelper menuTransitionsHelper, EnvironmentsListModel environmentsListModel, ReplayState replayState, ReplayFileCodec replayFileCodec, ScoreSubmissionService scoreSubmissionService, SettingsService settings, PlayerProfileService playerProfileService) {
             _playerDataModel = playerDataModel;
             _menuTransitionsHelper = menuTransitionsHelper;
             _replayFileCodec = replayFileCodec;
@@ -30,19 +32,26 @@ namespace ScoreSaber.Features.Replays {
             _replayState = replayState;
             _scoreSubmissionService = scoreSubmissionService;
             _settings = settings;
+            _playerProfileService = playerProfileService;
         }
 
-        public async Task Load(byte[] replay, BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, GameplayModifiers modifiers, string playerName) {
+        public async Task Load(byte[] replay, BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, GameplayModifiers modifiers, string playerId, string playerName) {
             if (replay == null || replay.Length < 4) {
                 throw new ArgumentException("Replay data is empty", nameof(replay));
             }
 
-            _replayState.BeginReplay(beatmapLevel, beatmapKey, modifiers, playerName);
-            if (replay[0] == 93 && replay[1] == 0 && replay[2] == 0 && replay[3] == 128) {
-                await LoadLegacyReplay(replay, beatmapLevel, beatmapKey, modifiers);
-            } else {
-                ReplayFile replayFile = await LoadReplay(replay);
-                await StartReplay(replayFile, beatmapLevel, beatmapKey);
+            Task<PlayerProfile> profile = string.IsNullOrEmpty(playerId) ? Task.FromResult<PlayerProfile>(null) : _playerProfileService.GetPlayerProfile(playerId, CancellationToken.None);
+            _replayState.BeginReplay(beatmapLevel, beatmapKey, modifiers, playerName, profile);
+            try {
+                if (replay[0] == 93 && replay[1] == 0 && replay[2] == 0 && replay[3] == 128) {
+                    await LoadLegacyReplay(replay, beatmapLevel, beatmapKey, modifiers);
+                } else {
+                    ReplayFile replayFile = await _replayFileCodec.Read(replay);
+                    await StartReplay(replayFile, beatmapLevel, beatmapKey);
+                }
+            } catch {
+                _replayState.Reset();
+                throw;
             }
         }
 
@@ -61,24 +70,19 @@ namespace ScoreSaber.Features.Replays {
                 gameplayModifiers = new GameplayModifiers();
             }
 
-            _scoreSubmissionService.SuspendForReplay();
             ColorScheme colorScheme = playerData.colorSchemesSettings.GetOverrideColorScheme();
-            _menuTransitionsHelper.StartStandardLevel(
-                "Replay",
-                beatmapKey,
+            bool overrideLightshowColors = colorScheme != null
+                ? colorScheme.ShouldOverrideLightshowColors()
+                : playerData.colorSchemesSettings.ShouldOverrideLightshowColors();
+
+            StartReplayLevel(
                 beatmapLevel,
+                beatmapKey,
                 playerData.overrideEnvironmentSettings,
                 colorScheme,
-                colorScheme != null ? colorScheme.ShouldOverrideLightshowColors() : playerData.colorSchemesSettings.ShouldOverrideLightshowColors(),
+                overrideLightshowColors,
                 gameplayModifiers,
-                playerSettings,
-                null,
-                _environmentsListModel,
-                new GameplayAdditionalInformation("Exit Replay"),
-                null,
-                null,
-                ReplayEnd,
-                null);
+                playerSettings);
         }
 
         private static Z.SavedData DeserializeLegacyReplay(byte[] decompressed) {
@@ -116,8 +120,6 @@ namespace ScoreSaber.Features.Replays {
 
             return keyframes;
         }
-
-        private Task<ReplayFile> LoadReplay(byte[] replay) => _replayFileCodec.Read(replay);
 
         private async Task StartReplay(ReplayFile replay, BeatmapLevel beatmapLevel, BeatmapKey beatmapKey) {
             await IPA.Utilities.UnityGame.SwitchToMainThreadAsync();
@@ -162,16 +164,40 @@ namespace ScoreSaber.Features.Replays {
                 replay.metadata.Environment,
                 useRecordedPlayerSettings);
             ColorScheme playerColorScheme = replayColorScheme ?? playerData.colorSchemesSettings.GetOverrideColorScheme();
+            bool overrideLightshowColors = replayColorScheme != null
+                ? replayColorScheme.ShouldOverrideLightshowColors()
+                : playerData.colorSchemesSettings.ShouldOverrideLightshowColors();
+            GameplayModifiers modifiers = ScoreSaberGameplayModifiers.FromCodes(replay.metadata.Modifiers, false).GameplayModifiers;
+            _replayState.CurrentModifiers = modifiers;
+
+            StartReplayLevel(
+                beatmapLevel,
+                beatmapKey,
+                replayEnvironmentSettings ?? playerData.overrideEnvironmentSettings,
+                playerColorScheme,
+                overrideLightshowColors,
+                modifiers,
+                playerSettings);
+        }
+
+        private void StartReplayLevel(
+            BeatmapLevel beatmapLevel,
+            BeatmapKey beatmapKey,
+            OverrideEnvironmentSettings overrideEnvironmentSettings,
+            ColorScheme colorScheme,
+            bool overrideLightshowColors,
+            GameplayModifiers gameplayModifiers,
+            PlayerSpecificSettings playerSettings) {
 
             _scoreSubmissionService.SuspendForReplay();
             _menuTransitionsHelper.StartStandardLevel(
                 "Replay",
                 beatmapKey,
                 beatmapLevel,
-                replayEnvironmentSettings ?? playerData.overrideEnvironmentSettings,
-                playerColorScheme,
-                replayColorScheme != null ? replayColorScheme.ShouldOverrideLightshowColors() : playerData.colorSchemesSettings.ShouldOverrideLightshowColors(),
-                ScoreSaberGameplayModifiers.FromCodes(replay.metadata.Modifiers, false).GameplayModifiers,
+                overrideEnvironmentSettings,
+                colorScheme,
+                overrideLightshowColors,
+                gameplayModifiers,
                 playerSettings,
                 null,
                 _environmentsListModel,
@@ -183,8 +209,7 @@ namespace ScoreSaber.Features.Replays {
         }
 
         private void ReplayEnd(StandardLevelScenesTransitionSetupData standardLevelSceneSetupData, LevelCompletionResults levelCompletionResults) {
-
-            _replayState.EndPlayback();
+            _replayState.Reset();
             _scoreSubmissionService.ResumeAfterReplay();
         }
     }

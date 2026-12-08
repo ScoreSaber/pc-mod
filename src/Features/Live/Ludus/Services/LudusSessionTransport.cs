@@ -100,9 +100,7 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
                         break;
                     }
 
-                    for (int i = 0; i < result.Count; i++) {
-                        message.Add(buffer[i]);
-                    }
+                    message.AddRange(new ArraySegment<byte>(buffer, 0, result.Count));
 
                     if (result.EndOfMessage) {
                         byte[] bytes = message.ToArray();

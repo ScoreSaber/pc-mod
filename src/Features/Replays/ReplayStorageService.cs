@@ -1,10 +1,10 @@
 using ScoreSaber.Core.Configuration;
 using ScoreSaber.Features.Leaderboards.Domain;
-using ScoreSaber.Features.Leaderboards.Services;
 using ScoreSaber.Features.ScoreSubmission.Domain;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace ScoreSaber.Features.Replays {
 
@@ -15,11 +15,29 @@ namespace ScoreSaber.Features.Replays {
             _settings = settings;
         }
 
-        internal bool LocalReplayExists(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, ScoreMap scoreMap) => GetExistingReplayPath(beatmapLevel, beatmapKey, scoreMap) != null;
+        internal bool LocalReplayExists(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, ScoreMap scoreMap) =>
+            GetReplayPaths(scoreMap.Score.Player.Id, scoreMap.Parent.SongHash, beatmapLevel, beatmapKey).Any(File.Exists);
 
-        internal byte[] ReadLocalReplay(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, ScoreMap scoreMap) {
-            string replayPath = GetExistingReplayPath(beatmapLevel, beatmapKey, scoreMap);
-            return replayPath == null ? null : File.ReadAllBytes(replayPath);
+        internal bool LocalReplayExists(string playerId, LeaderboardDetails leaderboard) {
+            if (string.IsNullOrEmpty(playerId) || leaderboard == null) {
+                return false;
+            }
+
+            return GetReplayPaths(playerId, leaderboard.SongHash, leaderboard.SongName, leaderboard.BeatmapDifficulty, leaderboard.CharacteristicName).Any(File.Exists);
+        }
+
+        internal byte[] ReadLocalReplay(string playerId, string songHash, BeatmapLevel beatmapLevel, BeatmapKey beatmapKey) {
+            string replayPath = GetReplayPaths(playerId, songHash, beatmapLevel, beatmapKey).FirstOrDefault(File.Exists);
+            if (replayPath == null) {
+                return null;
+            }
+
+            try {
+                return File.ReadAllBytes(replayPath);
+            } catch (IOException ex) {
+                Plugin.Log.Warn($"Failed to read local replay '{replayPath}': {ex.Message}");
+                return null;
+            }
         }
 
         internal void SaveLocalReplay(ScoreSaberUploadData uploadData, BeatmapKey beatmapKey, byte[] replay) {
@@ -29,36 +47,21 @@ namespace ScoreSaber.Features.Replays {
 
             try {
                 Directory.CreateDirectory(_settings.ReplayPath);
-                File.WriteAllBytes(GetReplayPath(uploadData.PlayerId, uploadData.LeaderboardId, beatmapKey), replay);
+                File.WriteAllBytes(_settings.ReplayPathFor(uploadData.PlayerId, uploadData.LeaderboardId, beatmapKey), replay);
             } catch (Exception ex) {
                 Plugin.Log.Error($"Failed to write local replay; {ex}");
             }
         }
 
-        internal string GetReplayPath(string playerId, string songHash, BeatmapKey beatmapKey) => _settings.ReplayPathFor(playerId, songHash, beatmapKey);
+        private IEnumerable<string> GetReplayPaths(string playerId, string songHash, BeatmapLevel beatmapLevel, BeatmapKey beatmapKey) =>
+            GetReplayPaths(playerId, songHash, beatmapLevel.songName, beatmapKey.difficulty, beatmapKey.CharacteristicSerializedName());
 
-        internal string GetExistingReplayPath(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, ScoreMap scoreMap) {
-            foreach (string replayPath in GetReplayPaths(beatmapLevel, beatmapKey, scoreMap)) {
-                if (File.Exists(replayPath)) {
-                    return replayPath;
-                }
-            }
+        private IEnumerable<string> GetReplayPaths(string playerId, string songHash, string songName, BeatmapDifficulty difficulty, string characteristic) {
+            yield return _settings.ReplayPathFor(playerId, songHash, difficulty, characteristic);
 
-            return null;
-        }
-
-        private IEnumerable<string> GetReplayPaths(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, ScoreMap scoreMap) {
-            string playerId = scoreMap.Score.Player.Id;
-            string songHash = scoreMap.Parent.SongHash;
-
-            yield return GetReplayPath(playerId, songHash, beatmapKey);
-
-            string songName = beatmapLevel.songName.ReplaceInvalidChars().Truncate(155);
-            string difficulty = beatmapKey.difficulty.SerializedName();
-            string characteristic = beatmapKey.CharacteristicSerializedName();
-
-            yield return _settings.LegacyReplayPathFor(playerId, songName, difficulty, characteristic, songHash);
-            yield return _settings.LegacyReplayPathFor(playerId, songName, songHash);
+            string safeSongName = (songName ?? string.Empty).ReplaceInvalidChars().Truncate(155);
+            yield return _settings.LegacyReplayPathFor(playerId, safeSongName, difficulty.SerializedName(), characteristic, songHash);
+            yield return _settings.LegacyReplayPathFor(playerId, safeSongName, songHash);
         }
     }
 }

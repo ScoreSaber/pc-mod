@@ -1,11 +1,9 @@
-using BeatSaberMarkupLanguage;
 using BeatSaberMarkupLanguage.Attributes;
 using ScoreSaber.Core.Presentation;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace ScoreSaber.Features.MainMenu.MainFlow.Teams.UI {
     internal class TeamHost {
@@ -13,9 +11,6 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.Teams.UI {
 
         [UIComponent("tab-root")]
         protected readonly RectTransform _tabRoot = null;
-
-        [UIComponent("grid")]
-        protected readonly GridLayoutGroup _grid = null;
 
         [UIValue("profiles")]
         public List<object> profiles = new List<object>();
@@ -63,11 +58,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.Teams.UI {
         }
 
         private void ParseContent() {
-            BsmlParser.Instance.Parse(BSMLHotReload.ResourceContent(typeof(TeamHost).Assembly, TeamHostResource), _parentGrid, this);
-            if (_grid != null) {
-                _grid.constraintCount = 3;
-                _grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            }
+            BSMLHotReload.ParseResource(typeof(TeamHost).Assembly, TeamHostResource, _parentGrid, this);
             foreach (TeamUserInfo profile in profiles.Cast<TeamUserInfo>()) {
                 profile.LoadImage();
             }

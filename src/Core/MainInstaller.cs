@@ -15,9 +15,10 @@ namespace ScoreSaber.Core {
 
         public override void InstallBindings() {
             Container.BindInstance(new object()).WithId("ScoreSaberUIBindings").AsCached();
-            Container.Bind<IScoreSaberApiClient>().To<ScoreSaberApiClient>().AsSingle();
+            Container.BindInterfacesTo<ScoreSaberApiClient>().AsSingle();
             Container.Bind<BeatSaverService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RemoteImageService>().AsSingle();
+            Container.BindInterfacesAndSelfTo<UIAnimator>().AsSingle();
             InstallGameBindings();
             Container.Install<PlayersFeatureInstaller>();
             Container.Install<ReplayFeatureInstaller>();

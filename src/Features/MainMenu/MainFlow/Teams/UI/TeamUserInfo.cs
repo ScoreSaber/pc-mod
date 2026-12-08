@@ -1,10 +1,8 @@
 ﻿using BeatSaberMarkupLanguage;
 using BeatSaberMarkupLanguage.Attributes;
 using HMUI;
-using ScoreSaber.Core.Presentation;
 using ScoreSaber.Core;
 using System.ComponentModel;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
@@ -52,7 +50,6 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.Teams.UI {
         }
 
         private readonly string _profilePictureTemp;
-        private readonly ScoreSaberUIMaterials _materials;
         private bool _loaded;
 
         [UIValue("discord")]
@@ -66,19 +63,15 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.Teams.UI {
         [UIValue("youtube")]
         private bool _hasYoutube => _youtubeLink != null;
 
-        [UIComponent("username-text")]
-        protected readonly CurvedTextMeshPro _usernameTextComponent = null;
-
         [UIComponent("profile-image")]
         protected readonly ImageView _profilePictureComponent = null;
 
-        public TeamUserInfo(ScoreSaberUIMaterials materials, string _profilePicture, string _username, string _discord = null, string _github = null, string _twitch = null, string _twitter = null, string _youtube = null) {
+        public TeamUserInfo(string _profilePicture, string _username, string _discord = null, string _github = null, string _twitch = null, string _twitter = null, string _youtube = null) {
 
             if (_username == "williums") {
                 _username = "<color=#FF0000>w</color><color=#FF7F00>i</color><color=#FFFF00>l</color><color=#00FF00>l</color><color=#0000FF>i</color><color=#4B0082>u</color><color=#8B00FF>m</color><color=#FF0000>s</color>";
             }
 
-            _materials = materials;
             _profilePictureTemp = _profilePicture;
             usernameText = _username;
             discordLink = _discord;
@@ -133,15 +126,6 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.Teams.UI {
             githubLink = null;
         }
 
-        [UIAction("#post-parse")]
-        protected void Parsed() {
-
-            _profilePictureComponent.material = _materials.RoundedImageMaterial;
-            _usernameTextComponent.fontSizeMax = 5.5f;
-            _usernameTextComponent.fontSizeMin = 2.5f;
-            _usernameTextComponent.enableAutoSizing = true;
-        }
-
         [UIAction("discord-clicked")]
         protected void DiscordClicked() => Application.OpenURL(_discordLink);
 
@@ -149,10 +133,10 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.Teams.UI {
         protected void GitHubClicked() => Application.OpenURL(_githubLink);
 
         [UIAction("twitter-clicked")]
-        protected void TwitchClicked() => Application.OpenURL(_twitchLink);
+        protected void TwitterClicked() => Application.OpenURL(_twitterLink);
 
         [UIAction("twitch-clicked")]
-        protected void TwitterClicked() => Application.OpenURL(_twitterLink);
+        protected void TwitchClicked() => Application.OpenURL(_twitchLink);
 
 
         [UIAction("youtube-clicked")]

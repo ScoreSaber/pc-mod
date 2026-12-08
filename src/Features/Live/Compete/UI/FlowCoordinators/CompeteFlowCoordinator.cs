@@ -137,6 +137,20 @@ namespace ScoreSaber.Features.Live.Compete.UI.FlowCoordinators {
             }
         }
 
+        private void OnDestroy() {
+            _loadingCancellation?.Cancel();
+            if (_ludusSession != null) {
+                _ludusSession.RoomUpdated -= RoomWasUpdated;
+                _ludusSession.RoomClosed -= RoomWasClosed;
+                _ludusSession.PromptReceived -= ReceivePrompt;
+                _ludusSession.MapStartCountdownChanged -= MapStartCountdownWasChanged;
+                _ludusSession.StatusChanged -= LudusStatusChanged;
+            }
+            if (_competeGameplayState != null) {
+                _competeGameplayState.LiveGameplayActiveChanged -= LiveGameplayActiveChanged;
+            }
+        }
+
         protected override void BackButtonWasPressed(ViewController topViewController) {
             if (_loadingTransitioning) {
                 return;
@@ -282,6 +296,10 @@ namespace ScoreSaber.Features.Live.Compete.UI.FlowCoordinators {
         }
 
         private async Task EnterRoom(CompeteRoom room, bool roomAlreadyLoaded, Action<Exception> failed = null) {
+            if (_loadingTransitioning) {
+                return;
+            }
+
             _roomTransitioning = true;
             await PresentWithLoading(
                 _roomViewController,

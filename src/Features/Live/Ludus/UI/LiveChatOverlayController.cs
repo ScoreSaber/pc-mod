@@ -1,4 +1,3 @@
-using BeatSaberMarkupLanguage;
 using BeatSaberMarkupLanguage.FloatingScreen;
 using HMUI;
 using ScoreSaber.Core.Configuration;
@@ -8,20 +7,24 @@ using ScoreSaber.Features.Live.Ludus.Services;
 using ScoreSaber.Live.V1;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
+using VRUIControls;
 using Zenject;
 
 namespace ScoreSaber.Features.Live.Ludus.UI {
     internal sealed class LiveChatOverlayController : IInitializable, ITickable, IDisposable {
+        internal static readonly Vector3 DefaultPosition = new Vector3(0f, 3.55f, 2.65f);
+        internal static readonly Quaternion DefaultRotation = Quaternion.Euler(330f, 0f, 0f);
+
         private readonly SettingsService _settings;
         private readonly LudusSessionService _ludusSession;
         private readonly CompeteGameplayState _competeGameplayState;
         private readonly LiveChatFloatingViewController _viewController;
 
         private FloatingScreen _screen;
+        private Canvas _canvas;
+        private VRGraphicRaycaster _raycaster;
         private Vector3 _baseScale = Vector3.one;
         private float _appliedOverlayScale = -1f;
         private IReadOnlyList<LiveChatEntry> _pendingMessages = Array.Empty<LiveChatEntry>();
@@ -29,9 +32,12 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
         private int _pendingViewerCount = int.MinValue;
         private bool _hasChatMessages;
         private bool _visible;
+        private bool _gameplaySceneActive;
+        private bool _lastLiveGameplayActive;
         private bool _messagesDirty;
         private bool _statusDirty;
         private bool _viewerCountDirty;
+        private bool _connectionState;
 
         internal LiveChatOverlayController(
             SettingsService settings,
@@ -46,54 +52,175 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
         }
 
         public void Initialize() {
+            (Vector3 position, Quaternion rotation) = InitialPose();
             _screen = FloatingScreen.CreateFloatingScreen(
                 new Vector2(LiveChatFloatingViewController.ChatWidth, LiveChatFloatingViewController.ChatHeight),
                 true,
-                new Vector3(0f, 3.75f, 2.5f),
-                Quaternion.Euler(325f, 0f, 0f));
+                position,
+                rotation);
             _screen.name = "ScoreSaber Live Chat Overlay";
             UnityEngine.Object.DontDestroyOnLoad(_screen.gameObject);
-            _screen.GetComponent<Canvas>().sortingOrder = 33;
+            _canvas = _screen.GetComponent<Canvas>();
+            _canvas.sortingOrder = 33;
+            _raycaster = _screen.GetComponent<VRGraphicRaycaster>();
             _baseScale = _screen.transform.localScale;
-            StyleFloatingScreen();
+            _screen.HandleGrabbed += OnHandleGrabbed;
+            _screen.HandleReleased += OnHandleReleased;
+
+            _gameplaySceneActive = SceneManager.GetSceneByName("GameCore").isLoaded;
+            _lastLiveGameplayActive = _competeGameplayState.IsLiveGameplayActive;
+            SceneManager.sceneLoaded += OnSceneChanged;
+            SceneManager.sceneUnloaded += OnSceneUnloaded;
+
+            _viewController.LockToggled += ToggleLock;
+            _viewController.ResetPoseRequested += ResetPose;
+
             ApplyOverlayScale(true);
-            _screen.gameObject.SetActive(false);
+
+            _screen.SetRootViewController(_viewController, ViewController.AnimationType.None);
+            _connectionState = _ludusSession.IsConnectedToLudus;
+            _viewController.SetConnectionState(_connectionState);
+            _viewController.SetOverlayControls(_settings.Current.liveChatOverlayLocked, _settings.Current.hasCustomLiveChatOverlayPose, _gameplaySceneActive);
+            Canvas.ForceUpdateCanvases();
+
             _ludusSession.ChatMessagesChanged += ChatMessagesChanged;
             _ludusSession.StatusChanged += StatusChanged;
             _ludusSession.ViewerListUpdated += ViewerListUpdated;
             _ludusSession.PlayerFollowRequested += PlayerFollowRequested;
+
             StoreMessages(_ludusSession.CurrentChatMessages);
             StoreViewerCount(_ludusSession.CurrentViewerCount);
-            Plugin.Log.Info($"Live chat overlay initialized. enabled={_settings.Current.liveChatOverlayEnabled} connected={_ludusSession.IsConnectedToLudus}");
-            ApplyVisibility(false);
+            Plugin.Log.Info($"Live chat overlay initialized and pre-warmed. enabled={_settings.Current.liveChatOverlayEnabled} connected={_ludusSession.IsConnectedToLudus}");
+            ApplyVisibility(force: true);
         }
 
         public void Tick() {
+            if (_gameplaySceneActive) {
+                bool liveGameplayActive = _competeGameplayState.IsLiveGameplayActive;
+                if (liveGameplayActive != _lastLiveGameplayActive) {
+                    _lastLiveGameplayActive = liveGameplayActive;
+                    ApplyVisibility();
+                }
+
+                FlushViewStateIfVisible();
+                return;
+            }
+
             ApplyOverlayScale(false);
-            ApplyVisibility(true);
+            ApplyVisibility();
             if (!_visible) {
                 return;
             }
 
             _viewController.RefreshLayoutSettings();
+            bool connected = _ludusSession.IsConnectedToLudus;
+            if (connected != _connectionState) {
+                _connectionState = connected;
+                _viewController.SetConnectionState(connected);
+            }
+
             StoreViewerCount(_ludusSession.CurrentViewerCount);
             FlushViewStateIfVisible();
         }
 
         public void Dispose() {
+            SceneManager.sceneLoaded -= OnSceneChanged;
+            SceneManager.sceneUnloaded -= OnSceneUnloaded;
             _ludusSession.ChatMessagesChanged -= ChatMessagesChanged;
             _ludusSession.StatusChanged -= StatusChanged;
             _ludusSession.ViewerListUpdated -= ViewerListUpdated;
             _ludusSession.PlayerFollowRequested -= PlayerFollowRequested;
+            _viewController.LockToggled -= ToggleLock;
+            _viewController.ResetPoseRequested -= ResetPose;
             if (_screen != null) {
+                _screen.HandleGrabbed -= OnHandleGrabbed;
+                _screen.HandleReleased -= OnHandleReleased;
                 UnityEngine.Object.Destroy(_screen.gameObject);
                 _screen = null;
             }
         }
 
+        internal void ToggleLock() {
+            Settings current = _settings.Current;
+            current.liveChatOverlayLocked = !current.liveChatOverlayLocked;
+            _settings.Save();
+            ApplyHandleState();
+            _viewController.SetOverlayControls(current.liveChatOverlayLocked, current.hasCustomLiveChatOverlayPose, _gameplaySceneActive);
+            _viewController.ShowTransientStatus(current.liveChatOverlayLocked ? "Chat locked in place" : "Chat unlocked · drag anywhere to move");
+        }
+
+        internal void ResetPose() {
+            if (_screen == null) {
+                return;
+            }
+
+            _screen.ScreenPosition = DefaultPosition;
+            _screen.ScreenRotation = DefaultRotation;
+            Settings current = _settings.Current;
+            current.hasCustomLiveChatOverlayPose = false;
+            current.liveChatOverlayPosX = DefaultPosition.x;
+            current.liveChatOverlayPosY = DefaultPosition.y;
+            current.liveChatOverlayPosZ = DefaultPosition.z;
+            Vector3 euler = DefaultRotation.eulerAngles;
+            current.liveChatOverlayRotX = euler.x;
+            current.liveChatOverlayRotY = euler.y;
+            current.liveChatOverlayRotZ = euler.z;
+            _settings.Save();
+            _viewController.SetOverlayControls(current.liveChatOverlayLocked, false, _gameplaySceneActive);
+            _viewController.ShowTransientStatus("Chat position reset");
+        }
+
+        private void OnHandleGrabbed(object sender, FloatingScreenHandleEventArgs args) {
+            _viewController.SetDragging(true);
+        }
+
+        private void OnHandleReleased(object sender, FloatingScreenHandleEventArgs args) {
+            _viewController.SetDragging(false);
+            if (_screen == null) {
+                return;
+            }
+
+            Vector3 pos = _screen.ScreenPosition;
+            Vector3 rot = _screen.ScreenRotation.eulerAngles;
+            if (!IsValidVector(pos) || !IsValidVector(rot)) {
+                return;
+            }
+
+            Settings current = _settings.Current;
+            current.hasCustomLiveChatOverlayPose = true;
+            current.liveChatOverlayPosX = pos.x;
+            current.liveChatOverlayPosY = pos.y;
+            current.liveChatOverlayPosZ = pos.z;
+            current.liveChatOverlayRotX = rot.x;
+            current.liveChatOverlayRotY = rot.y;
+            current.liveChatOverlayRotZ = rot.z;
+            _settings.Save();
+            _viewController.SetOverlayControls(current.liveChatOverlayLocked, true, _gameplaySceneActive);
+        }
+
+        private void OnSceneChanged(Scene scene, LoadSceneMode mode) => RefreshSceneState();
+
+        private void OnSceneUnloaded(Scene scene) => RefreshSceneState();
+
+        private void RefreshSceneState() {
+            bool gameplayActive = SceneManager.GetSceneByName("GameCore").isLoaded;
+            if (_gameplaySceneActive == gameplayActive) {
+                return;
+            }
+
+            _gameplaySceneActive = gameplayActive;
+            _lastLiveGameplayActive = _competeGameplayState.IsLiveGameplayActive;
+            if (_raycaster != null) {
+                _raycaster.enabled = _visible && !_gameplaySceneActive;
+            }
+            ApplyHandleState();
+            _viewController.SetOverlayControls(_settings.Current.liveChatOverlayLocked, _settings.Current.hasCustomLiveChatOverlayPose, _gameplaySceneActive);
+            ApplyVisibility();
+        }
+
         private void ChatMessagesChanged(IReadOnlyList<LiveChatEntry> messages) {
             StoreMessages(messages);
-            ApplyVisibility(true);
+            ApplyVisibility();
         }
 
         private void StatusChanged(string status) {
@@ -115,7 +242,7 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
         }
 
         private void StoreMessages(IReadOnlyList<LiveChatEntry> messages) {
-            _pendingMessages = messages?.ToArray() ?? Array.Empty<LiveChatEntry>();
+            _pendingMessages = messages ?? Array.Empty<LiveChatEntry>();
             _hasChatMessages = HasChatMessages(_pendingMessages);
             _messagesDirty = true;
             FlushViewStateIfVisible();
@@ -133,22 +260,20 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
         }
 
         private void FlushViewStateIfVisible() {
-            if (!_visible) {
+            if (!_visible || (!_messagesDirty && !_statusDirty && !_viewerCountDirty)) {
                 return;
             }
 
-            if (_messagesDirty) {
-                _viewController.SetMessages(_pendingMessages);
-                _messagesDirty = false;
-            }
-            if (_statusDirty) {
-                _viewController.SetStatus(_pendingStatus);
-                _statusDirty = false;
-            }
-            if (_viewerCountDirty) {
-                _viewController.SetViewerCount(_pendingViewerCount);
-                _viewerCountDirty = false;
-            }
+            _viewController.ApplyState(
+                _pendingMessages,
+                _messagesDirty,
+                _pendingStatus,
+                _statusDirty,
+                _pendingViewerCount,
+                _viewerCountDirty);
+            _messagesDirty = false;
+            _statusDirty = false;
+            _viewerCountDirty = false;
         }
 
         private void ApplyOverlayScale(bool force) {
@@ -156,7 +281,7 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
                 return;
             }
 
-            float nextScale = Clamp(_settings.Current.liveChatOverlayScale, 0.85f, 1.75f);
+            float nextScale = Mathf.Clamp(_settings.Current.liveChatOverlayScale, 0.85f, 1.75f);
             if (!force && Math.Abs(_appliedOverlayScale - nextScale) < 0.001f) {
                 return;
             }
@@ -165,30 +290,32 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
             _screen.transform.localScale = _baseScale * nextScale;
         }
 
-        private void ApplyVisibility(bool animated) {
+        private void ApplyVisibility(bool force = false) {
             bool shouldShow = ShouldShowOverlay();
-            if (_screen == null) {
-                return;
-            }
-
-            if (_visible == shouldShow) {
-                _screen.gameObject.SetActive(shouldShow);
+            if (_screen == null || _canvas == null || (!force && _visible == shouldShow)) {
                 return;
             }
 
             _visible = shouldShow;
             if (_visible) {
-                _screen.gameObject.SetActive(true);
+                _viewController.SetConnectionState(_ludusSession.IsConnectedToLudus);
+                _viewController.SetOverlayControls(_settings.Current.liveChatOverlayLocked, _settings.Current.hasCustomLiveChatOverlayPose, _gameplaySceneActive);
                 FlushViewStateIfVisible();
-                _screen.SetRootViewController(_viewController, animated ? ViewController.AnimationType.In : ViewController.AnimationType.None);
-                _viewController.ResumeStatusAutoClear();
-                Plugin.Log.Info($"Live chat overlay shown. connected={_ludusSession.IsConnectedToLudus}");
+                _canvas.enabled = true;
+                if (_raycaster != null) {
+                    _raycaster.enabled = !_gameplaySceneActive;
+                }
+                ApplyHandleState();
+                _viewController.RestartStatusAutoClear();
                 return;
             }
 
-            _screen.SetRootViewController(null, animated ? ViewController.AnimationType.Out : ViewController.AnimationType.None);
-            _screen.gameObject.SetActive(false);
-            Plugin.Log.Info("Live chat overlay hidden.");
+            _viewController.HideKeyboard();
+            _canvas.enabled = false;
+            if (_raycaster != null) {
+                _raycaster.enabled = false;
+            }
+            ApplyHandleState();
         }
 
         private bool ShouldShowOverlay() {
@@ -200,79 +327,78 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
                 return false;
             }
 
-            bool gameplaySceneActive = IsGameplaySceneActive();
             if (_ludusSession.IsInTournamentRoom) {
-                return !gameplaySceneActive;
+                return !_gameplaySceneActive;
             }
 
-            if (!_hasChatMessages) {
+            if (!_settings.Current.liveChatOverlayAlwaysShow && !_hasChatMessages) {
                 return false;
             }
 
-            return !gameplaySceneActive || _settings.Current.liveChatOverlayGameplayEnabled;
+            return !_gameplaySceneActive || _settings.Current.liveChatOverlayGameplayEnabled;
         }
 
         private static bool HasChatMessages(IReadOnlyList<LiveChatEntry> messages) {
-            return messages != null && messages.Any(message => message?.IsChat == true);
-        }
+            if (messages == null) {
+                return false;
+            }
 
-        private static bool IsGameplaySceneActive() {
-            for (int i = 0; i < SceneManager.sceneCount; i++) {
-                Scene scene = SceneManager.GetSceneAt(i);
-                if (scene.isLoaded && scene.name == "GameCore") {
+            for (int i = messages.Count - 1; i >= 0; i--) {
+                if (messages[i]?.IsChat == true) {
                     return true;
                 }
             }
 
-            return SceneManager.GetActiveScene().name == "GameCore";
+            return false;
         }
 
-        private static float Clamp(float value, float min, float max) {
-            if (value < min) {
-                return min;
+        private (Vector3 Position, Quaternion Rotation) InitialPose() {
+            Settings current = _settings.Current;
+            if (!current.hasCustomLiveChatOverlayPose) {
+                return (DefaultPosition, DefaultRotation);
             }
 
-            if (value > max) {
-                return max;
+            var position = new Vector3(current.liveChatOverlayPosX, current.liveChatOverlayPosY, current.liveChatOverlayPosZ);
+            var rotation = new Vector3(current.liveChatOverlayRotX, current.liveChatOverlayRotY, current.liveChatOverlayRotZ);
+            if (!IsValidVector(position) || !IsValidVector(rotation) || position.sqrMagnitude > 144f) {
+                return (DefaultPosition, DefaultRotation);
             }
 
-            return value;
+            return (position, Quaternion.Euler(rotation));
         }
 
-        private void StyleFloatingScreen() {
+        private static bool IsValidVector(Vector3 value) =>
+            !float.IsNaN(value.x) && !float.IsInfinity(value.x)
+            && !float.IsNaN(value.y) && !float.IsInfinity(value.y)
+            && !float.IsNaN(value.z) && !float.IsInfinity(value.z);
+
+        private void ApplyHandleState() {
             if (_screen == null) {
                 return;
             }
 
-            Image background = _screen.GetComponent<Image>();
-            if (background != null) {
-                background.material = CreateNoGlowMaterial(Color.white);
-                background.color = new Color(0f, 0f, 0f, 0.5f);
-                background.raycastTarget = false;
-            }
-
-            GameObject handleObject = _screen.GetHandle();
-            Transform handle = handleObject?.transform;
-            if (handle != null) {
-                handle.localScale = new Vector2(8f, LiveChatFloatingViewController.ChatHeight);
-                handle.localPosition = new Vector3((-LiveChatFloatingViewController.ChatWidth * 0.5f) - 5f, 0f, 0f);
-                handle.localRotation = Quaternion.identity;
-            }
-
-            Renderer renderer = handleObject?.GetComponent<Renderer>();
-            if (renderer != null) {
-                renderer.material = CreateNoGlowMaterial(Color.clear);
+            bool canDrag = _visible && !_settings.Current.liveChatOverlayLocked && !_gameplaySceneActive;
+            _screen.ShowHandle = canDrag;
+            if (canDrag) {
+                StyleFloatingScreenHandle();
             }
         }
 
-        private static Material CreateNoGlowMaterial(Color color) {
-            Material source = Utilities.ImageResources.NoGlowMat;
-            Material material = source == null ? new Material(Shader.Find("UI/Default")) : UnityEngine.Object.Instantiate(source);
-            if (material != null) {
-                material.color = color;
+        private void StyleFloatingScreenHandle() {
+            GameObject handleObject = _screen?.GetHandle();
+            if (handleObject == null) {
+                return;
             }
 
-            return material;
+            Transform handle = handleObject.transform;
+            handle.localScale = new Vector3(LiveChatFloatingViewController.ChatWidth + 4f, LiveChatFloatingViewController.ChatHeight + 4f, 2f);
+            handle.localPosition = new Vector3(0f, 0f, 1.5f);
+            handle.localRotation = Quaternion.identity;
+
+            Renderer renderer = handleObject.GetComponent<Renderer>();
+            if (renderer != null) {
+                renderer.enabled = false;
+            }
         }
     }
 }

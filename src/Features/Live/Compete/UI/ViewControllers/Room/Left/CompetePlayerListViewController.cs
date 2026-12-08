@@ -1,10 +1,8 @@
 using BeatSaberMarkupLanguage.Attributes;
 using BeatSaberMarkupLanguage.Components;
-using BeatSaberMarkupLanguage.Parser;
 using BeatSaberMarkupLanguage.ViewControllers;
 using HMUI;
 using ScoreSaber.Core;
-using ScoreSaber.Core.Presentation;
 using ScoreSaber.Features.Live.Compete.Domain;
 using ScoreSaber.Features.Live.Compete.UI.Cells;
 using ScoreSaber.Features.Players.Profile;
@@ -34,9 +32,6 @@ namespace ScoreSaber.Features.Live.Compete.UI.ViewControllers.Room.Left {
         [UIComponent("profile-modal")]
         private readonly ProfileDetailView _profileDetailView = null;
 
-        [UIParams]
-        private readonly BSMLParserParams _parserParams = null;
-
         [UIValue("players")]
         private readonly List<object> _players = new List<object>();
 
@@ -47,19 +42,16 @@ namespace ScoreSaber.Features.Live.Compete.UI.ViewControllers.Room.Left {
         private readonly List<object> _teamTwoPlayers = new List<object>();
 
         private DiContainer _container;
-        private ScoreSaberUIMaterials _materials;
         private CompeteTeam _teamOne = FallbackTeamOne;
         private CompeteTeam _teamTwo = FallbackTeamTwo;
         private bool _hasPlayers;
         private bool _teamMode;
 
         [Inject]
-        private void Construct(DiContainer container, ScoreSaberUIMaterials materials) {
+        private void Construct(DiContainer container) {
             _container = container;
-            _materials = materials;
         }
 
-        [UIValue("has-players")]
         private bool hasPlayers {
             get => _hasPlayers;
             set {
@@ -68,7 +60,6 @@ namespace ScoreSaber.Features.Live.Compete.UI.ViewControllers.Room.Left {
                 }
 
                 _hasPlayers = value;
-                NotifyPropertyChanged();
                 NotifyPropertyChanged(nameof(playersEmpty));
                 NotifyPropertyChanged(nameof(regularPlayersVisible));
                 NotifyPropertyChanged(nameof(teamPlayersVisible));
@@ -158,7 +149,7 @@ namespace ScoreSaber.Features.Live.Compete.UI.ViewControllers.Room.Left {
 
         private void AddPlayerCells(List<object> target, IEnumerable<CompetePlayer> players) {
             foreach (CompetePlayer player in players) {
-                target.Add(new CompetePlayerCell(player, _materials, ShowProfile));
+                target.Add(new CompetePlayerCell(player, playerId => ShowProfile(playerId).RunTask()));
             }
         }
 
@@ -214,28 +205,13 @@ namespace ScoreSaber.Features.Live.Compete.UI.ViewControllers.Room.Left {
             scrollbar.offsetMax = Vector2.zero;
         }
 
-        private void ShowProfile(string playerId, string name) {
-            ShowProfileAsync(playerId, name).RunTask();
-        }
-
-        private async Task ShowProfileAsync(string playerId, string name) {
-            if (_profileDetailView == null || _parserParams == null || string.IsNullOrEmpty(playerId)) {
-                return;
+        private Task ShowProfile(string playerId) {
+            if (_profileDetailView == null || string.IsNullOrEmpty(playerId)) {
+                return Task.CompletedTask;
             }
 
-            _parserParams.EmitEvent("close-modals");
-            _parserParams.EmitEvent("show-profile");
-            _profileDetailView.SetLoadingState(true);
-            if (_profileDetailView.playerNameText != null && !string.IsNullOrEmpty(name)) {
-                _profileDetailView.playerNameText.text = name;
-            }
-
-            try {
-                await _profileDetailView.ShowProfile(playerId);
-            } catch (Exception ex) {
-                Plugin.Log.Warn($"Failed to show live room player profile: {ex.Message}");
-                _profileDetailView.SetLoadingState(false);
-            }
+            _profileDetailView.Show();
+            return _profileDetailView.ShowProfile(playerId);
         }
 
     }

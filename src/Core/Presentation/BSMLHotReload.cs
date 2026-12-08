@@ -1,14 +1,34 @@
 using BeatSaberMarkupLanguage;
+using BeatSaberMarkupLanguage.Parser;
 using IPA.Utilities.Async;
 using System;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+#if BEAT_SABER_1_29_0 || BEAT_SABER_1_37_1
+using System.Xml;
+#endif
 using UnityEngine;
 
 namespace ScoreSaber.Core.Presentation {
     internal static class BSMLHotReload {
+        internal static BSMLParserParams ParseResource(Assembly assembly, string resource, GameObject parent, object host, string relativePathToLayout = null, [CallerFilePath] string sourcePath = null) =>
+            ParseMarkup(ResourceContent(assembly, resource, relativePathToLayout, sourcePath), parent, host);
+
+        internal static BSMLParserParams ParseMarkup(string content, GameObject parent, object host) {
+#if BEAT_SABER_1_29_0 || BEAT_SABER_1_37_1
+            var document = new XmlDocument();
+            using (var reader = XmlReader.Create(new StringReader(content), new XmlReaderSettings { IgnoreComments = true })) {
+                document.Load(reader);
+            }
+
+            return BsmlParser.Instance.Parse(document, parent, host);
+#else
+            return BsmlParser.Instance.Parse(content, parent, host);
+#endif
+        }
+
         internal static string ResourceContent(Assembly assembly, string resource, string relativePathToLayout = null, [CallerFilePath] string sourcePath = null) {
 #if DEBUG || USE_HOT_RELOAD
             string filePath = LayoutPath(relativePathToLayout, sourcePath);

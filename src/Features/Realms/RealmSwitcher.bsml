@@ -1,0 +1,29 @@
+<bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
+  <macro.ss-palette />
+  <clickable-image src='ScoreSaber.Resources.icons.chevrons-up-down.png' on-click='open' hover-hint='Switch realm' default-color='~muted' highlight-color='~primary' preserve-aspect='true' size-delta-x='3.4' size-delta-y='3.4' />
+
+  <modal id='modal' click-off-closes='true' size-delta-x='38' size-delta-y='30'>
+    <ss-col pref-width='38' pref-height='30' pad='2' spacing='0.6' child-align='UpperCenter'>
+      <ss-row pref-width='34' pref-height='4.5' child-align='MiddleLeft'>
+        <text text='Active realm' font-size='2.6' color='~muted' align='CaplineLeft' />
+      </ss-row>
+
+      <ss-row bg='round-rect-panel' bg-color='~surface' pref-width='34' pref-height='5.5' child-align='MiddleLeft' spacing='1.4' pad-left='2'>
+        <image src='ScoreSaber.Resources.icons.check.png' image-color='~primary' preserve-aspect='true' pref-width='2.8' pref-height='2.8' />
+        <text text='Main' font-size='3.2' bold='true' color='~foreground' align='CaplineLeft' />
+      </ss-row>
+
+      <ss-row pref-width='34' pref-height='5.5' child-align='MiddleLeft' spacing='1.4' pad-left='2'>
+        <horizontal pref-width='2.8' pref-height='2.8' />
+        <text text='Coming soon' font-size='3.2' color='~disabled' align='CaplineLeft' />
+      </ss-row>
+
+      <ss-separator pref-width='34' />
+
+      <ss-row pref-width='34' pref-height='5.5' child-align='MiddleLeft' spacing='1.4' pad-left='2'>
+        <image src='ScoreSaber.Resources.icons.plus.png' image-color='~disabled' preserve-aspect='true' pref-width='2.8' pref-height='2.8' />
+        <text text='Join realm' font-size='3.2' color='~disabled' align='CaplineLeft' />
+      </ss-row>
+    </ss-col>
+  </modal>
+</bg>

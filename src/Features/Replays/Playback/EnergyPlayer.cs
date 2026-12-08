@@ -101,8 +101,8 @@ namespace ScoreSaber.Features.Replays.Playback {
 
             ResolveEnergyUIPanelObjects();
 
-            if (energy >= Mathf.Epsilon) {
-                _laserCloud?.gameObject.SetActive(false);
+            if (energy >= Mathf.Epsilon && _laserCloud != null) {
+                _laserCloud.gameObject.SetActive(false);
             }
             if (_gameEnergyCounter.energyType == GameplayModifiers.EnergyType.Battery) {
                 UpdateBatteryEnergyIcons();

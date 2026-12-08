@@ -1,29 +1,20 @@
-using IPA.Utilities.Async;
 using ScoreSaber.Core.Api;
 using ScoreSaber.Core.Api.Generated;
 using ScoreSaber.Core.BeatSaver;
 using ScoreSaber.Features.Live.Compete.Domain;
 using ScoreSaber.Live.V1;
-using SongCore;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace ScoreSaber.Features.Live.Compete.Services {
     internal class CompeteSongService {
-        private const int SongRefreshTimeoutMs = 30000;
-
         private readonly BeatSaverService _beatSaver;
         private readonly IScoreSaberApiClient _apiClient;
         private readonly BeatmapLevelsModel _beatmapLevelsModel;
-        private static readonly object _songsLoadedLock = new object();
-        private static readonly List<TaskCompletionSource<bool>> _songsLoadedCompletions = new List<TaskCompletionSource<bool>>();
-        private static readonly object _mapDownloadsLock = new object();
-        private static readonly Dictionary<string, Task> _mapDownloadsByHash = new Dictionary<string, Task>(StringComparer.OrdinalIgnoreCase);
 
         internal CompeteSongService(BeatSaverService beatSaver, IScoreSaberApiClient apiClient, BeatmapLevelsModel beatmapLevelsModel) {
             _beatSaver = beatSaver;
@@ -39,16 +30,17 @@ namespace ScoreSaber.Features.Live.Compete.Services {
             }
 
             BeatSaverMap map = await TryFetchBeatSaverMap(song, cancellationToken);
-            BeatSaverVersion version = _beatSaver.SelectVersion(map, SongHash(song));
+            string hash = song?.Hash?.Trim() ?? string.Empty;
+            BeatSaverVersion version = _beatSaver.SelectVersion(map, hash);
             LiveSongDetails details = MergeSongDetails(scoreSaberDetails, BuildBeatSaverSongDetails(song, map, version));
-            await DownloadAndRefresh(SongHash(song), version, cancellationToken);
+            await _beatSaver.DownloadAndRefresh(hash, version, cancellationToken);
 
             CompeteSongSelection resolved = await ResolveInstalled(song, details, cancellationToken);
             if (resolved != null) {
                 return resolved;
             }
 
-            await RefreshSongs(cancellationToken);
+            await _beatSaver.RefreshSongs(cancellationToken);
             resolved = await ResolveInstalled(song, details, cancellationToken);
             if (resolved == null) {
                 throw new InvalidOperationException("SongCore could not resolve the downloaded song");
@@ -68,7 +60,7 @@ namespace ScoreSaber.Features.Live.Compete.Services {
         }
 
         private async Task<CompeteSongSelection> ResolveInstalled(LiveSongCommand song, LiveSongDetails scoreSaberDetails, CancellationToken cancellationToken) {
-            string hash = SongHash(song);
+            string hash = song?.Hash?.Trim() ?? string.Empty;
             if (string.IsNullOrEmpty(hash)) {
                 return null;
             }
@@ -87,7 +79,7 @@ namespace ScoreSaber.Features.Live.Compete.Services {
         }
 
         private async Task<CompeteSongSelection> ResolveInstalledAfterRefresh(LiveSongCommand song, LiveSongDetails scoreSaberDetails, CancellationToken cancellationToken) {
-            await RefreshSongs(cancellationToken);
+            await _beatSaver.RefreshSongs(cancellationToken);
             return await ResolveInstalled(song, scoreSaberDetails, cancellationToken);
         }
 
@@ -98,12 +90,12 @@ namespace ScoreSaber.Features.Live.Compete.Services {
 
             LiveSongDetails scoreSaberDetails = await TryFetchScoreSaberSongDetails(song, cancellationToken);
             BeatSaverMap map = await TryFetchBeatSaverMap(song, cancellationToken);
-            BeatSaverVersion version = _beatSaver.SelectVersion(map, SongHash(song));
+            BeatSaverVersion version = _beatSaver.SelectVersion(map, song.Hash?.Trim() ?? string.Empty);
             return CreatePreview(song, MergeSongDetails(scoreSaberDetails, BuildBeatSaverSongDetails(song, map, version)));
         }
 
         private async Task<LiveSongDetails> TryFetchScoreSaberSongDetails(LiveSongCommand song, CancellationToken cancellationToken) {
-            string hash = SongHash(song);
+            string hash = song?.Hash?.Trim() ?? string.Empty;
             if (string.IsNullOrEmpty(hash)) {
                 return null;
             }
@@ -121,7 +113,7 @@ namespace ScoreSaber.Features.Live.Compete.Services {
 
         private async Task<BeatSaverMap> TryFetchBeatSaverMap(LiveSongCommand song, CancellationToken cancellationToken) {
             try {
-                return await _beatSaver.GetMapByHash(SongHash(song), cancellationToken);
+                return await _beatSaver.GetMapByHash(song?.Hash?.Trim() ?? string.Empty, cancellationToken);
             } catch (OperationCanceledException) {
                 throw;
             } catch (Exception ex) {
@@ -131,7 +123,7 @@ namespace ScoreSaber.Features.Live.Compete.Services {
         }
 
         private LiveSongDetails BuildBeatSaverSongDetails(LiveSongCommand song, BeatSaverMap map, BeatSaverVersion version) {
-            string hash = SongHash(song);
+            string hash = song?.Hash?.Trim() ?? string.Empty;
             BeatSaverDifficulty diff = _beatSaver.SelectDifficulty(version, song?.Difficulty);
             BeatSaverMapMetadata metadata = map?.Metadata;
 
@@ -148,7 +140,7 @@ namespace ScoreSaber.Features.Live.Compete.Services {
                 Characteristic = diff?.Characteristic ?? string.Empty,
                 CoverUrl = version?.CoverUrl ?? string.Empty,
                 DownloadUrl = version?.DownloadUrl ?? string.Empty,
-                Duration = FormatDuration(metadata?.Duration),
+                Duration = metadata?.Duration.HasValue == true ? FormatDuration(metadata.Duration.Value) : "--",
                 Bpm = FormatNumber(metadata?.Bpm, "0"),
                 Nps = FormatNumber(diff?.Nps, "0.00"),
                 Notes = FormatInt(diff?.Notes),
@@ -165,7 +157,7 @@ namespace ScoreSaber.Features.Live.Compete.Services {
                 return null;
             }
 
-            string hash = FirstNonEmpty(map.Hash, SongHash(song)).ToUpperInvariant();
+            string hash = FirstNonEmpty(map.Hash, song?.Hash?.Trim()).ToUpperInvariant();
             MapDetailsResponseLeaderboardsItem leaderboard = SelectLeaderboard(map, song);
             string name = DisplaySongName(map.SongName, map.SongSubName);
 
@@ -184,7 +176,7 @@ namespace ScoreSaber.Features.Live.Compete.Services {
                 Bombs = "--",
                 Njs = "--",
                 JumpDistance = "--",
-                Stars = FormatStars(leaderboard?.Realm?.Stars)
+                Stars = leaderboard?.Realm?.Stars is double stars && stars > 0d ? stars.ToString("0.00", CultureInfo.InvariantCulture) : "--"
             };
         }
 
@@ -222,7 +214,7 @@ namespace ScoreSaber.Features.Live.Compete.Services {
                 return null;
             }
 
-            string hash = SongHash(song).ToUpperInvariant();
+            string hash = (song.Hash?.Trim() ?? string.Empty).ToUpperInvariant();
             return new CompeteSongSelection(
                 null,
                 default,
@@ -242,106 +234,6 @@ namespace ScoreSaber.Features.Live.Compete.Services {
                 details?.Stars ?? "--",
                 FirstNonEmpty(details?.Hash, hash),
                 details?.DownloadUrl ?? string.Empty);
-        }
-
-        private async Task DownloadAndRefresh(string hash, BeatSaverVersion version, CancellationToken cancellationToken) {
-            string normalizedHash = BeatSaverService.NormalizeHash(hash);
-            Task downloadTask;
-            lock (_mapDownloadsLock) {
-                if (!_mapDownloadsByHash.TryGetValue(normalizedHash, out downloadTask)) {
-                    downloadTask = DownloadAndRefreshCore(normalizedHash, version, cancellationToken);
-                    _mapDownloadsByHash[normalizedHash] = downloadTask;
-                }
-            }
-
-            try {
-                await downloadTask;
-            } finally {
-                lock (_mapDownloadsLock) {
-                    Task currentTask;
-                    if (_mapDownloadsByHash.TryGetValue(normalizedHash, out currentTask) && ReferenceEquals(currentTask, downloadTask)) {
-                        _mapDownloadsByHash.Remove(normalizedHash);
-                    }
-                }
-            }
-        }
-
-        private async Task DownloadAndRefreshCore(string hash, BeatSaverVersion version, CancellationToken cancellationToken) {
-            await _beatSaver.DownloadMapByHash(hash, version, cancellationToken);
-            await RefreshSongs(cancellationToken);
-        }
-
-        private static async Task RefreshSongs(CancellationToken cancellationToken) {
-            await WaitForCurrentSongRefresh(cancellationToken);
-            await StartSongRefresh(cancellationToken);
-        }
-
-        private static async Task WaitForCurrentSongRefresh(CancellationToken cancellationToken) {
-            if (!Loader.AreSongsLoading) {
-                return;
-            }
-
-            TaskCompletionSource<bool> songsLoaded = new TaskCompletionSource<bool>();
-            Delegate handler;
-            EventInfo songsLoadedEvent = RegisterSongsLoadedWait(songsLoaded, out handler);
-            try {
-                if (Loader.AreSongsLoading) {
-                    await WaitForSongsLoaded(songsLoaded, cancellationToken);
-                }
-            } finally {
-                UnregisterSongsLoadedWait(songsLoadedEvent, handler, songsLoaded);
-            }
-        }
-
-        private static async Task StartSongRefresh(CancellationToken cancellationToken) {
-            var songsLoaded = new TaskCompletionSource<bool>();
-            Delegate handler;
-            EventInfo songsLoadedEvent = RegisterSongsLoadedWait(songsLoaded, out handler);
-
-            try {
-                await UnityMainThreadTaskScheduler.Factory.StartNew(() => Loader.Instance.RefreshSongs(false));
-                await WaitForSongsLoaded(songsLoaded, cancellationToken);
-            } finally {
-                UnregisterSongsLoadedWait(songsLoadedEvent, handler, songsLoaded);
-            }
-        }
-
-        private static async Task WaitForSongsLoaded(TaskCompletionSource<bool> songsLoaded, CancellationToken cancellationToken) {
-            Task timeout = Task.Delay(SongRefreshTimeoutMs, cancellationToken);
-            Task completed = await Task.WhenAny(songsLoaded.Task, timeout);
-            if (completed != songsLoaded.Task) {
-                cancellationToken.ThrowIfCancellationRequested();
-                throw new TimeoutException("Timed out waiting for SongCore to refresh songs");
-            }
-        }
-
-        private static EventInfo RegisterSongsLoadedWait(TaskCompletionSource<bool> songsLoaded, out Delegate handler) {
-            EventInfo songsLoadedEvent = typeof(Loader).GetEvent("SongsLoadedEvent");
-            MethodInfo handlerMethod = typeof(CompeteSongService).GetMethod(nameof(SongsLoaded), BindingFlags.NonPublic | BindingFlags.Static);
-            handler = Delegate.CreateDelegate(songsLoadedEvent.EventHandlerType, handlerMethod);
-            lock (_songsLoadedLock) {
-                _songsLoadedCompletions.Add(songsLoaded);
-            }
-            songsLoadedEvent.AddEventHandler(null, handler);
-            return songsLoadedEvent;
-        }
-
-        private static void UnregisterSongsLoadedWait(EventInfo songsLoadedEvent, Delegate handler, TaskCompletionSource<bool> songsLoaded) {
-            songsLoadedEvent.RemoveEventHandler(null, handler);
-            lock (_songsLoadedLock) {
-                _songsLoadedCompletions.Remove(songsLoaded);
-            }
-        }
-
-        private static void SongsLoaded(object loader, object songs) {
-            TaskCompletionSource<bool>[] completions;
-            lock (_songsLoadedLock) {
-                completions = _songsLoadedCompletions.ToArray();
-            }
-
-            foreach (TaskCompletionSource<bool> completion in completions) {
-                completion.TrySetResult(true);
-            }
         }
 
         private static CompeteSongSelection CreateSongSelection(BeatmapLevel level, BeatmapKey key, LiveSongCommand song, LiveSongDetails scoreSaberDetails) {
@@ -368,14 +260,13 @@ namespace ScoreSaber.Features.Live.Compete.Services {
                 njs.ToString("0.0#", CultureInfo.InvariantCulture),
                 JumpDistance(level.beatsPerMinute, njs, difficultyDetails.NoteJumpStartBeatOffset).ToString("0.0#", CultureInfo.InvariantCulture),
                 FirstDetailValue(scoreSaberDetails?.Stars, "--"),
-                SongHash(song),
+                song?.Hash?.Trim() ?? string.Empty,
                 string.Empty);
         }
 
         private static BeatmapKey? FindBeatmapKey(BeatmapLevel level, LiveSongCommand song) {
-            BeatmapDifficulty difficulty;
-            bool hasDifficulty = Enum.TryParse(BeatSaverService.NormalizeDifficulty(song?.Difficulty), true, out difficulty);
-            string characteristic = NormalizeCharacteristicName(song?.Characteristic);
+            bool hasDifficulty = Enum.TryParse(song?.Difficulty?.Replace("+", "Plus") ?? string.Empty, true, out BeatmapDifficulty difficulty);
+            string characteristic = CharacteristicKey(song?.Characteristic);
             BeatmapKey? difficultyMatch = null;
 
             foreach (BeatmapKey key in level.GetBeatmapKeys()) {
@@ -388,7 +279,7 @@ namespace ScoreSaber.Features.Live.Compete.Services {
                 }
 
                 string keyCharacteristic = key.CharacteristicSerializedName();
-                if (string.IsNullOrEmpty(characteristic) || NormalizeCharacteristicName(keyCharacteristic) == characteristic) {
+                if (string.IsNullOrEmpty(characteristic) || CharacteristicKey(keyCharacteristic) == characteristic) {
                     return key;
                 }
             }
@@ -401,10 +292,10 @@ namespace ScoreSaber.Features.Live.Compete.Services {
                 return null;
             }
 
-            string difficulty = NormalizeDifficultyName(song?.Difficulty);
-            string characteristic = NormalizeCharacteristicName(song?.Characteristic);
+            string difficulty = DifficultyKey(song?.Difficulty);
+            string characteristic = CharacteristicKey(song?.Characteristic);
             List<MapDetailsResponseLeaderboardsItem> leaderboards = map.Leaderboards
-                .Where(leaderboard => string.IsNullOrEmpty(difficulty) || NormalizeDifficultyName(DifficultyName(leaderboard)) == difficulty)
+                .Where(leaderboard => string.IsNullOrEmpty(difficulty) || DifficultyKey(DifficultyName(leaderboard)) == difficulty)
                 .ToList();
 
             if (leaderboards.Count == 0) {
@@ -413,17 +304,13 @@ namespace ScoreSaber.Features.Live.Compete.Services {
 
             if (!string.IsNullOrEmpty(characteristic)) {
                 MapDetailsResponseLeaderboardsItem characteristicMatch = leaderboards.FirstOrDefault(
-                    leaderboard => NormalizeCharacteristicName(CharacteristicName(leaderboard)) == characteristic);
+                    leaderboard => CharacteristicKey(CharacteristicName(leaderboard)) == characteristic);
                 if (characteristicMatch != null) {
                     return characteristicMatch;
                 }
             }
 
             return leaderboards.FirstOrDefault();
-        }
-
-        private static string SongHash(LiveSongCommand song) {
-            return BeatSaverService.NormalizeHash(song?.Hash);
         }
 
         private static string DisplaySongName(string songName, string songSubName) {
@@ -439,7 +326,7 @@ namespace ScoreSaber.Features.Live.Compete.Services {
             return string.Equals(difficulty, "ExpertPlus", StringComparison.OrdinalIgnoreCase) ? "Expert+" : difficulty ?? string.Empty;
         }
 
-        private static string DifficultyName(MapDetailsResponseLeaderboardsItem leaderboard) {
+        internal static string DifficultyName(MapDetailsResponseLeaderboardsItem leaderboard) {
             string rawDifficulty = RawDifficultyPart(leaderboard?.RawDifficulty, 0);
             if (!string.IsNullOrEmpty(rawDifficulty)) {
                 return rawDifficulty;
@@ -461,7 +348,7 @@ namespace ScoreSaber.Features.Live.Compete.Services {
             }
         }
 
-        private static string CharacteristicName(MapDetailsResponseLeaderboardsItem leaderboard) {
+        internal static string CharacteristicName(MapDetailsResponseLeaderboardsItem leaderboard) {
             string gameMode = leaderboard?.GameMode;
             if (string.IsNullOrWhiteSpace(gameMode)) {
                 gameMode = RawDifficultyPart(leaderboard?.RawDifficulty, 1);
@@ -485,38 +372,20 @@ namespace ScoreSaber.Features.Live.Compete.Services {
             return index >= 0 && index < parts.Length ? parts[index] : string.Empty;
         }
 
-        private static string NormalizeDifficultyName(string difficulty) {
-            return (difficulty ?? string.Empty)
-                .Replace("+", "Plus")
-                .Replace("_", string.Empty)
-                .Replace(" ", string.Empty)
-                .ToLowerInvariant();
-        }
+        private static string DifficultyKey(string difficulty) =>
+            (difficulty ?? string.Empty).Replace("+", "Plus").Replace("_", string.Empty).Replace(" ", string.Empty).ToLowerInvariant();
 
-        private static string NormalizeCharacteristicName(string characteristic) {
-            string normalized = (characteristic ?? string.Empty)
-                .Replace("_", string.Empty)
-                .Replace(" ", string.Empty)
-                .ToLowerInvariant();
-
-            if (normalized.StartsWith("solo", StringComparison.Ordinal)) {
-                normalized = normalized.Substring(4);
+        private static string CharacteristicKey(string characteristic) {
+            string key = (characteristic ?? string.Empty).Replace("_", string.Empty).Replace(" ", string.Empty).ToLowerInvariant();
+            if (key.StartsWith("solo", StringComparison.Ordinal)) {
+                key = key.Substring(4);
             }
 
-            switch (normalized) {
-                case "90degree":
-                case "generated90degree":
-                    return "ninetydegree";
-                case "360degree":
-                case "generated360degree":
-                    return "threesixtydegree";
-                default:
-                    return normalized;
-            }
-        }
-
-        private static string FormatDuration(float? duration) {
-            return duration.HasValue ? FormatDuration(duration.Value) : "--";
+            return key switch {
+                "90degree" or "generated90degree" => "ninetydegree",
+                "360degree" or "generated360degree" => "threesixtydegree",
+                _ => key
+            };
         }
 
         private static string FormatDuration(float duration) {
@@ -534,10 +403,6 @@ namespace ScoreSaber.Features.Live.Compete.Services {
 
         private static string FormatNumber(double value, string format) {
             return value > 0d ? value.ToString(format, CultureInfo.InvariantCulture) : "--";
-        }
-
-        private static string FormatStars(double? value) {
-            return value.HasValue && value.Value > 0d ? value.Value.ToString("0.00", CultureInfo.InvariantCulture) : "--";
         }
 
         private static string FormatInt(int? value) {

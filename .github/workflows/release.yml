@@ -154,7 +154,7 @@ jobs:
       uses: actions/checkout@v5
       with:
         repository: ScoreSaber/pc-ci-stripped
-        token: ${{ secrets.CI_PAT }}
+        ssh-key: ${{ secrets.CI_SSH_KEY }}
         path: Stripped
         sparse-checkout: |
           Versions/${{ steps.read-json.outputs.stripped_refs_version }}

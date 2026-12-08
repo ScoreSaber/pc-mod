@@ -8,14 +8,20 @@ namespace ScoreSaber.Features.Live.Ludus.Packets {
         private const int MaxMessages = 200;
         private readonly List<LiveChatEntry> _messages = new List<LiveChatEntry>();
 
-        internal IReadOnlyList<LiveChatEntry> CurrentMessages => _messages.ToArray();
-
         internal IReadOnlyList<LiveChatEntry> MessagesFor(string matchId) {
-            if (string.IsNullOrEmpty(matchId)) {
+            if (string.IsNullOrEmpty(matchId) || _messages.Count == 0) {
                 return Array.Empty<LiveChatEntry>();
             }
 
-            return _messages.FindAll(message => string.Equals(message.MatchId, matchId, StringComparison.Ordinal)).ToArray();
+            var matching = new List<LiveChatEntry>(_messages.Count);
+            for (int i = 0; i < _messages.Count; i++) {
+                LiveChatEntry entry = _messages[i];
+                if (string.Equals(entry.MatchId, matchId, StringComparison.Ordinal)) {
+                    matching.Add(entry);
+                }
+            }
+
+            return matching;
         }
 
         internal bool Apply(LiveChatMessage message, string currentMatchId) {
@@ -24,8 +30,12 @@ namespace ScoreSaber.Features.Live.Ludus.Packets {
                 return false;
             }
 
-            Upsert(entry);
-            SortAndTrim();
+            bool needsSort = Upsert(entry);
+            if (needsSort) {
+                _messages.Sort(CompareEntries);
+            }
+
+            Trim();
             return true;
         }
 
@@ -45,7 +55,8 @@ namespace ScoreSaber.Features.Live.Ludus.Packets {
                 }
             }
 
-            SortAndTrim();
+            _messages.Sort(CompareEntries);
+            Trim();
         }
 
         internal bool Clear() {
@@ -65,33 +76,27 @@ namespace ScoreSaber.Features.Live.Ludus.Packets {
             return LiveChatEntry.FromProto(message);
         }
 
-        private void Upsert(LiveChatEntry entry) {
-            int index = _messages.FindIndex(item => item.Key == entry.Key);
-            if (index >= 0) {
-                _messages[index] = entry;
-            } else {
-                _messages.Add(entry);
+        private bool Upsert(LiveChatEntry entry) {
+            string entryKey = entry.Key;
+            for (int i = _messages.Count - 1; i >= 0; i--) {
+                if (_messages[i].Key == entryKey) {
+                    _messages[i] = entry;
+                    return true;
+                }
             }
+
+            bool inOrder = _messages.Count == 0 || CompareEntries(_messages[_messages.Count - 1], entry) <= 0;
+            _messages.Add(entry);
+            return !inOrder;
         }
 
-        private void SortAndTrim() {
-            _messages.Sort(CompareEntries);
+        private void Trim() {
             if (_messages.Count > MaxMessages) {
                 _messages.RemoveRange(0, _messages.Count - MaxMessages);
             }
         }
 
         private static int CompareEntries(LiveChatEntry left, LiveChatEntry right) {
-            if (left == null && right == null) {
-                return 0;
-            }
-            if (left == null) {
-                return -1;
-            }
-            if (right == null) {
-                return 1;
-            }
-
             if (left.CreatedAtUnixMs > 0 && right.CreatedAtUnixMs > 0 && left.CreatedAtUnixMs != right.CreatedAtUnixMs) {
                 return left.CreatedAtUnixMs.CompareTo(right.CreatedAtUnixMs);
             }

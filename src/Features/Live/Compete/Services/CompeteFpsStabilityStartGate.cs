@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.XR;
 using Zenject;
 
 namespace ScoreSaber.Features.Live.Compete.Services {
@@ -8,16 +9,21 @@ namespace ScoreSaber.Features.Live.Compete.Services {
         private const float MaxWaitSeconds = 5f;
         private const float FallbackRefreshRate = 80f;
 
+        private enum GatePhase {
+            AwaitingStart,
+            InitialPausePending,
+            WaitingForStableFps,
+            Done
+        }
+
         private readonly CompeteGameplayState _gameplayState;
         private readonly AudioTimeSyncController _audioTimeSyncController;
         private readonly SongController _songController;
         private readonly ScoreController _scoreController;
+        private readonly IGamePause _gamePause;
 
-        private bool _waitingForInitialStart = true;
-        private bool _initialPausePending;
-        private bool _waitingForStableFps;
-        private bool _scoreControllerWasEnabled;
-        private bool _scoreControllerStateCaptured;
+        private GatePhase _phase = GatePhase.AwaitingStart;
+        private bool? _capturedScoreControllerEnabled;
         private int _initialPauseFrame;
         private float _stableSeconds;
         private float _waitSeconds;
@@ -27,44 +33,100 @@ namespace ScoreSaber.Features.Live.Compete.Services {
             CompeteGameplayState gameplayState,
             AudioTimeSyncController audioTimeSyncController,
             SongController songController,
-            [InjectOptional] ScoreController scoreController) {
+            [InjectOptional] ScoreController scoreController,
+            [InjectOptional] IGamePause gamePause) {
 
             _gameplayState = gameplayState;
             _audioTimeSyncController = audioTimeSyncController;
             _songController = songController;
             _scoreController = scoreController;
+            _gamePause = gamePause;
         }
 
         public void Initialize() {
             _fpsThreshold = RecommendedFpsThreshold();
             _audioTimeSyncController.stateChangedEvent += AudioTimeSyncControllerStateChangedEvent;
+            if (_gamePause != null) {
+                _gamePause.didPauseEvent += GamePauseDidPauseEvent;
+            }
+        }
+
+        public void Tick() {
+            switch (_phase) {
+                case GatePhase.InitialPausePending:
+                    if (Time.frameCount > _initialPauseFrame) {
+                        StartStableFpsWait();
+                    }
+                    return;
+                case GatePhase.WaitingForStableFps:
+                    TickStableFpsWait();
+                    return;
+            }
         }
 
         public void Dispose() {
             _audioTimeSyncController.stateChangedEvent -= AudioTimeSyncControllerStateChangedEvent;
+            if (_gamePause != null) {
+                _gamePause.didPauseEvent -= GamePauseDidPauseEvent;
+            }
+
             RestoreScoreController();
         }
 
-        public void Tick() {
-            if (_initialPausePending) {
-                if (Time.frameCount <= _initialPauseFrame) {
-                    return;
-                }
-
-                StartStableFpsWait();
+        private void AudioTimeSyncControllerStateChangedEvent() {
+            if (_phase != GatePhase.AwaitingStart || !_gameplayState.IsLiveGameplayActive || !_audioTimeSyncController.IsPlaying()) {
                 return;
             }
 
-            if (!_waitingForStableFps) {
+            _initialPauseFrame = Time.frameCount;
+            _phase = GatePhase.InitialPausePending;
+        }
+
+        private void GamePauseDidPauseEvent() {
+            if (_phase == GatePhase.InitialPausePending || _phase == GatePhase.WaitingForStableFps) {
+                CancelStableFpsWait("game was paused before FPS stabilized.");
+            }
+        }
+
+        private void StartStableFpsWait() {
+            _phase = GatePhase.Done;
+            if (!_gameplayState.IsLiveGameplayActive || !_audioTimeSyncController.IsPlaying() || _gamePause?.isPaused == true) {
+                Plugin.Log.Info("Ludus: Skipping FPS start gate because playback is no longer starting.");
+                _gameplayState.MarkMapStartReady();
                 return;
             }
 
+            _stableSeconds = 0f;
+            _waitSeconds = 0f;
+            if (_scoreController != null) {
+                _capturedScoreControllerEnabled = _scoreController.enabled;
+                _scoreController.enabled = false;
+            }
+
+            _songController.PauseSong();
+            if (!_audioTimeSyncController.IsPaused()) {
+                RestoreScoreController();
+                Plugin.Log.Warn("Ludus: Skipping FPS start gate because the start pause did not take.");
+                _gameplayState.MarkMapStartReady();
+                return;
+            }
+
+            _phase = GatePhase.WaitingForStableFps;
+            Plugin.Log.Info($"Ludus: Waiting for stable FPS before live map start (target {_fpsThreshold:0}+ FPS).");
+        }
+
+        private void TickStableFpsWait() {
             if (!_gameplayState.IsLiveGameplayActive) {
                 CancelStableFpsWait("live gameplay ended before FPS stabilized.");
                 return;
             }
 
-            if (!IsAudioPaused()) {
+            if (_gamePause?.isPaused == true) {
+                CancelStableFpsWait("game was paused before FPS stabilized.");
+                return;
+            }
+
+            if (!_audioTimeSyncController.IsPaused()) {
                 CancelStableFpsWait("playback state changed before FPS stabilized; leaving song alone.");
                 return;
             }
@@ -89,82 +151,30 @@ namespace ScoreSaber.Features.Live.Compete.Services {
             }
         }
 
-        private void AudioTimeSyncControllerStateChangedEvent() {
-            if (!_waitingForInitialStart || !_gameplayState.IsLiveGameplayActive || !IsAudioPlaying()) {
-                return;
-            }
-
-            _waitingForInitialStart = false;
-            _initialPauseFrame = Time.frameCount;
-            _initialPausePending = true;
-        }
-
-        private void StartStableFpsWait() {
-            _initialPausePending = false;
-            if (!_gameplayState.IsLiveGameplayActive || !IsAudioPlaying()) {
-                Plugin.Log.Info("Ludus: Skipping FPS start gate because playback is no longer starting.");
-                _gameplayState.MarkMapStartReady();
-                return;
-            }
-
-            _stableSeconds = 0f;
-            _waitSeconds = 0f;
-            _scoreControllerWasEnabled = _scoreController?.enabled ?? false;
-            _scoreControllerStateCaptured = _scoreController != null;
-
-            if (_scoreController != null) {
-                _scoreController.enabled = false;
-            }
-
-            _songController.PauseSong();
-            if (!IsAudioPaused()) {
-                RestoreScoreController();
-                Plugin.Log.Warn("Ludus: Skipping FPS start gate because the start pause did not take.");
-                _gameplayState.MarkMapStartReady();
-                return;
-            }
-
-            _waitingForStableFps = true;
-            Plugin.Log.Info($"Ludus: Waiting for stable FPS before live map start (target {_fpsThreshold:0}+ FPS).");
-        }
-
         private void ResumeSong(string reason) {
-            if (!_waitingForStableFps) {
-                return;
-            }
-
-            _waitingForStableFps = false;
+            _phase = GatePhase.Done;
             RestoreScoreController();
-            if (IsAudioPaused()) {
-                _songController.ResumeSong();
-            } else {
-                Plugin.Log.Warn("Ludus: FPS start gate ended while playback was not paused; leaving song alone.");
-            }
-
+            _songController.ResumeSong();
             _gameplayState.MarkMapStartReady();
             Plugin.Log.Info($"Ludus: {reason}");
         }
 
         private void CancelStableFpsWait(string reason) {
-            if (!_waitingForStableFps) {
-                return;
-            }
-
-            _waitingForStableFps = false;
+            _phase = GatePhase.Done;
             RestoreScoreController();
             _gameplayState.MarkMapStartReady();
             Plugin.Log.Warn($"Ludus: Canceling FPS start gate: {reason}");
         }
 
         private void RestoreScoreController() {
-            if (_scoreController != null && _scoreControllerStateCaptured) {
-                _scoreController.enabled = _scoreControllerWasEnabled;
-                _scoreControllerStateCaptured = false;
+            if (_scoreController != null && _capturedScoreControllerEnabled.HasValue) {
+                _scoreController.enabled = _capturedScoreControllerEnabled.Value;
+                _capturedScoreControllerEnabled = null;
             }
         }
 
         private static float RecommendedFpsThreshold() {
-            float refreshRate = UnityEngine.XR.XRDevice.refreshRate;
+            float refreshRate = GetDisplayRefreshRate();
             if (refreshRate <= 0f) {
                 refreshRate = FallbackRefreshRate;
             }
@@ -172,8 +182,14 @@ namespace ScoreSaber.Features.Live.Compete.Services {
             return Mathf.Max(1f, Mathf.Round(Mathf.Round(refreshRate) / 5f) * 5f - 5f);
         }
 
-        private bool IsAudioPlaying() => _audioTimeSyncController.IsPlaying();
-
-        private bool IsAudioPaused() => _audioTimeSyncController.IsPaused();
+        private static float GetDisplayRefreshRate() {
+#if !BEAT_SABER_1_29_0
+            XRDisplaySubsystem display = XRSubsystemHelper.GetCurrentDisplaySubsystem();
+            if (display != null && display.TryGetDisplayRefreshRate(out float displayRefreshRate) && displayRefreshRate > 0f) {
+                return displayRefreshRate;
+            }
+#endif
+            return XRDevice.refreshRate;
+        }
     }
 }

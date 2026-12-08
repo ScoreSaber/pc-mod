@@ -7,39 +7,40 @@ namespace ScoreSaber.Features.Replays {
     internal class ReplayService {
 
         public event Action<byte[]> ReplaySerialized;
+        public event Action ReplayCleared;
 
         private readonly ReplayFileCodec _replayFileCodec;
-        private string _currentPlayId;
         private Recorder _replayRecorder;
 
         public ReplayService(ReplayFileCodec replayFileCodec) {
             _replayFileCodec = replayFileCodec;
         }
 
-        public void NewPlayStarted(string playId, Recorder replayRecorder) {
-            _currentPlayId = playId;
+        public void NewPlayStarted(Recorder replayRecorder) {
             _replayRecorder = replayRecorder;
-            Plugin.Log.Debug($"New play started with id: {playId}");
+            ReplayCleared?.Invoke();
+            Plugin.Log.Debug($"New play started with id: {replayRecorder.Id}");
         }
 
         public void DiscardReplay() {
+            ReplayCleared?.Invoke();
             if (_replayRecorder == null) {
                 return;
             }
 
-            Plugin.Log.Debug($"Discarding replay with id: {_currentPlayId}");
+            Plugin.Log.Debug($"Discarding replay with id: {_replayRecorder.Id}");
             _replayRecorder.StopRecording();
-            ClearRecorder(_currentPlayId, _replayRecorder);
+            ClearRecorder(_replayRecorder);
         }
 
         public async Task<ReplaySerializationResult> WriteReplay() {
             Recorder recorder = _replayRecorder;
-            string playId = _currentPlayId;
             if (recorder == null) {
                 Plugin.Log.Debug("Skipping replay write because no recorder is active");
                 return null;
             }
 
+            string playId = recorder.Id;
             recorder.StopRecording();
 
             Plugin.Log.Debug($"Writing replay with id: {playId}");
@@ -52,20 +53,19 @@ namespace ScoreSaber.Features.Replays {
                     return null;
                 }
                 Plugin.Log.Debug($"Replay written: {playId}");
-                ReplaySerialized?.Invoke(serializedReplay);
+                if (ReferenceEquals(_replayRecorder, recorder)) {
+                    ReplaySerialized?.Invoke(serializedReplay);
+                }
                 return new ReplaySerializationResult(serializedReplay, failTime);
             } finally {
-                ClearRecorder(playId, recorder);
+                ClearRecorder(recorder);
             }
         }
 
-        private void ClearRecorder(string playId, Recorder recorder) {
-            if (_currentPlayId != playId || !ReferenceEquals(_replayRecorder, recorder)) {
-                return;
+        private void ClearRecorder(Recorder recorder) {
+            if (ReferenceEquals(_replayRecorder, recorder)) {
+                _replayRecorder = null;
             }
-
-            _currentPlayId = null;
-            _replayRecorder = null;
         }
     }
 

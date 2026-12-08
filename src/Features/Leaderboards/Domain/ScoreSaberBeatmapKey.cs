@@ -15,8 +15,6 @@ namespace ScoreSaber.Features.Leaderboards.Domain {
 
         internal static bool IsCustomLevelId(string levelId) => !string.IsNullOrEmpty(levelId) && levelId.StartsWith(CustomLevelPrefix, StringComparison.Ordinal);
 
-        internal static bool IsWip(BeatmapKey beatmapKey) => IsCustomLevel(beatmapKey) && IsWipLevelId(beatmapKey.levelId);
-
         internal static bool TryGetSongHash(BeatmapKey beatmapKey, out string songHash) => TryGetSongHash(beatmapKey.levelId, out songHash);
 
         internal static string GetSongHash(BeatmapKey beatmapKey) {

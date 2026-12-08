@@ -15,6 +15,12 @@ namespace ScoreSaber.Features.Live.Replay {
         private const uint RecommendedChunkSizeBytes = 64 * 1024;
         private const uint MaxChunkSizeBytes = 256 * 1024;
 
+        private enum StreamPhase {
+            Idle,
+            Recording,
+            Streaming
+        }
+
         private readonly ScoreSaberRuntimeInfo _runtimeInfo;
         private readonly CompeteGameplayState _competeGameplayState;
         private readonly ScoreSaberClock _clock;
@@ -27,14 +33,12 @@ namespace ScoreSaber.Features.Live.Replay {
         private List<ReplayExtension> _pendingExtensions;
         private ReplayEventCounts _counts;
         private string _streamId;
-        private bool _recording;
-        private bool _streaming;
+        private StreamPhase _phase = StreamPhase.Idle;
         private bool _playerFollowRequested;
         private int _followViewerCount;
         private bool _playingPresenceSent;
         private bool _paused;
-        private bool _pauseStatePublished;
-        private bool _publishedPausedState;
+        private bool? _publishedPaused;
         private float _lastPauseSongTime;
         private float _lastStreamSongTime;
         private ulong _nextSequence;
@@ -66,15 +70,15 @@ namespace ScoreSaber.Features.Live.Replay {
 
         public void Tick() {
             _ludus?.Tick();
-            if (!_recording) {
+            if (_phase == StreamPhase.Idle) {
                 return;
             }
 
-            if (_streaming && (_ludus == null || !_ludus.IsConnectedToLudus)) {
+            if (_phase == StreamPhase.Streaming && (_ludus == null || !_ludus.IsConnectedToLudus)) {
                 RestartStreamAfterConnectionLoss();
             }
 
-            if (!_streaming) {
+            if (_phase != StreamPhase.Streaming) {
                 TryStartStreaming();
                 return;
             }
@@ -83,19 +87,25 @@ namespace ScoreSaber.Features.Live.Replay {
         }
 
         private void ResetStream() {
-            _streaming = false;
+            ResetActiveStreamState(StreamPhase.Idle);
+            _metadata = default;
+            _canUsePublicPresence = false;
+            _hsvConfig = null;
             _playerFollowRequested = false;
             _followViewerCount = 0;
-            _playingPresenceSent = false;
             _paused = false;
-            _pauseStatePublished = false;
-            _publishedPausedState = false;
             _lastPauseSongTime = 0f;
             _lastStreamSongTime = 0f;
+            _lastMaxScore = 0;
+        }
+
+        private void ResetActiveStreamState(StreamPhase nextPhase) {
+            _phase = nextPhase;
+            _playingPresenceSent = false;
+            _publishedPaused = null;
             _streamId = string.Empty;
             _nextSequence = 1;
             _chunkCount = 0;
-            _lastMaxScore = 0;
             ResetBatch();
             ResetCounts();
         }

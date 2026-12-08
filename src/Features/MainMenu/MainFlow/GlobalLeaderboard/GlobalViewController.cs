@@ -1,256 +1,279 @@
 ﻿using BeatSaberMarkupLanguage.Attributes;
 using BeatSaberMarkupLanguage.Components;
-using BeatSaberMarkupLanguage.Parser;
-using BeatSaberMarkupLanguage.ViewControllers;
 using HMUI;
-using ScoreSaber.Core.Configuration;
 using ScoreSaber.Core;
+using ScoreSaber.Core.Configuration;
 using ScoreSaber.Core.Presentation;
-using ScoreSaber.Features.Players.Domain;
-using ScoreSaber.Features.Players.Services;
-using ScoreSaber.Features.Players.Profile;
+using ScoreSaber.Core.Presentation.BSML;
 using ScoreSaber.Features.Leaderboards.UI;
+using ScoreSaber.Features.Players.Domain;
+using ScoreSaber.Features.Players.Profile;
+using ScoreSaber.Features.Players.Services;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.UI;
 using Zenject;
 
 namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
     [HotReload]
-    internal class GlobalViewController : BSMLAutomaticViewController {
-
-        #region UI Properties
-
-        [UIParams]
-        protected readonly BSMLParserParams _parserParams = null;
-
-        [UIComponent("up-button")]
-        protected readonly Button _upButton = null;
-
-        [UIComponent("down-button")]
-        protected readonly Button _downButton = null;
-
+    internal class GlobalViewController : PagedListViewController<GlobalViewController.RankedPlayer, RankingsRowView> {
         [UIComponent("profile-modal")]
-        protected readonly ProfileDetailView _profileDetailView = null;
+        private readonly ProfileDetailView _profileDetailView = null;
+        [UIComponent("faq-modal")]
+        private readonly ModalView _faqModal = null;
+        [UIComponent("search-keyboard")]
+        private readonly ModalView _searchKeyboard = null;
+        [UIComponent("search-button")]
+        private readonly ScoreSaberButton _searchButton = null;
+        [UIComponent("rankings-list")]
+        private readonly CustomCellListTableData _rankingsList = null;
+        [UIComponent("column-header")]
+        private readonly RectTransform _columnHeader = null;
 
-        [UIComponent("dismiss-button")]
-        protected readonly Button _dismissButton = null;
+        private DiContainer _container;
+        private GlobalPlayerQueryService _globalPlayerQueryService;
+        private GameSessionService _gameSessionService;
+        private SettingsService _settings;
+        private ScoreSaberUIMaterials _materials;
+        private RemoteImageService _remoteImageService;
+        private FilterPill<GlobalPlayerScope>[] _scopePills;
+        private GlobalPlayerScope _scope;
+        private string _searchQuery = string.Empty;
+        private bool _pendingRefresh;
 
-        [UIComponent("more-info-button")]
-        protected readonly Button _moreInfoButton = null;
+        internal event Action<string> PlayerScoresSelected;
 
-        [UIValue("global-host")]
-        protected GlobalLeaderboardHost globalHost => _globalLeaderboardHost;
-
-        [UIComponent("global-scope")]
-        protected readonly ClickableImage _globalScopeImage = null;
-        [UIComponent("player-scope")]
-        protected readonly ClickableImage _playerScopeImage = null;
-        [UIComponent("friends-scope")]
-        protected readonly ClickableImage _friendsScopeImage = null;
-        [UIComponent("location-scope")]
-        protected readonly ClickableImage _countryScopeImage = null;
-
-        private readonly Color _selectedColor = new Color(0.60f, 0.80f, 1);
-        #endregion
-
-        #region Handlers
-        [UIAction("global-up")] private void GlobalUpClicked() => PageButtonClicked(false);
-        [UIAction("global-down")] private void GlobalDownClicked() => PageButtonClicked(true);
-        [UIAction("global-click")] private void GlobalTextClicked() => Application.OpenURL(ScoreSaberEndpoints.GlobalLeaderboard());
-
-        [UIAction("global-scope-click")] private void GlobalScopeClicked() => ScopeClicked(GlobalPlayerScope.Global);
-        [UIAction("player-scope-click")] private void PlayerScopeClicked() => ScopeClicked(GlobalPlayerScope.AroundPlayer);
-        [UIAction("friends-scope-click")] private void FriendsScopeClicked() => ScopeClicked(GlobalPlayerScope.Friends);
-
-        [UIAction("location-scope-click")]
-        private void LocationScopeClicked() => ScopeClicked(LocationScope());
-        [UIAction("more-info-click")] private void MoreInfoClicked() => Application.OpenURL("https://wiki.scoresaber.com/ranking-system.html");
-        #endregion
-
-        private DiContainer _container = null;
-        private GlobalPlayerQueryService _globalPlayerQueryService = null;
-        private GlobalPlayerSession _globalPlayerSession = null;
-        private GlobalLeaderboardHost _globalLeaderboardHost = null;
-        private SettingsService _settings = null;
-        private ScoreSaberUIMaterials _materials = null;
-        private CancellationTokenSource _refreshCancellation = null;
+        protected override CustomCellListTableData ListComponent => _rankingsList;
+        protected override string EmptyMessage => HasSearch ? $"No players matching \"{_searchQuery}\"" : "No players here yet";
+        protected override string ErrorMessage => "Couldn't load the rankings";
+        protected override string LoadErrorLogPrefix => "Failed to load global leaderboard";
 
         [Inject]
         protected void Construct(
             DiContainer container,
             GlobalPlayerQueryService globalPlayerQueryService,
-            GlobalPlayerSession globalPlayerSession,
-            GlobalLeaderboardHost globalLeaderboardHost,
+            GameSessionService gameSessionService,
             SettingsService settings,
-            ScoreSaberUIMaterials materials) {
+            ScoreSaberUIMaterials materials,
+            RemoteImageService remoteImageService,
+            UIAnimator animator) {
 
             _container = container;
+            Animator = animator;
             _globalPlayerQueryService = globalPlayerQueryService;
-            _globalPlayerSession = globalPlayerSession;
-            _globalLeaderboardHost = globalLeaderboardHost;
+            _gameSessionService = gameSessionService;
             _settings = settings;
             _materials = materials;
-            Plugin.Log.Debug("GlobalViewController Setup");
+            _remoteImageService = remoteImageService;
+            _scopePills = new[] {
+                new FilterPill<GlobalPlayerScope>(GlobalPlayerScope.Global, "Global", "#GlobalIcon", 17f, SelectScope),
+                new FilterPill<GlobalPlayerScope>(GlobalPlayerScope.AroundPlayer, "Around you", "#PlayerIcon", 22f, SelectScope),
+                new FilterPill<GlobalPlayerScope>(GlobalPlayerScope.Friends, "Friends", "#FriendsIcon", 17f, SelectScope),
+                new FilterPill<GlobalPlayerScope>(GlobalPlayerScope.Country, "Country", "ScoreSaber.Resources.country.png", 18f, SelectScope)
+            };
+        }
+
+        [UIValue("scope-pills")]
+        private List<object> ScopePills => _scopePills.Cast<object>().ToList();
+
+        [UIValue("search-query")]
+        private string SearchQuery {
+            get => _searchQuery;
+            set { }
+        }
+
+        [UIValue("has-search")]
+        private bool HasSearch => !string.IsNullOrWhiteSpace(_searchQuery);
+
+        [UIValue("search-button-text")]
+        private string SearchButtonText {
+            get {
+                if (!HasSearch) {
+                    return "Search";
+                }
+
+                return _searchQuery.Length > 11 ? _searchQuery.Substring(0, 10) + "…" : _searchQuery;
+            }
         }
 
         [UIAction("#post-parse")]
-        public void Parsed() {
-
-            _upButton.transform.localScale *= .7f;
-            _downButton.transform.localScale *= .7f;
-            SelectScopeIcon(_globalPlayerSession.Scope);
-            UpdateNavigationButtons();
-
-
-            Button[] buttons = new Button[2] { _dismissButton, _moreInfoButton };
-            foreach (var button in buttons) {
-                foreach (var imageView in button.GetComponentsInChildren<ImageView>()) {
-                    var image = imageView;
-                    PanelView.ImageSkew(ref image) = 0f;
-                }
+        private void Parsed() {
+            foreach (FilterPill<GlobalPlayerScope> pill in _scopePills) {
+                pill.Configure(_materials);
             }
+
+            RankingsRowView.CreateHeader(_columnHeader);
+            InitializeList(RankingsRowView.RowHeight,
+                row => row.Initialize(_remoteImageService, _materials, player => ShowProfile(player.Id), Animator),
+                (row, ranked) => row.Bind(ranked.Player, ranked.Rank, ranked.Player.Id == _gameSessionService.LocalPlayerInfo?.playerId));
 
             _container.Inject(_profileDetailView);
-            RefreshDelayed().RunTask();
+            _profileDetailView.ScoresSelected -= OnPlayerScoresSelected;
+            _profileDetailView.ScoresSelected += OnPlayerScoresSelected;
+            _pendingRefresh = false;
+            ApplyScope();
+            UpdateSearchUi();
+            Refresh(RevealFromBelow).RunTask();
         }
 
-        private void ScopeClicked(GlobalPlayerScope scope) {
-
-            if (!_globalPlayerSession.SelectScope(scope)) {
+        internal void Prepare(GlobalPlayerScope scope, int page = 1) {
+            _scope = scope;
+            _searchQuery = string.Empty;
+            Page = Math.Max(1, page);
+            if (TableSource == null) {
                 return;
             }
 
-            SelectScopeIcon(_globalPlayerSession.Scope);
-            UpdateNavigationButtons();
-            RefreshDelayed().RunTask();
-        }
-
-        private async Task RefreshDelayed() {
-
-            CancelRefresh();
-            _refreshCancellation = new CancellationTokenSource();
-            CancellationToken cancellationToken = _refreshCancellation.Token;
-            _globalLeaderboardHost.SetLoading(true);
-
-            string localRequestId = _globalPlayerSession.BeginRequest();
-            try {
-                GlobalPlayerPage page = await _globalPlayerQueryService.GetPlayerPage(_globalPlayerSession.Scope, _globalPlayerSession.Page, cancellationToken);
-                if (_globalPlayerSession.IsCurrentRequest(localRequestId) && page != null) {
-                    _globalLeaderboardHost.SetCells(CreateCells(page));
-                }
-            } catch (OperationCanceledException) {
-            } catch (Exception ex) {
-                Plugin.Log.Error($"Failed to load global leaderboard: {ex}");
+            ApplyScope();
+            UpdateSearchUi();
+            if (isActivated) {
+                _pendingRefresh = false;
+                Refresh(RevealFromBelow).RunTask();
+            } else {
+                _pendingRefresh = true;
             }
         }
 
-        private List<GlobalCell> CreateCells(GlobalPlayerPage page) {
-            var cells = new List<GlobalCell>();
-            for (int i = 0; i < page.Players.Length; i++) {
-                PlayerSummary player = page.Players[i];
-                cells.Add(new GlobalCell(
-                    _materials,
-                    player.Id,
-                    player.Avatar,
-                    player.Name,
-                    player.Country,
-                    FormatRank(page, i, player.Stats.Rank),
-                    player.Stats.TotalPP,
-                    OnGlobalCellClicked));
-            }
-            return cells;
-        }
-
-        private static string FormatRank(GlobalPlayerPage page, int index, int playerRank) {
-            if (page.Scope == GlobalPlayerScope.Country || page.Scope == GlobalPlayerScope.Region || page.Scope == GlobalPlayerScope.Friends) {
-                int localRank = index + 1 + ((page.Page - 1) * 5);
-                return string.Format("#{0:n0} (#{1:n0})", localRank, playerRank);
-            }
-            return string.Format("#{0:n0}", playerRank);
-        }
-
-        private void OnGlobalCellClicked(string identifier, string name) {
-            ShowProfile(identifier, name).RunTask();
-        }
-
-        public async Task ShowProfile(string playerId, string name) {
-
-            _parserParams.EmitEvent("close-modals");
-            _parserParams.EmitEvent("show-profile");
-            _profileDetailView.SetLoadingState(true);
-            _profileDetailView.name = name;
-            try {
-                await _profileDetailView.ShowProfile(playerId);
-            } catch (Exception) {
-                Plugin.Log.Error("Failed to load player stats, bad internet connection");
-            }
-        }
-
-        private void PageButtonClicked(bool down) {
-
-            _globalPlayerSession.MovePage(down);
-            UpdateNavigationButtons();
-            RefreshDelayed().RunTask();
-        }
-
-        private void UpdateNavigationButtons() {
-            if (_globalPlayerSession.Scope == GlobalPlayerScope.AroundPlayer) {
-                _upButton.interactable = false;
-                _downButton.interactable = false;
+        internal void ApplySearch(string value) {
+            string normalized = value?.Trim() ?? string.Empty;
+            if (string.Equals(_searchQuery, normalized, StringComparison.Ordinal)) {
                 return;
             }
 
-            _upButton.interactable = _globalPlayerSession.Page > 1;
-            _downButton.interactable = true;
+            _searchQuery = normalized;
+            if (HasSearch && _scope == GlobalPlayerScope.AroundPlayer) {
+                _scope = GlobalPlayerScope.Global;
+                ApplyScope();
+            }
+
+            Page = 1;
+            UpdateSearchUi();
+            Refresh(RevealFromBelow).RunTask();
         }
 
-        private void SelectScopeIcon(GlobalPlayerScope scope) {
-            _globalScopeImage.DefaultColor = Color.white;
-            _playerScopeImage.DefaultColor = Color.white;
-            _friendsScopeImage.DefaultColor = Color.white;
-            _countryScopeImage.DefaultColor = Color.white;
-
-            ScopeImage(scope).DefaultColor = _selectedColor;
+        [UIAction("open-search")]
+        private void OpenSearch() {
+            _faqModal.Hide(false);
+            UIElements.ShowModal(_searchKeyboard);
+            _searchKeyboard.GetComponent<ModalKeyboard>()?.SetText(_searchQuery);
         }
 
-        private GlobalPlayerScope LocationScope() {
-            switch (_settings.Current.locationFilterMode.ToLower()) {
-                case "country":
-                    return GlobalPlayerScope.Country;
-                case "region":
-                    return GlobalPlayerScope.Region;
-                default:
-                    Plugin.Log.Error("Invalid location filter mode, falling back to country");
-                    return GlobalPlayerScope.Country;
+        [UIAction("search-entered")]
+        private void SearchEntered(string value) => ApplySearch(value);
+
+        [UIAction("clear-search")]
+        private void ClearSearch() => ApplySearch(string.Empty);
+
+        [UIAction("show-faq-click")]
+        private void ShowFaq() {
+            _searchKeyboard?.Hide(false);
+            UIElements.ShowModal(_faqModal);
+        }
+
+        [UIAction("dismiss-faq-click")]
+        private void DismissFaq() => _faqModal.Hide(true);
+
+        [UIAction("more-info-click")]
+        private void MoreInfoClicked() => Application.OpenURL(ScoreSaberEndpoints.RankingSystemWikiUrl);
+
+        protected override void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling) {
+            base.DidActivate(firstActivation, addedToHierarchy, screenSystemEnabling);
+            if (_pendingRefresh) {
+                _pendingRefresh = false;
+                ApplyScope();
+                Refresh(RevealFromBelow).RunTask();
+            } else if (!firstActivation && (Status == ListStatus.Loading || Status == ListStatus.Error)) {
+                Refresh(RevealFromBelow).RunTask();
             }
         }
 
-        private ClickableImage ScopeImage(GlobalPlayerScope scope) => scope switch {
-            GlobalPlayerScope.AroundPlayer => _playerScopeImage,
-            GlobalPlayerScope.Friends => _friendsScopeImage,
-            GlobalPlayerScope.Country => _countryScopeImage,
-            GlobalPlayerScope.Region => _countryScopeImage,
-            _ => _globalScopeImage
-        };
+        protected override bool CanMove(int delta) => _scope != GlobalPlayerScope.AroundPlayer && base.CanMove(delta);
 
-        protected override void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling) {
-            CancelRefresh();
-            base.DidDeactivate(removedFromHierarchy, screenSystemDisabling);
+        protected override async Task<(IReadOnlyList<RankedPlayer> Items, int TotalPages)> FetchPage(CancellationToken cancellationToken) {
+            GlobalPlayerPage page = await _globalPlayerQueryService.GetPlayerPage(_scope, Page, cancellationToken, _searchQuery);
+            RankedPlayer[] items = page.Players
+                .Select((player, index) => new RankedPlayer(player, FormatRank(page, index, player.Stats.Rank)))
+                .ToArray();
+            return (items, page.TotalPages);
         }
+
+        private void SelectScope(GlobalPlayerScope scope) {
+            if (scope == GlobalPlayerScope.Country) {
+                scope = LocationScope();
+            }
+
+            if (scope == _scope) {
+                return;
+            }
+
+            _scope = scope;
+            if (_scope == GlobalPlayerScope.AroundPlayer && HasSearch) {
+                _searchQuery = string.Empty;
+                UpdateSearchUi();
+            }
+
+            Page = 1;
+            ApplyScope();
+            Refresh(RevealFromBelow).RunTask();
+        }
+
+        private void OnPlayerScoresSelected(string playerId) => PlayerScoresSelected?.Invoke(playerId);
 
         protected override void OnDestroy() {
-            CancelRefresh();
+            if (_profileDetailView != null) {
+                _profileDetailView.ScoresSelected -= OnPlayerScoresSelected;
+            }
+
             base.OnDestroy();
         }
 
-        private void CancelRefresh() {
-            _refreshCancellation?.Cancel();
-            _refreshCancellation?.Dispose();
-            _refreshCancellation = null;
+        private void ShowProfile(string playerId) {
+            _faqModal.Hide(false);
+            _searchKeyboard?.Hide(false);
+            _profileDetailView.Show();
+            _profileDetailView.ShowProfile(playerId).RunTask();
+        }
+
+        private void UpdateSearchUi() {
+            NotifyPropertyChanged(nameof(SearchQuery));
+            NotifyPropertyChanged(nameof(HasSearch));
+            NotifyPropertyChanged(nameof(SearchButtonText));
+            if (_searchButton != null) {
+                _searchButton.Background.DefaultColor = HasSearch ? LeaderboardStyle.Primary : LeaderboardStyle.Control;
+            }
+        }
+
+        private void ApplyScope() {
+            GlobalPlayerScope scope = _scope == GlobalPlayerScope.Region ? GlobalPlayerScope.Country : _scope;
+            foreach (FilterPill<GlobalPlayerScope> pill in _scopePills) {
+                pill.SetSelected(pill.Key == scope);
+            }
+        }
+
+        private static string FormatRank(GlobalPlayerPage page, int index, int globalRank) {
+            string global = "#" + LeaderboardFormatting.Number(globalRank);
+            if (page.Scope == GlobalPlayerScope.Global || page.Scope == GlobalPlayerScope.AroundPlayer) {
+                return global;
+            }
+
+            int position = index + 1 + (page.Page - 1) * GlobalPlayerQueryService.PageSize;
+            return $"#{LeaderboardFormatting.Number(position)} <size=70%><color={LeaderboardStyle.MutedHex}>{global}</color></size>";
+        }
+
+        private GlobalPlayerScope LocationScope() =>
+            string.Equals(_settings.Current.locationFilterMode, "Region", StringComparison.OrdinalIgnoreCase) ? GlobalPlayerScope.Region : GlobalPlayerScope.Country;
+
+        internal readonly struct RankedPlayer {
+            internal RankedPlayer(PlayerSummary player, string rank) {
+                Player = player;
+                Rank = rank;
+            }
+
+            internal PlayerSummary Player { get; }
+            internal string Rank { get; }
         }
     }
 }

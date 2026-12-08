@@ -105,14 +105,6 @@ namespace ScoreSaber.Features.Live.Protocol {
             });
         }
 
-        internal static byte[] EncodeLeaveRoom(string matchId, long clientTimeUnixMs, ulong sequence, string connectionId) {
-            return Encode(sequence, connectionId, clientTimeUnixMs, new ProtoLudusEnvelope {
-                LeaveRoomRequest = new LeaveRoomRequest {
-                    MatchId = matchId ?? string.Empty
-                }
-            });
-        }
-
         internal static byte[] EncodePresence(
             LudusPlayState playState,
             LudusDownloadState downloadState,

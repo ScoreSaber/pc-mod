@@ -782,6 +782,7 @@ namespace ScoreSaber.Core.Api.Generated
         /// <param name="search">Search by player name (min 3 chars)</param>
         /// <param name="realmId">Realm ID (defaults to the active realm)</param>
         /// <param name="includeInactive">Include inactive players</param>
+        /// <param name="live">Only include players currently visible in public live presence</param>
         /// <param name="sort">Sort field</param>
         /// <param name="sortDirection">Sort direction (defaults vary by field)</param>
         /// <param name="pivot">Player listing pivot mode. player centers results around the authenticated viewer; friends limits to friends</param>
@@ -789,7 +790,7 @@ namespace ScoreSaber.Core.Api.Generated
         /// <param name="x_session_key">Game session key from auth.</param>
         /// <returns>Paginated list of players</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<PlayerListResponse> GetPlayersAsync(int? page = null, int? limit = null, string countries = null, Scope? scope = null, string search = null, int? realmId = null, string includeInactive = null, Sort2? sort = null, SortDirection2? sortDirection = null, Pivot2? pivot = null, string x_session_id = null, string x_session_key = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<PlayerListResponse> GetPlayersAsync(int? page = null, int? limit = null, string countries = null, Scope? scope = null, string search = null, int? realmId = null, string includeInactive = null, string live = null, Sort2? sort = null, SortDirection2? sortDirection = null, Pivot2? pivot = null, string x_session_id = null, string x_session_key = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             var client_ = _httpClient;
             var disposeClient_ = false;
@@ -838,6 +839,10 @@ namespace ScoreSaber.Core.Api.Generated
                     if (includeInactive != null)
                     {
                         urlBuilder_.Append(System.Uri.EscapeDataString("includeInactive")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(includeInactive, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (live != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("live")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(live, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
                     }
                     if (sort != null)
                     {
@@ -1203,6 +1208,139 @@ namespace ScoreSaber.Core.Api.Generated
                         if (status_ == 200)
                         {
                             var objectResponse_ = await ReadObjectResponseAsync<System.Collections.Generic.List<GlobalPlayerHistoryEntry>>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await response_.Content.ReadAsStringAsync().ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <param name="page">Page number</param>
+        /// <param name="limit">Items per page (max: 100)</param>
+        /// <param name="sort">Sort order</param>
+        /// <param name="search">Search by song name (min 3 chars)</param>
+        /// <param name="personalBest">Personal best filter</param>
+        /// <param name="leaderboardId">Leaderboard id</param>
+        /// <param name="mapId">Map id</param>
+        /// <param name="from">Oldest score timestamp</param>
+        /// <param name="to">Newest score timestamp</param>
+        /// <param name="hasReplay">Replay availability filter</param>
+        /// <param name="realmId">Realm ID (defaults to the active realm)</param>
+        /// <returns>Paginated player scores</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<PlayerScoresResponse> GetPlayerScoresAsync(string id, int? page = null, int? limit = null, Sort3? sort = null, string search = null, string personalBest = null, int? leaderboardId = null, int? mapId = null, string from = null, string to = null, string hasReplay = null, int? realmId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
+                    // Operation Path: "api/v2/players/{id}/scores"
+                    urlBuilder_.Append("api/v2/players/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/scores");
+                    urlBuilder_.Append('?');
+                    if (page != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("page")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(page, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (limit != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("limit")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(limit, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (sort != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("sort")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(sort, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (search != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("search")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(search, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (personalBest != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("personalBest")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(personalBest, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (leaderboardId != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("leaderboardId")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(leaderboardId, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (mapId != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("mapId")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(mapId, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (from != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("from")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(from, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (to != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("to")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(to, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (hasReplay != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("hasReplay")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(hasReplay, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (realmId != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("realmId")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(realmId, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    urlBuilder_.Length--;
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<PlayerScoresResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
                             if (objectResponse_.Object == null)
                             {
                                 throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
@@ -1710,6 +1848,82 @@ namespace ScoreSaber.Core.Api.Generated
         }
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <returns>Detailed replay statistics for a score</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<ScoreStatsResponse> GetScoreStatsAsync(int id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
+                    // Operation Path: "api/v2/scores/{id}/stats"
+                    urlBuilder_.Append("api/v2/scores/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/stats");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ScoreStatsResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await response_.Content.ReadAsStringAsync().ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <returns>Replay file</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
         public virtual async System.Threading.Tasks.Task<FileResponse> DownloadReplayAsync(int id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
@@ -1917,6 +2131,18 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("uploadVersionHash", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string UploadVersionHash { get; set; }
 
+        /// <summary>
+        /// Durable quest credential, returned for device-code auth
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("questKey", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string QuestKey { get; set; }
+
+        /// <summary>
+        /// Public player ID, returned for device-code auth
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("playerId", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string PlayerId { get; set; }
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -2092,6 +2318,10 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("uploadVersionHash", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string UploadVersionHash { get; set; }
 
+        [Newtonsoft.Json.JsonProperty("platform", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public GameOfficialBuildRequestSupportedVersionsItemPlatform Platform { get; set; }
+
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 
         [Newtonsoft.Json.JsonExtensionData]
@@ -2117,6 +2347,10 @@ namespace ScoreSaber.Core.Api.Generated
 
         [Newtonsoft.Json.JsonProperty("uploadVersionHash", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string UploadVersionHash { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("platform", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public GameOfficialBuildRequestPlatform Platform { get; set; } = ScoreSaber.Core.Api.Generated.GameOfficialBuildRequestPlatform.Pc;
 
         [Newtonsoft.Json.JsonProperty("supportedVersions", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public System.Collections.Generic.List<GameOfficialBuildRequestSupportedVersionsItem> SupportedVersions { get; set; }
@@ -2333,7 +2567,7 @@ namespace ScoreSaber.Core.Api.Generated
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class LeaderboardScoresResponseDataItemDevice
     {
-        [Newtonsoft.Json.JsonProperty("hmd", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonProperty("HMD", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string HMD { get; set; }
 
         [Newtonsoft.Json.JsonProperty("controllerLeft", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -2362,7 +2596,7 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("accuracy", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double Accuracy { get; set; }
 
-        [Newtonsoft.Json.JsonProperty("pp", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonProperty("PP", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double PP { get; set; }
 
         [Newtonsoft.Json.JsonProperty("weight", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -2386,10 +2620,13 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("hasReplay", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public bool HasReplay { get; set; }
 
+        [Newtonsoft.Json.JsonProperty("replayViewCount", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double ReplayViewCount { get; set; }
+
         [Newtonsoft.Json.JsonProperty("personalBest", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public bool PersonalBest { get; set; }
 
-        [Newtonsoft.Json.JsonProperty("legacyHmdId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonProperty("LegacyHMDId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double? LegacyHMDId { get; set; }
 
         [Newtonsoft.Json.JsonProperty("version", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -2404,6 +2641,9 @@ namespace ScoreSaber.Core.Api.Generated
 
         [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string CreatedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("hasHistory", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool HasHistory { get; set; }
 
         [Newtonsoft.Json.JsonProperty("player", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public LeaderboardScoresResponseDataItemPlayer Player { get; set; } = new LeaderboardScoresResponseDataItemPlayer();
@@ -2462,7 +2702,7 @@ namespace ScoreSaber.Core.Api.Generated
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class LeaderboardScoresResponsePlayerScoreDevice
     {
-        [Newtonsoft.Json.JsonProperty("hmd", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonProperty("HMD", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string HMD { get; set; }
 
         [Newtonsoft.Json.JsonProperty("controllerLeft", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -2491,7 +2731,7 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("accuracy", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double Accuracy { get; set; }
 
-        [Newtonsoft.Json.JsonProperty("pp", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonProperty("PP", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double PP { get; set; }
 
         [Newtonsoft.Json.JsonProperty("weight", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -2515,10 +2755,13 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("hasReplay", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public bool HasReplay { get; set; }
 
+        [Newtonsoft.Json.JsonProperty("replayViewCount", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double ReplayViewCount { get; set; }
+
         [Newtonsoft.Json.JsonProperty("personalBest", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public bool PersonalBest { get; set; }
 
-        [Newtonsoft.Json.JsonProperty("legacyHmdId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonProperty("LegacyHMDId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double? LegacyHMDId { get; set; }
 
         [Newtonsoft.Json.JsonProperty("version", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -2533,6 +2776,9 @@ namespace ScoreSaber.Core.Api.Generated
 
         [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string CreatedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("hasHistory", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool HasHistory { get; set; }
 
         [Newtonsoft.Json.JsonProperty("player", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public LeaderboardScoresResponsePlayerScorePlayer Player { get; set; } = new LeaderboardScoresResponsePlayerScorePlayer();
@@ -2615,6 +2861,115 @@ namespace ScoreSaber.Core.Api.Generated
 
         [Newtonsoft.Json.JsonProperty("realm", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public MapDetailsResponseLeaderboardsItemRealm Realm { get; set; } = new MapDetailsResponseLeaderboardsItemRealm();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class MapDetailsResponseReuploadVersionsItemLeaderboardsItemRealm
+    {
+        [Newtonsoft.Json.JsonProperty("realmId", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double RealmId { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("realmName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string RealmName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leaderboardStatus", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public MapDetailsResponseReuploadVersionsItemLeaderboardsItemRealmLeaderboardStatus LeaderboardStatus { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("positiveModifiers", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool PositiveModifiers { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("stars", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Stars { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rankedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string RankedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("qualifiedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string QualifiedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("lovedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string LovedAt { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class MapDetailsResponseReuploadVersionsItemLeaderboardsItem
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("difficulty", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Difficulty { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("gameMode", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string GameMode { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rawDifficulty", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string RawDifficulty { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("maxScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double MaxScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("totalScores", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double TotalScores { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("dailyScores", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double DailyScores { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string CreatedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("realm", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public MapDetailsResponseReuploadVersionsItemLeaderboardsItemRealm Realm { get; set; } = new MapDetailsResponseReuploadVersionsItemLeaderboardsItemRealm();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class MapDetailsResponseReuploadVersionsItem
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("hash", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Hash { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("bsid", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Bsid { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songSubName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongSubName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongAuthorName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("levelAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string LevelAuthorName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("bpm", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Bpm { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("coverUrl", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string CoverUrl { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("verified", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool Verified { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("totalScores", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double TotalScores { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("dailyScores", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double DailyScores { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string CreatedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leaderboards", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<MapDetailsResponseReuploadVersionsItemLeaderboardsItem> Leaderboards { get; set; } = new System.Collections.Generic.List<MapDetailsResponseReuploadVersionsItemLeaderboardsItem>();
 
     }
 
@@ -3069,7 +3424,7 @@ namespace ScoreSaber.Core.Api.Generated
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class PlayerListResponseDataItemStatsDevice
     {
-        [Newtonsoft.Json.JsonProperty("hmd", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonProperty("HMD", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string HMD { get; set; }
 
         [Newtonsoft.Json.JsonProperty("controllerLeft", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -3095,8 +3450,14 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("countryRank", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double CountryRank { get; set; }
 
+        [Newtonsoft.Json.JsonProperty("rankChange", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? RankChange { get; set; }
+
         [Newtonsoft.Json.JsonProperty("totalPP", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double TotalPP { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("plusOnePP", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? PlusOnePP { get; set; }
 
         [Newtonsoft.Json.JsonProperty("totalScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string TotalScore { get; set; }
@@ -3202,7 +3563,7 @@ namespace ScoreSaber.Core.Api.Generated
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class PlayerProfileResponseStatsDevice
     {
-        [Newtonsoft.Json.JsonProperty("hmd", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonProperty("HMD", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string HMD { get; set; }
 
         [Newtonsoft.Json.JsonProperty("controllerLeft", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -3228,8 +3589,14 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("countryRank", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double CountryRank { get; set; }
 
+        [Newtonsoft.Json.JsonProperty("rankChange", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? RankChange { get; set; }
+
         [Newtonsoft.Json.JsonProperty("totalPP", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double TotalPP { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("plusOnePP", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? PlusOnePP { get; set; }
 
         [Newtonsoft.Json.JsonProperty("totalScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string TotalScore { get; set; }
@@ -3264,6 +3631,53 @@ namespace ScoreSaber.Core.Api.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponseProfileCustomizationBadgeComments : System.Collections.Generic.Dictionary<string, string>
+    {
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponseProfileCustomization
+    {
+        [Newtonsoft.Json.JsonProperty("backgroundImage", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string BackgroundImage { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("backgroundImageVersion", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? BackgroundImageVersion { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("accentColor", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string AccentColor { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("accentForegroundColor", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string AccentForegroundColor { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("accentForegroundActiveColor", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string AccentForegroundActiveColor { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("supporterNameColorEnabled", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool SupporterNameColorEnabled { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("badgeOrder", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> BadgeOrder { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("badgeComments", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerProfileResponseProfileCustomizationBadgeComments BadgeComments { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("statOrder", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore, ItemConverterType = typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public System.Collections.Generic.List<StatOrder> StatOrder { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("enabledStatIds", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore, ItemConverterType = typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public System.Collections.Generic.List<EnabledStatIds> EnabledStatIds { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("chartMetricIds", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore, ItemConverterType = typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public System.Collections.Generic.List<ChartMetricIds> ChartMetricIds { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("sectionOrder", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore, ItemConverterType = typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public System.Collections.Generic.List<SectionOrder> SectionOrder { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class PlayerProfileResponseBadgesItem
     {
         [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -3274,6 +3688,309 @@ namespace ScoreSaber.Core.Api.Generated
 
         [Newtonsoft.Json.JsonProperty("description", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string Description { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponsePinnedScoresItemScoreScorePlayer
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("name", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Name { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("playerNameInGame", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string PlayerNameInGame { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("country", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Country { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("role", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Role { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avatar", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Avatar { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avatarVersion", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvatarVersion { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("permissions", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Permissions { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponsePinnedScoresItemScoreScoreDevice
+    {
+        [Newtonsoft.Json.JsonProperty("HMD", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string HMD { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("controllerLeft", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string ControllerLeft { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("controllerRight", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string ControllerRight { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponsePinnedScoresItemScoreScore
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rank", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Rank { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("unmodifiedScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double UnmodifiedScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("modifiedScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double ModifiedScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("accuracy", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Accuracy { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("PP", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double PP { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("weight", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Weight { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("mods", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<string> Mods { get; set; } = new System.Collections.Generic.List<string>();
+
+        [Newtonsoft.Json.JsonProperty("badCuts", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double BadCuts { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("missedNotes", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double MissedNotes { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("maxCombo", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double MaxCombo { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("fullCombo", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool FullCombo { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("hasReplay", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool HasReplay { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("replayViewCount", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double ReplayViewCount { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("personalBest", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool PersonalBest { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("LegacyHMDId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? LegacyHMDId { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("version", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Version { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("playOutcome", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public PlayerProfileResponsePinnedScoresItemScoreScorePlayOutcome PlayOutcome { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("playOutcomeTime", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? PlayOutcomeTime { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string CreatedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("hasHistory", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool HasHistory { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("player", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerProfileResponsePinnedScoresItemScoreScorePlayer Player { get; set; } = new PlayerProfileResponsePinnedScoresItemScoreScorePlayer();
+
+        [Newtonsoft.Json.JsonProperty("device", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerProfileResponsePinnedScoresItemScoreScoreDevice Device { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponsePinnedScoresItemScoreLeaderboardMap
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("hash", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Hash { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("bsid", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Bsid { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songSubName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongSubName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongAuthorName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("levelAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string LevelAuthorName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("bpm", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Bpm { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("coverUrl", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string CoverUrl { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("verified", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool Verified { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponsePinnedScoresItemScoreLeaderboardDifficulty
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("difficulty", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Difficulty { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rawDifficulty", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string RawDifficulty { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("gameMode", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string GameMode { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponsePinnedScoresItemScoreLeaderboardRealm
+    {
+        [Newtonsoft.Json.JsonProperty("realmId", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double RealmId { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("realmName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string RealmName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leaderboardStatus", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public PlayerProfileResponsePinnedScoresItemScoreLeaderboardRealmLeaderboardStatus LeaderboardStatus { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("positiveModifiers", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool PositiveModifiers { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("stars", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Stars { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rankedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string RankedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("qualifiedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string QualifiedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("lovedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string LovedAt { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponsePinnedScoresItemScoreLeaderboard
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("map", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerProfileResponsePinnedScoresItemScoreLeaderboardMap Map { get; set; } = new PlayerProfileResponsePinnedScoresItemScoreLeaderboardMap();
+
+        [Newtonsoft.Json.JsonProperty("difficulty", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerProfileResponsePinnedScoresItemScoreLeaderboardDifficulty Difficulty { get; set; } = new PlayerProfileResponsePinnedScoresItemScoreLeaderboardDifficulty();
+
+        [Newtonsoft.Json.JsonProperty("maxScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double MaxScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("totalScores", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double TotalScores { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("dailyScores", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double DailyScores { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string CreatedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("realm", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerProfileResponsePinnedScoresItemScoreLeaderboardRealm Realm { get; set; } = new PlayerProfileResponsePinnedScoresItemScoreLeaderboardRealm();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponsePinnedScoresItemScore
+    {
+        [Newtonsoft.Json.JsonProperty("score", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerProfileResponsePinnedScoresItemScoreScore Score { get; set; } = new PlayerProfileResponsePinnedScoresItemScoreScore();
+
+        [Newtonsoft.Json.JsonProperty("leaderboard", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerProfileResponsePinnedScoresItemScoreLeaderboard Leaderboard { get; set; } = new PlayerProfileResponsePinnedScoresItemScoreLeaderboard();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponsePinnedScoresItem
+    {
+        [Newtonsoft.Json.JsonProperty("score", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerProfileResponsePinnedScoresItemScore Score { get; set; } = new PlayerProfileResponsePinnedScoresItemScore();
+
+        [Newtonsoft.Json.JsonProperty("comment", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Comment { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponseRecentFollowersItem
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("name", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Name { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("playerNameInGame", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string PlayerNameInGame { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("country", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Country { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("role", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Role { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avatar", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Avatar { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avatarVersion", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvatarVersion { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerProfileResponseRecentFollowingItem
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("name", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Name { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("playerNameInGame", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string PlayerNameInGame { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("country", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Country { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("role", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Role { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avatar", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Avatar { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avatarVersion", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvatarVersion { get; set; }
 
     }
 
@@ -3322,6 +4039,9 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("vanity", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string Vanity { get; set; }
 
+        [Newtonsoft.Json.JsonProperty("profileCustomization", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerProfileResponseProfileCustomization ProfileCustomization { get; set; } = new PlayerProfileResponseProfileCustomization();
+
         [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string CreatedAt { get; set; }
 
@@ -3331,18 +4051,30 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("badges", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public System.Collections.Generic.List<PlayerProfileResponseBadgesItem> Badges { get; set; } = new System.Collections.Generic.List<PlayerProfileResponseBadgesItem>();
 
+        [Newtonsoft.Json.JsonProperty("pinnedScores", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<PlayerProfileResponsePinnedScoresItem> PinnedScores { get; set; } = new System.Collections.Generic.List<PlayerProfileResponsePinnedScoresItem>();
+
         [Newtonsoft.Json.JsonProperty("followers", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double Followers { get; set; }
 
         [Newtonsoft.Json.JsonProperty("following", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double Following { get; set; }
 
+        [Newtonsoft.Json.JsonProperty("platformFriends", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double PlatformFriends { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("recentFollowers", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<PlayerProfileResponseRecentFollowersItem> RecentFollowers { get; set; } = new System.Collections.Generic.List<PlayerProfileResponseRecentFollowersItem>();
+
+        [Newtonsoft.Json.JsonProperty("recentFollowing", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<PlayerProfileResponseRecentFollowingItem> RecentFollowing { get; set; } = new System.Collections.Generic.List<PlayerProfileResponseRecentFollowingItem>();
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class PlayerBasicProfileResponseStatsDevice
     {
-        [Newtonsoft.Json.JsonProperty("hmd", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonProperty("HMD", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string HMD { get; set; }
 
         [Newtonsoft.Json.JsonProperty("controllerLeft", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -3368,8 +4100,14 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("countryRank", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double CountryRank { get; set; }
 
+        [Newtonsoft.Json.JsonProperty("rankChange", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? RankChange { get; set; }
+
         [Newtonsoft.Json.JsonProperty("totalPP", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double TotalPP { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("plusOnePP", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? PlusOnePP { get; set; }
 
         [Newtonsoft.Json.JsonProperty("totalScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string TotalScore { get; set; }
@@ -3533,6 +4271,274 @@ namespace ScoreSaber.Core.Api.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerScoresResponseDataItemScorePlayer
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("name", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Name { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("playerNameInGame", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string PlayerNameInGame { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("country", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Country { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("role", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Role { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avatar", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Avatar { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avatarVersion", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvatarVersion { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("permissions", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Permissions { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerScoresResponseDataItemScoreDevice
+    {
+        [Newtonsoft.Json.JsonProperty("HMD", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string HMD { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("controllerLeft", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string ControllerLeft { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("controllerRight", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string ControllerRight { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerScoresResponseDataItemScore
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rank", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Rank { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("unmodifiedScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double UnmodifiedScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("modifiedScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double ModifiedScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("accuracy", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Accuracy { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("PP", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double PP { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("weight", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Weight { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("mods", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<string> Mods { get; set; } = new System.Collections.Generic.List<string>();
+
+        [Newtonsoft.Json.JsonProperty("badCuts", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double BadCuts { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("missedNotes", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double MissedNotes { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("maxCombo", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double MaxCombo { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("fullCombo", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool FullCombo { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("hasReplay", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool HasReplay { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("replayViewCount", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double ReplayViewCount { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("personalBest", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool PersonalBest { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("LegacyHMDId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? LegacyHMDId { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("version", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Version { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("playOutcome", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public PlayerScoresResponseDataItemScorePlayOutcome PlayOutcome { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("playOutcomeTime", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? PlayOutcomeTime { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string CreatedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("hasHistory", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool HasHistory { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("player", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerScoresResponseDataItemScorePlayer Player { get; set; } = new PlayerScoresResponseDataItemScorePlayer();
+
+        [Newtonsoft.Json.JsonProperty("device", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerScoresResponseDataItemScoreDevice Device { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerScoresResponseDataItemLeaderboardMap
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("hash", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Hash { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("bsid", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Bsid { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songSubName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongSubName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongAuthorName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("levelAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string LevelAuthorName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("bpm", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Bpm { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("coverUrl", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string CoverUrl { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("verified", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool Verified { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerScoresResponseDataItemLeaderboardDifficulty
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("difficulty", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Difficulty { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rawDifficulty", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string RawDifficulty { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("gameMode", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string GameMode { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerScoresResponseDataItemLeaderboardRealm
+    {
+        [Newtonsoft.Json.JsonProperty("realmId", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double RealmId { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("realmName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string RealmName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leaderboardStatus", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public PlayerScoresResponseDataItemLeaderboardRealmLeaderboardStatus LeaderboardStatus { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("positiveModifiers", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool PositiveModifiers { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("stars", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Stars { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rankedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string RankedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("qualifiedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string QualifiedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("lovedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string LovedAt { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerScoresResponseDataItemLeaderboard
+    {
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("map", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerScoresResponseDataItemLeaderboardMap Map { get; set; } = new PlayerScoresResponseDataItemLeaderboardMap();
+
+        [Newtonsoft.Json.JsonProperty("difficulty", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerScoresResponseDataItemLeaderboardDifficulty Difficulty { get; set; } = new PlayerScoresResponseDataItemLeaderboardDifficulty();
+
+        [Newtonsoft.Json.JsonProperty("maxScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double MaxScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("totalScores", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double TotalScores { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("dailyScores", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double DailyScores { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string CreatedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("realm", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerScoresResponseDataItemLeaderboardRealm Realm { get; set; } = new PlayerScoresResponseDataItemLeaderboardRealm();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerScoresResponseDataItem
+    {
+        [Newtonsoft.Json.JsonProperty("score", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerScoresResponseDataItemScore Score { get; set; } = new PlayerScoresResponseDataItemScore();
+
+        [Newtonsoft.Json.JsonProperty("leaderboard", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerScoresResponseDataItemLeaderboard Leaderboard { get; set; } = new PlayerScoresResponseDataItemLeaderboard();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerScoresResponseMetadata
+    {
+        [Newtonsoft.Json.JsonProperty("page", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Page { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("itemsPerPage", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double ItemsPerPage { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("totalItems", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double TotalItems { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("totalPages", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double TotalPages { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlayerScoresResponse
+    {
+        [Newtonsoft.Json.JsonProperty("data", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<PlayerScoresResponseDataItem> Data { get; set; } = new System.Collections.Generic.List<PlayerScoresResponseDataItem>();
+
+        [Newtonsoft.Json.JsonProperty("metadata", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public PlayerScoresResponseMetadata Metadata { get; set; } = new PlayerScoresResponseMetadata();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class RealmSummary
     {
         [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -3629,6 +4635,21 @@ namespace ScoreSaber.Core.Api.Generated
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class LivePlayerRoomSummarySelectedSong
     {
+        [Newtonsoft.Json.JsonProperty("songName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songSubName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongSubName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongAuthorName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("levelAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string LevelAuthorName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("bpm", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Bpm { get; set; }
+
         [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double Id { get; set; }
 
@@ -3654,21 +4675,6 @@ namespace ScoreSaber.Core.Api.Generated
 
         [Newtonsoft.Json.JsonProperty("leaderboardId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double? LeaderboardId { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("songName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string SongName { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("songSubName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string SongSubName { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("songAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string SongAuthorName { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("levelAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string LevelAuthorName { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("bpm", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double Bpm { get; set; }
 
         [Newtonsoft.Json.JsonProperty("nps", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double Nps { get; set; }
@@ -3730,6 +4736,21 @@ namespace ScoreSaber.Core.Api.Generated
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class LivePlayerRoomDetailsSelectedSong
     {
+        [Newtonsoft.Json.JsonProperty("songName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songSubName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongSubName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("songAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string SongAuthorName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("levelAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string LevelAuthorName { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("bpm", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Bpm { get; set; }
+
         [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double Id { get; set; }
 
@@ -3755,21 +4776,6 @@ namespace ScoreSaber.Core.Api.Generated
 
         [Newtonsoft.Json.JsonProperty("leaderboardId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double? LeaderboardId { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("songName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string SongName { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("songSubName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string SongSubName { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("songAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string SongAuthorName { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("levelAuthorName", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string LevelAuthorName { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("bpm", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double Bpm { get; set; }
 
         [Newtonsoft.Json.JsonProperty("nps", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public double Nps { get; set; }
@@ -3848,6 +4854,9 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
         public LivePlayerRoomDetailsMembersItemRole Role { get; set; }
 
+        [Newtonsoft.Json.JsonProperty("active", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool Active { get; set; }
+
         [Newtonsoft.Json.JsonProperty("playState", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
         public LivePlayerRoomDetailsMembersItemPlayState PlayState { get; set; }
@@ -3898,6 +4907,371 @@ namespace ScoreSaber.Core.Api.Generated
 
         [Newtonsoft.Json.JsonProperty("updatedAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string UpdatedAt { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseAverageHeadPosition
+    {
+        [Newtonsoft.Json.JsonProperty("x", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double X { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("y", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Y { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("z", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Z { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseGridCutDetailsGridItemLeftItem
+    {
+        [Newtonsoft.Json.JsonProperty("count", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Count { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvgScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgCutAngle", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvgCutAngle { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgCutOffset", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvgCutOffset { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgCutScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> AvgCutScore { get; set; } = new System.Collections.Generic.List<double>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseGridCutDetailsGridItemRightItem
+    {
+        [Newtonsoft.Json.JsonProperty("count", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Count { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvgScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgCutAngle", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvgCutAngle { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgCutOffset", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvgCutOffset { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgCutScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> AvgCutScore { get; set; } = new System.Collections.Generic.List<double>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseGridCutDetailsGridItem
+    {
+        [Newtonsoft.Json.JsonProperty("count", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Count { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvgScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("left", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<ScoreStatsResponseGridCutDetailsGridItemLeftItem> Left { get; set; } = new System.Collections.Generic.List<ScoreStatsResponseGridCutDetailsGridItemLeftItem>();
+
+        [Newtonsoft.Json.JsonProperty("right", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<ScoreStatsResponseGridCutDetailsGridItemRightItem> Right { get; set; } = new System.Collections.Generic.List<ScoreStatsResponseGridCutDetailsGridItemRightItem>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseGridCutDetailsSummaryGridsItemItem
+    {
+        [Newtonsoft.Json.JsonProperty("count", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Count { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvgScore { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseGridCutDetails
+    {
+        [Newtonsoft.Json.JsonProperty("grid", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<ScoreStatsResponseGridCutDetailsGridItem> Grid { get; set; } = new System.Collections.Generic.List<ScoreStatsResponseGridCutDetailsGridItem>();
+
+        [Newtonsoft.Json.JsonProperty("summaryGrids", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<System.Collections.Generic.List<ScoreStatsResponseGridCutDetailsSummaryGridsItemItem>> SummaryGrids { get; set; } = new System.Collections.Generic.List<System.Collections.Generic.List<ScoreStatsResponseGridCutDetailsSummaryGridsItemItem>>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseHandSummaryItemLeft
+    {
+        [Newtonsoft.Json.JsonProperty("count", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Count { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvgScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgTd", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvgTd { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseHandSummaryItemRight
+    {
+        [Newtonsoft.Json.JsonProperty("count", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Count { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvgScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("avgTd", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AvgTd { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseHandSummaryItem
+    {
+        [Newtonsoft.Json.JsonProperty("label", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Label { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("left", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public ScoreStatsResponseHandSummaryItemLeft Left { get; set; } = new ScoreStatsResponseHandSummaryItemLeft();
+
+        [Newtonsoft.Json.JsonProperty("right", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public ScoreStatsResponseHandSummaryItemRight Right { get; set; } = new ScoreStatsResponseHandSummaryItemRight();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseAccuracyDistribution
+    {
+        [Newtonsoft.Json.JsonProperty("leftTotal", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double LeftTotal { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rightTotal", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double RightTotal { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leftCount", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> LeftCount { get; set; } = new System.Collections.Generic.List<double>();
+
+        [Newtonsoft.Json.JsonProperty("rightCount", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> RightCount { get; set; } = new System.Collections.Generic.List<double>();
+
+        [Newtonsoft.Json.JsonProperty("leftTd", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double?> LeftTd { get; set; } = new System.Collections.Generic.List<double?>();
+
+        [Newtonsoft.Json.JsonProperty("rightTd", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double?> RightTd { get; set; } = new System.Collections.Generic.List<double?>();
+
+        [Newtonsoft.Json.JsonProperty("timingStdDev", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double?> TimingStdDev { get; set; } = new System.Collections.Generic.List<double?>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseAccuracyTimelineLeft
+    {
+        [Newtonsoft.Json.JsonProperty("fullSwing", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> FullSwing { get; set; } = new System.Collections.Generic.List<double>();
+
+        [Newtonsoft.Json.JsonProperty("actual", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> Actual { get; set; } = new System.Collections.Generic.List<double>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseAccuracyTimelineRight
+    {
+        [Newtonsoft.Json.JsonProperty("fullSwing", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> FullSwing { get; set; } = new System.Collections.Generic.List<double>();
+
+        [Newtonsoft.Json.JsonProperty("actual", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> Actual { get; set; } = new System.Collections.Generic.List<double>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseAccuracyTimelineTotal
+    {
+        [Newtonsoft.Json.JsonProperty("fullSwing", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> FullSwing { get; set; } = new System.Collections.Generic.List<double>();
+
+        [Newtonsoft.Json.JsonProperty("actual", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> Actual { get; set; } = new System.Collections.Generic.List<double>();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseAccuracyTimeline
+    {
+        [Newtonsoft.Json.JsonProperty("times", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> Times { get; set; } = new System.Collections.Generic.List<double>();
+
+        [Newtonsoft.Json.JsonProperty("left", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public ScoreStatsResponseAccuracyTimelineLeft Left { get; set; } = new ScoreStatsResponseAccuracyTimelineLeft();
+
+        [Newtonsoft.Json.JsonProperty("right", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public ScoreStatsResponseAccuracyTimelineRight Right { get; set; } = new ScoreStatsResponseAccuracyTimelineRight();
+
+        [Newtonsoft.Json.JsonProperty("total", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public ScoreStatsResponseAccuracyTimelineTotal Total { get; set; } = new ScoreStatsResponseAccuracyTimelineTotal();
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponseUnderswingStats
+    {
+        [Newtonsoft.Json.JsonProperty("count", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double Count { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("fcScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double FcScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("fullSwingScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double FullSwingScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("fullSwingFcScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double FullSwingFcScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("maxCutScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double MaxCutScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("fcAcc", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double FcAcc { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("fullSwingAcc", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double FullSwingAcc { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("fullSwingFcAcc", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double FullSwingFcAcc { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ScoreStatsResponse
+    {
+        [Newtonsoft.Json.JsonProperty("totalScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double TotalScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("maxScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double MaxScore { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("passed", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public bool Passed { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("failTime", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double FailTime { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("endTime", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double EndTime { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("maxCombo", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double MaxCombo { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("max115Streak", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? Max115Streak { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("fcAcc", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double FcAcc { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("accLeft", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AccLeft { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("accRight", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AccRight { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leftPreswing", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double LeftPreswing { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rightPreswing", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double RightPreswing { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leftPostswing", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double LeftPostswing { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rightPostswing", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double RightPostswing { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leftTimeDependence", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double LeftTimeDependence { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rightTimeDependence", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double RightTimeDependence { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leftTiming", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double LeftTiming { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rightTiming", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double RightTiming { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leftAverageCut", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> LeftAverageCut { get; set; } = new System.Collections.Generic.List<double>();
+
+        [Newtonsoft.Json.JsonProperty("rightAverageCut", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> RightAverageCut { get; set; } = new System.Collections.Generic.List<double>();
+
+        [Newtonsoft.Json.JsonProperty("leftMiss", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double LeftMiss { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rightMiss", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double RightMiss { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leftBadCuts", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double LeftBadCuts { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rightBadCuts", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double RightBadCuts { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leftBombs", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double LeftBombs { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rightBombs", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double RightBombs { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("leftSaberHitOffset", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double LeftSaberHitOffset { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("rightSaberHitOffset", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double RightSaberHitOffset { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("noteSpawnOffset", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double NoteSpawnOffset { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("jumpDistance", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double JumpDistance { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("pauseCount", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double PauseCount { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("pauseTotalDurationSeconds", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double PauseTotalDurationSeconds { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("averageHeight", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double AverageHeight { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("averageHeadPosition", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public ScoreStatsResponseAverageHeadPosition AverageHeadPosition { get; set; } = new ScoreStatsResponseAverageHeadPosition();
+
+        [Newtonsoft.Json.JsonProperty("scoreGraph", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<double> ScoreGraph { get; set; } = new System.Collections.Generic.List<double>();
+
+        [Newtonsoft.Json.JsonProperty("gridCutDetails", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public ScoreStatsResponseGridCutDetails GridCutDetails { get; set; } = new ScoreStatsResponseGridCutDetails();
+
+        [Newtonsoft.Json.JsonProperty("handSummary", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<ScoreStatsResponseHandSummaryItem> HandSummary { get; set; } = new System.Collections.Generic.List<ScoreStatsResponseHandSummaryItem>();
+
+        [Newtonsoft.Json.JsonProperty("accuracyDistribution", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public ScoreStatsResponseAccuracyDistribution AccuracyDistribution { get; set; } = new ScoreStatsResponseAccuracyDistribution();
+
+        [Newtonsoft.Json.JsonProperty("accuracyTimeline", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public ScoreStatsResponseAccuracyTimeline AccuracyTimeline { get; set; } = new ScoreStatsResponseAccuracyTimeline();
+
+        [Newtonsoft.Json.JsonProperty("underswingStats", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public ScoreStatsResponseUnderswingStats UnderswingStats { get; set; } = new ScoreStatsResponseUnderswingStats();
 
     }
 
@@ -4036,6 +5410,27 @@ namespace ScoreSaber.Core.Api.Generated
 
     }
 
+    /// <summary>
+    /// Sort order
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum Sort3
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"top")]
+        Top = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"recent")]
+        Recent = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"oldest")]
+        Oldest = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"accuracy")]
+        Accuracy = 3,
+
+    }
+
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum GameAuthenticateResponseClientTrust
     {
@@ -4078,6 +5473,30 @@ namespace ScoreSaber.Core.Api.Generated
 
         [System.Runtime.Serialization.EnumMember(Value = @"REVOKED")]
         REVOKED = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum GameOfficialBuildRequestSupportedVersionsItemPlatform
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"pc")]
+        Pc = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"quest")]
+        Quest = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum GameOfficialBuildRequestPlatform
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"pc")]
+        Pc = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"quest")]
+        Quest = 1,
 
     }
 
@@ -4137,6 +5556,24 @@ namespace ScoreSaber.Core.Api.Generated
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum MapDetailsResponseLeaderboardsItemRealmLeaderboardStatus
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"UNRANKED")]
+        UNRANKED = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"RANKED")]
+        RANKED = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"QUALIFIED")]
+        QUALIFIED = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"LOVED")]
+        LOVED = 3,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum MapDetailsResponseReuploadVersionsItemLeaderboardsItemRealmLeaderboardStatus
     {
 
         [System.Runtime.Serialization.EnumMember(Value = @"UNRANKED")]
@@ -4249,6 +5686,180 @@ namespace ScoreSaber.Core.Api.Generated
 
         [System.Runtime.Serialization.EnumMember(Value = @"REPLACED")]
         REPLACED = 4,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum StatOrder
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"rankedPlays")]
+        RankedPlays = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"rankedScore")]
+        RankedScore = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"rankedAcc")]
+        RankedAcc = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"plusOnePP")]
+        PlusOnePP = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"totalPlays")]
+        TotalPlays = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"totalScore")]
+        TotalScore = 5,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"joined")]
+        Joined = 6,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"replayViews")]
+        ReplayViews = 7,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"role")]
+        Role = 8,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum EnabledStatIds
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"rankedPlays")]
+        RankedPlays = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"rankedScore")]
+        RankedScore = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"rankedAcc")]
+        RankedAcc = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"plusOnePP")]
+        PlusOnePP = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"totalPlays")]
+        TotalPlays = 4,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"totalScore")]
+        TotalScore = 5,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"joined")]
+        Joined = 6,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"replayViews")]
+        ReplayViews = 7,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"role")]
+        Role = 8,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum ChartMetricIds
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"rank")]
+        Rank = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"totalPP")]
+        TotalPP = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"averageAccuracy")]
+        AverageAccuracy = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"totalSubmittedPlays")]
+        TotalSubmittedPlays = 3,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum SectionOrder
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"charts")]
+        Charts = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"bio")]
+        Bio = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"pinnedScores")]
+        PinnedScores = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"scores")]
+        Scores = 3,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum PlayerProfileResponsePinnedScoresItemScoreScorePlayOutcome
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"CLEAR")]
+        CLEAR = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"FAIL")]
+        FAIL = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"QUIT")]
+        QUIT = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"RESTART")]
+        RESTART = 3,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum PlayerProfileResponsePinnedScoresItemScoreLeaderboardRealmLeaderboardStatus
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"UNRANKED")]
+        UNRANKED = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"RANKED")]
+        RANKED = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"QUALIFIED")]
+        QUALIFIED = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"LOVED")]
+        LOVED = 3,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum PlayerScoresResponseDataItemScorePlayOutcome
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"CLEAR")]
+        CLEAR = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"FAIL")]
+        FAIL = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"QUIT")]
+        QUIT = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"RESTART")]
+        RESTART = 3,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum PlayerScoresResponseDataItemLeaderboardRealmLeaderboardStatus
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"UNRANKED")]
+        UNRANKED = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"RANKED")]
+        RANKED = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"QUALIFIED")]
+        QUALIFIED = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"LOVED")]
+        LOVED = 3,
 
     }
 

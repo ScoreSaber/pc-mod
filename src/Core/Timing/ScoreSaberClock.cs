@@ -16,6 +16,7 @@ namespace ScoreSaber.Core.Timing {
         private const long NtpUnixEpochOffsetSeconds = 2208988800L;
         private const long LudusServerTimeAccuracyMs = 1000;
         private static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(10);
+        private static readonly TimeSpan StaleNtpThreshold = TimeSpan.FromTicks(RefreshInterval.Ticks * 3);
         private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(30);
         private static readonly string[] NtpServers = {
             "time.cloudflare.com",
@@ -26,11 +27,7 @@ namespace ScoreSaber.Core.Timing {
 
         private readonly object _lock = new object();
         private CancellationTokenSource _cancellation;
-        private bool _hasNetworkTime;
-        private long _anchorUnixMs;
-        private long _anchorStopwatchTicks;
-        private long _lastSyncStopwatchTicks;
-        private long _accuracyMs = long.MaxValue;
+        private ClockSample _networkAnchor;
 
         public void Initialize() {
             _cancellation = new CancellationTokenSource();
@@ -49,20 +46,16 @@ namespace ScoreSaber.Core.Timing {
         }
 
         internal long UnixTimeMilliseconds() {
-            bool hasNetworkTime;
-            long anchorUnixMs;
-            long anchorStopwatchTicks;
+            ClockSample anchor;
             lock (_lock) {
-                hasNetworkTime = _hasNetworkTime;
-                anchorUnixMs = _anchorUnixMs;
-                anchorStopwatchTicks = _anchorStopwatchTicks;
+                anchor = _networkAnchor;
             }
 
-            if (!hasNetworkTime) {
+            if (anchor == null) {
                 return LocalUnixTimeMilliseconds();
             }
 
-            return anchorUnixMs + ElapsedMilliseconds(anchorStopwatchTicks, Stopwatch.GetTimestamp());
+            return anchor.UnixMs + ElapsedMilliseconds(anchor.StopwatchTicks, Stopwatch.GetTimestamp());
         }
 
         internal long MonotonicMilliseconds() {
@@ -80,31 +73,35 @@ namespace ScoreSaber.Core.Timing {
                 Stopwatch.GetTimestamp(),
                 LudusServerTimeAccuracyMs,
                 serverTimeUnixMs - localUnixMs,
-                "Ludus server");
+                "Ludus server",
+                isNtp: false);
             ApplySample(sample, false);
         }
 
         private async Task RefreshLoop(CancellationToken cancellationToken) {
             bool failureLogged = false;
 
-            while (!cancellationToken.IsCancellationRequested) {
-                bool synchronized = await TrySynchronize(cancellationToken);
-                if (synchronized) {
-                    failureLogged = false;
-                } else if (!failureLogged) {
-                    failureLogged = true;
-                    Plugin.Log.Warn("ScoreSaber clock: NTP sync failed; using local clock until retry.");
-                }
+            try {
+                while (!cancellationToken.IsCancellationRequested) {
+                    bool synchronized = await TrySynchronize(cancellationToken).ConfigureAwait(false);
+                    if (synchronized) {
+                        failureLogged = false;
+                    } else if (!failureLogged) {
+                        failureLogged = true;
+                        Plugin.Log.Warn("ScoreSaber clock: NTP sync failed; using local clock until retry.");
+                    }
 
-                TimeSpan delay = synchronized ? RefreshInterval : RetryInterval;
-                await Task.Delay(delay, cancellationToken);
+                    TimeSpan delay = synchronized ? RefreshInterval : RetryInterval;
+                    await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                }
+            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             }
         }
 
         private async Task<bool> TrySynchronize(CancellationToken cancellationToken) {
             try {
                 Task<ClockSample>[] tasks = NtpServers.Select(server => QueryNtpServerAsync(server, cancellationToken)).ToArray();
-                ClockSample[] samples = await Task.WhenAll(tasks);
+                ClockSample[] samples = await Task.WhenAll(tasks).ConfigureAwait(false);
                 ClockSample bestSample = samples
                     .Where(sample => sample != null)
                     .OrderBy(sample => sample.AccuracyMs)
@@ -124,24 +121,21 @@ namespace ScoreSaber.Core.Timing {
             }
         }
 
-        private static Task<ClockSample> QueryNtpServerAsync(string server, CancellationToken cancellationToken) {
-            return Task.Run(() => QueryNtpServer(server, cancellationToken), cancellationToken);
-        }
-
-        private static ClockSample QueryNtpServer(string server, CancellationToken cancellationToken) {
+        private static async Task<ClockSample> QueryNtpServerAsync(string server, CancellationToken cancellationToken) {
             try {
-                foreach (IPAddress address in Dns.GetHostAddresses(server)) {
+                IPAddress[] addresses = await ResolveAddressesAsync(server, cancellationToken).ConfigureAwait(false);
+                foreach (IPAddress address in addresses) {
                     cancellationToken.ThrowIfCancellationRequested();
                     if (address.AddressFamily != AddressFamily.InterNetwork && address.AddressFamily != AddressFamily.InterNetworkV6) {
                         continue;
                     }
 
-                    ClockSample sample = QueryNtpAddress(server, address, cancellationToken);
+                    ClockSample sample = await QueryNtpAddressAsync(server, address, cancellationToken).ConfigureAwait(false);
                     if (sample != null) {
                         return sample;
                     }
                 }
-            } catch (OperationCanceledException) {
+            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 throw;
             } catch (Exception ex) {
                 Plugin.Log.Debug($"ScoreSaber clock: {server} did not answer NTP: {ex.Message}");
@@ -150,41 +144,64 @@ namespace ScoreSaber.Core.Timing {
             return null;
         }
 
-        private static ClockSample QueryNtpAddress(string server, IPAddress address, CancellationToken cancellationToken) {
-            try {
-                using (var client = new UdpClient(address.AddressFamily)) {
-                    client.Client.ReceiveTimeout = NtpTimeoutMs;
-                    client.Client.SendTimeout = NtpTimeoutMs;
-
-                    byte[] request = new byte[NtpPacketSize];
-                    request[0] = 0x23;
-                    long t1UnixMs = LocalUnixTimeMilliseconds();
-                    WriteNtpTimestamp(request, 40, t1UnixMs);
-
-                    client.Send(request, request.Length, new IPEndPoint(address, NtpPort));
+        private static async Task<IPAddress[]> ResolveAddressesAsync(string server, CancellationToken cancellationToken) {
+            Task<IPAddress[]> dnsTask = Dns.GetHostAddressesAsync(server);
+            using (var delayCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)) {
+                Task delayTask = Task.Delay(NtpTimeoutMs, delayCts.Token);
+                Task completed = await Task.WhenAny(dnsTask, delayTask).ConfigureAwait(false);
+                if (completed != dnsTask) {
+                    _ = dnsTask.ContinueWith(task => _ = task.Exception, TaskContinuationOptions.OnlyOnFaulted);
                     cancellationToken.ThrowIfCancellationRequested();
+                    return Array.Empty<IPAddress>();
+                }
 
-                    IPEndPoint remoteEndpoint = new IPEndPoint(address.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any, 0);
-                    byte[] response = client.Receive(ref remoteEndpoint);
-                    long t4UnixMs = LocalUnixTimeMilliseconds();
-                    long t4StopwatchTicks = Stopwatch.GetTimestamp();
+                delayCts.Cancel();
+            }
 
-                    if (!IsValidNtpResponse(response)) {
-                        return null;
+            return await dnsTask.ConfigureAwait(false);
+        }
+
+        private static async Task<ClockSample> QueryNtpAddressAsync(string server, IPAddress address, CancellationToken cancellationToken) {
+            try {
+                using (var client = new UdpClient(address.AddressFamily))
+                using (var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)) {
+                    timeoutCts.CancelAfter(NtpTimeoutMs);
+                    using (timeoutCts.Token.Register(client.Close)) {
+                        byte[] request = new byte[NtpPacketSize];
+                        request[0] = 0x23;
+                        long t1UnixMs = LocalUnixTimeMilliseconds();
+                        WriteNtpTimestamp(request, 40, t1UnixMs);
+
+                        await client.SendAsync(request, request.Length, new IPEndPoint(address, NtpPort)).ConfigureAwait(false);
+                        UdpReceiveResult result = await client.ReceiveAsync().ConfigureAwait(false);
+                        long t4UnixMs = LocalUnixTimeMilliseconds();
+                        long t4StopwatchTicks = Stopwatch.GetTimestamp();
+
+                        if (!result.RemoteEndPoint.Address.Equals(address) || result.RemoteEndPoint.Port != NtpPort) {
+                            return null;
+                        }
+
+                        byte[] response = result.Buffer;
+                        if (!IsValidNtpResponse(response, request)) {
+                            return null;
+                        }
+
+                        long t2UnixMs = ReadNtpTimestamp(response, 32);
+                        long t3UnixMs = ReadNtpTimestamp(response, 40);
+                        long roundTripMs = (t4UnixMs - t1UnixMs) - (t3UnixMs - t2UnixMs);
+                        if (roundTripMs < 0 || roundTripMs > MaxAcceptedRoundTripMs) {
+                            return null;
+                        }
+
+                        long offsetMs = ((t2UnixMs - t1UnixMs) + (t3UnixMs - t4UnixMs)) / 2;
+                        return new ClockSample(t4UnixMs + offsetMs, t4StopwatchTicks, roundTripMs, offsetMs, $"NTP {server}", isNtp: true);
                     }
-
-                    long t2UnixMs = ReadNtpTimestamp(response, 32);
-                    long t3UnixMs = ReadNtpTimestamp(response, 40);
-                    long roundTripMs = (t4UnixMs - t1UnixMs) - (t3UnixMs - t2UnixMs);
-                    if (roundTripMs < 0 || roundTripMs > MaxAcceptedRoundTripMs) {
-                        return null;
-                    }
-
-                    long offsetMs = ((t2UnixMs - t1UnixMs) + (t3UnixMs - t4UnixMs)) / 2;
-                    return new ClockSample(t4UnixMs + offsetMs, t4StopwatchTicks, roundTripMs, offsetMs, $"NTP {server}");
                 }
             } catch (SocketException) {
+                cancellationToken.ThrowIfCancellationRequested();
             } catch (ObjectDisposedException) {
+                cancellationToken.ThrowIfCancellationRequested();
+            } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
             }
 
             return null;
@@ -193,13 +210,8 @@ namespace ScoreSaber.Core.Timing {
         private void ApplySample(ClockSample sample, bool logSync) {
             bool applied = false;
             lock (_lock) {
-                long ageMs = _hasNetworkTime ? ElapsedMilliseconds(_lastSyncStopwatchTicks, sample.StopwatchTicks) : long.MaxValue;
-                if (!_hasNetworkTime || sample.AccuracyMs < _accuracyMs || ageMs >= (long)RefreshInterval.TotalMilliseconds) {
-                    _hasNetworkTime = true;
-                    _anchorUnixMs = sample.UnixMs;
-                    _anchorStopwatchTicks = sample.StopwatchTicks;
-                    _lastSyncStopwatchTicks = sample.StopwatchTicks;
-                    _accuracyMs = sample.AccuracyMs;
+                if (ShouldReplaceAnchor(_networkAnchor, sample)) {
+                    _networkAnchor = sample;
                     applied = true;
                 }
             }
@@ -209,7 +221,20 @@ namespace ScoreSaber.Core.Timing {
             }
         }
 
-        private static bool IsValidNtpResponse(byte[] response) {
+        private static bool ShouldReplaceAnchor(ClockSample current, ClockSample candidate) {
+            if (current == null || candidate.IsNtp) {
+                return true;
+            }
+
+            long elapsedMs = ElapsedMilliseconds(current.StopwatchTicks, candidate.StopwatchTicks);
+            if (current.IsNtp) {
+                return elapsedMs > (long)StaleNtpThreshold.TotalMilliseconds;
+            }
+
+            return candidate.AccuracyMs < current.AccuracyMs || elapsedMs >= (long)RefreshInterval.TotalMilliseconds;
+        }
+
+        private static bool IsValidNtpResponse(byte[] response, byte[] request) {
             if (response == null || response.Length < NtpPacketSize) {
                 return false;
             }
@@ -217,7 +242,27 @@ namespace ScoreSaber.Core.Timing {
             int leapIndicator = (response[0] >> 6) & 0x3;
             int mode = response[0] & 0x7;
             int stratum = response[1];
-            return leapIndicator != 3 && (mode == 4 || mode == 5) && stratum > 0;
+            if (leapIndicator == 3 || (mode != 4 && mode != 5) || stratum == 0) {
+                return false;
+            }
+
+            for (int i = 0; i < 8; i++) {
+                if (response[24 + i] != request[40 + i]) {
+                    return false;
+                }
+            }
+
+            return HasNonZeroTimestamp(response, 32) && HasNonZeroTimestamp(response, 40);
+        }
+
+        private static bool HasNonZeroTimestamp(byte[] bytes, int offset) {
+            for (int i = 0; i < 8; i++) {
+                if (bytes[offset + i] != 0) {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static long LocalUnixTimeMilliseconds() {
@@ -265,12 +310,13 @@ namespace ScoreSaber.Core.Timing {
         }
 
         private sealed class ClockSample {
-            internal ClockSample(long unixMs, long stopwatchTicks, long accuracyMs, long offsetMs, string source) {
+            internal ClockSample(long unixMs, long stopwatchTicks, long accuracyMs, long offsetMs, string source, bool isNtp) {
                 UnixMs = unixMs;
                 StopwatchTicks = stopwatchTicks;
                 AccuracyMs = Math.Max(0, accuracyMs);
                 OffsetMs = offsetMs;
                 Source = source;
+                IsNtp = isNtp;
             }
 
             internal long UnixMs { get; }
@@ -278,6 +324,7 @@ namespace ScoreSaber.Core.Timing {
             internal long AccuracyMs { get; }
             internal long OffsetMs { get; }
             internal string Source { get; }
+            internal bool IsNtp { get; }
         }
     }
 }

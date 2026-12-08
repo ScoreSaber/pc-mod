@@ -1,53 +1,62 @@
-using ScoreSaber.Core.Configuration;
 using ScoreSaber.Features.Players.Domain;
-using ScoreSaber.Core.Presentation;
 using ScoreSaber.Core;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Zenject;
+using GeneratedApiException = ScoreSaber.Core.Api.Generated.ApiException;
 
 namespace ScoreSaber.Features.Players.Services {
     internal class LocalPlayerPanelSession : IInitializable, IDisposable {
         private const int RefreshIntervalMilliseconds = 240000;
 
         internal event Action<LocalPlayerPanelState> StateChanged;
+        internal event Action<string> RefreshFailed;
 
         private readonly GameSessionService _gameSessionService;
         private readonly PlayerProfileService _playerProfileService;
-        private readonly SettingsService _settings;
 
-        private LocalPlayerPanelData _currentPanelData;
         private CancellationTokenSource _refreshLoopCancellation;
         private CancellationTokenSource _refreshCancellation;
+        private bool _disposed;
 
-        internal LocalPlayerPanelState CurrentState { get; private set; } = LocalPlayerPanelState.Initial();
+        internal LocalPlayerPanelState CurrentState { get; private set; } = LocalPlayerPanelState.Loading;
 
-        public LocalPlayerPanelSession(GameSessionService gameSessionService, PlayerProfileService playerProfileService, SettingsService settings) {
+        public LocalPlayerPanelSession(GameSessionService gameSessionService, PlayerProfileService playerProfileService) {
             _gameSessionService = gameSessionService;
             _playerProfileService = playerProfileService;
-            _settings = settings;
         }
 
         public void Initialize() {
+            if (_disposed) {
+                return;
+            }
+
             _gameSessionService.LoginStatusChanged += GameSessionServiceLoginStatusChanged;
             if (_gameSessionService.Status == GameSessionService.LoginStatus.Success) {
                 StartRefreshLoop();
             }
         }
 
-        internal Task Refresh() => Refresh(CancellationToken.None);
-
-        internal void ApplyCurrentSettings() {
-            if (_currentPanelData == null) {
-                Publish(CurrentState);
-                return;
+        internal Task Refresh() {
+            if (_disposed) {
+                return Task.CompletedTask;
             }
 
-            PublishPlayer(_currentPanelData);
+            return Refresh(_refreshLoopCancellation?.Token ?? CancellationToken.None);
+        }
+
+        internal void ApplyCurrentSettings() {
+            if (!_disposed) {
+                StateChanged?.Invoke(CurrentState);
+            }
         }
 
         private void GameSessionServiceLoginStatusChanged(GameSessionService.LoginStatus loginStatus, string status) {
+            if (_disposed) {
+                return;
+            }
+
             if (loginStatus == GameSessionService.LoginStatus.Success) {
                 StartRefreshLoop();
                 return;
@@ -60,7 +69,7 @@ namespace ScoreSaber.Features.Players.Services {
         }
 
         private void StartRefreshLoop() {
-            if (_refreshLoopCancellation != null) {
+            if (_disposed || _refreshLoopCancellation != null) {
                 return;
             }
 
@@ -69,88 +78,83 @@ namespace ScoreSaber.Features.Players.Services {
         }
 
         private async Task RefreshLoop(CancellationToken cancellationToken) {
-            while (!cancellationToken.IsCancellationRequested) {
-                await Refresh(cancellationToken);
-                await Task.Delay(RefreshIntervalMilliseconds, cancellationToken);
+            try {
+                while (!cancellationToken.IsCancellationRequested) {
+                    await Refresh(cancellationToken);
+                    await Task.Delay(RefreshIntervalMilliseconds, cancellationToken);
+                }
+            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             }
         }
 
         private async Task Refresh(CancellationToken cancellationToken) {
+            if (_disposed || cancellationToken.IsCancellationRequested) {
+                return;
+            }
+
             _refreshCancellation?.Cancel();
             _refreshCancellation?.Dispose();
             _refreshCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             CancellationToken refreshToken = _refreshCancellation.Token;
 
+            if (CurrentState.Player == null) {
+                Publish(LocalPlayerPanelState.Loading);
+            }
+
             try {
-                Publish(LocalPlayerPanelState.Loading(CurrentState));
-                LocalPlayerPanelData panelData = await GetLocalPlayerPanelData();
-                if (refreshToken.IsCancellationRequested) {
-                    return;
+                PlayerProfile player = await GetLocalPlayerProfile(refreshToken);
+                if (!refreshToken.IsCancellationRequested && !_disposed) {
+                    Publish(player != null ? LocalPlayerPanelState.Loaded(player) : LocalPlayerPanelState.Unavailable());
                 }
-
-                _currentPanelData = panelData;
-                PublishPlayer(panelData);
-            } catch (OperationCanceledException) {
-            } catch (HttpErrorException ex) {
-                Publish(FromHttpError(ex));
+            } catch (Exception) when (refreshToken.IsCancellationRequested || _disposed) {
+            } catch (GeneratedApiException ex) when (ex.StatusCode == 404) {
+                Publish(LocalPlayerPanelState.Unavailable("Welcome to ScoreSaber! Set a score to create a profile"));
+            } catch (Exception ex) {
+                Plugin.Log.Error($"Failed to update local player ranking {ex}");
+                RefreshFailed?.Invoke("Failed to update local player ranking");
+                if (CurrentState.Player == null) {
+                    Publish(LocalPlayerPanelState.Unavailable());
+                }
             }
         }
 
-        private LocalPlayerPanelState FromHttpError(HttpErrorException ex) {
-            if (!ex.isScoreSaberError) {
-                Plugin.Log.Error("Failed to update local player ranking " + ex.ToString());
-                return LocalPlayerPanelState.PromptError(CurrentState, "Failed to update local player ranking", 1.5f);
+        private async Task<PlayerProfile> GetLocalPlayerProfile(CancellationToken cancellationToken) {
+            await ScoreSaber.Core.TaskExtensions.WaitUntil(
+                () => _gameSessionService.Status == GameSessionService.LoginStatus.Success
+                    || _gameSessionService.Status == GameSessionService.LoginStatus.Error,
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (_gameSessionService.Status != GameSessionService.LoginStatus.Success || _gameSessionService.LocalPlayerInfo == null) {
+                return null;
             }
-
-            return ex.scoreSaberError.ErrorMessage == "Player not found"
-                ? LocalPlayerPanelState.Message("Welcome to ScoreSaber! Set a score to create a profile")
-                : LocalPlayerPanelState.Message($"Failed to load player ranking: {ex.scoreSaberError.ErrorMessage}");
-        }
-
-        private async Task<LocalPlayerPanelData> GetLocalPlayerPanelData() {
-            await ScoreSaber.Core.TaskExtensions.WaitUntil(() => _gameSessionService.Status == GameSessionService.LoginStatus.Success);
 
             string playerId = _gameSessionService.LocalPlayerInfo.playerId;
-            return new LocalPlayerPanelData {
-                Player = await _playerProfileService.GetPlayerInfo(playerId, full: false),
-                UsesWilliumsPanel = PlayerPresentation.UsesWilliumsPanel(playerId),
-                UsesDenyahPanel = PlayerPresentation.UsesDenyahPanel(playerId)
-            };
-        }
-
-        private string FormatRanking(LocalPlayerPanelData panelData) {
-            if (!_settings.Current.showLocalPlayerRank) {
-                return "<b><color=#FFDE1A>Global Ranking: </color></b>Hidden";
-            }
-
-            if (panelData.Player == null) {
-                return CurrentState.GlobalRankingText;
-            }
-
-            return $"<b><color=#FFDE1A>Global Ranking: </color></b>#{string.Format("{0:n0}", panelData.Player.Stats.Rank)}<size=75%> (<color=#6772E5>{string.Format("{0:n0}", panelData.Player.Stats.TotalPP)}pp</color>)";
-        }
-
-        private void PublishPlayer(LocalPlayerPanelData panelData) {
-            Publish(LocalPlayerPanelState.Player(panelData.Player, panelData.UsesWilliumsPanel, panelData.UsesDenyahPanel, FormatRanking(panelData)));
+            return await _playerProfileService.GetPlayerProfile(playerId, cancellationToken);
         }
 
         private void Publish(LocalPlayerPanelState state) {
+            if (_disposed) {
+                return;
+            }
+
             CurrentState = state;
             StateChanged?.Invoke(state);
         }
 
         public void Dispose() {
+            if (_disposed) {
+                return;
+            }
+
+            _disposed = true;
             _gameSessionService.LoginStatusChanged -= GameSessionServiceLoginStatusChanged;
             _refreshLoopCancellation?.Cancel();
             _refreshLoopCancellation?.Dispose();
+            _refreshLoopCancellation = null;
             _refreshCancellation?.Cancel();
             _refreshCancellation?.Dispose();
-        }
-
-        private class LocalPlayerPanelData {
-            internal PlayerProfile Player { get; set; }
-            internal bool UsesWilliumsPanel { get; set; }
-            internal bool UsesDenyahPanel { get; set; }
+            _refreshCancellation = null;
         }
     }
 }

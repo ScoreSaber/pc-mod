@@ -1,0 +1,28 @@
+<bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
+  <macro.ss-palette />
+  <ss-card pref-width='64' pref-height='28' pad='2' spacing='1.1' child-align='UpperCenter'>
+    <ss-row pref-width='60' pref-height='3.8' child-align='MiddleLeft' spacing='0.8'>
+      <image src='ScoreSaber.Resources.logo.png' preserve-aspect='true' pref-width='3' pref-height='3' />
+      <ss-row pref-width='41.2' pref-height='3.8' child-align='MiddleLeft'>
+        <text id='title-text' text='' font-size='2.4' color='~foreground' align='CaplineLeft' overflow-mode='Ellipsis' word-wrapping='false' />
+      </ss-row>
+      <ss-button id='more-button' on-click='toggle-more' hover-hint='More controls' text='···' font-size='2.8' text-align='Midline' radius='0.9' pref-width='4.2' pref-height='3.6' />
+      <ss-button on-click='close' hover-hint='Hide panel (double-click trigger to reopen)' text='−' font-size='3.2' text-align='Midline' radius='0.9' pref-width='4.2' pref-height='3.6' />
+      <ss-button on-click='exit' hover-hint='Exit replay' icon='ScoreSaber.Resources.icons.close.png' icon-size='1.9' radius='0.9' pref-width='4.2' pref-height='3.6' />
+    </ss-row>
+
+    <ss-row pref-width='60' pref-height='6.2' child-align='MiddleLeft' spacing='0.9'>
+      <ss-button id='play-button' on-click='toggle-play' hover-hint='Play or pause' icon='ScoreSaber.Resources.icons.pause.png' icon-size='2.6' radius='1' pref-width='7.8' pref-height='5.8' />
+      <ss-button id='back-button' on-click='seek-back' hover-hint='Back 5 seconds' icon='ScoreSaber.Resources.icons.back.png' icon-size='2.2' radius='1' pref-width='5.2' pref-height='5.8' />
+      <ss-button id='forward-button' on-click='seek-forward' hover-hint='Forward 5 seconds' icon='ScoreSaber.Resources.icons.forward.png' icon-size='2.2' radius='1' pref-width='5.2' pref-height='5.8' />
+      <vertical pref-width='15.6' pref-height='5.8' child-expand-width='true' child-expand-height='false' child-align='MiddleLeft' spacing='0.2'>
+        <text id='time-text' text='' font-size='2.4' color='~foreground' align='CaplineLeft' word-wrapping='false' />
+        <text id='beat-text' text='' font-size='1.9' color='~muted' align='CaplineLeft' word-wrapping='false' />
+      </vertical>
+      <ss-button id='speed-button' on-click='toggle-speed' hover-hint='Playback speed' text='1.0×' font-size='2.3' icon='ScoreSaber.Resources.icons.caret-down.png' icon-size='1.5' radius='1' pref-width='10.4' pref-height='5.6' />
+      <ss-button id='view-button' on-click='toggle-view' hover-hint='Camera view' text='Main' font-size='2.2' icon='ScoreSaber.Resources.icons.caret-down.png' icon-size='1.5' radius='1' pref-width='11.3' pref-height='5.6' />
+    </ss-row>
+
+    <stack id='timeline' pref-width='60' pref-height='10.8' />
+  </ss-card>
+</bg>

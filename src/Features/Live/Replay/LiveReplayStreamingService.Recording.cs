@@ -17,20 +17,11 @@ namespace ScoreSaber.Features.Live.Replay {
             _metadata = metadata;
             _canUsePublicPresence = CanUsePublicPresenceForCurrentLevel();
             _hsvConfig = hsvConfig;
-            _recording = true;
-            _streaming = false;
-            _streamId = string.Empty;
-            _nextSequence = 1;
-            _chunkCount = 0;
-            _lastMaxScore = 0;
-            _playingPresenceSent = false;
             _paused = false;
-            _pauseStatePublished = false;
-            _publishedPausedState = false;
             _lastPauseSongTime = 0f;
             _lastStreamSongTime = 0f;
-            ResetBatch();
-            ResetCounts();
+            _lastMaxScore = 0;
+            ResetActiveStreamState(StreamPhase.Recording);
             Plugin.Log.Info("Live replay: Recording started.");
             TrySendPlayingPresence();
             TryStartStreaming();
@@ -53,12 +44,12 @@ namespace ScoreSaber.Features.Live.Replay {
         }
 
         internal void SetPaused(bool paused, float songTime) {
-            if (!_recording || _paused == paused) {
+            if (_phase == StreamPhase.Idle || _paused == paused) {
                 return;
             }
 
             _paused = paused;
-            _pauseStatePublished = false;
+            _publishedPaused = null;
             _lastPauseSongTime = songTime;
             TrySendPlayingPresence();
             TryStartStreaming();
@@ -168,18 +159,22 @@ namespace ScoreSaber.Features.Live.Replay {
         }
 
         private bool CanRecordEvent() {
-            if (!_recording) {
+            if (_phase == StreamPhase.Streaming) {
+                if (_ludus != null && _ludus.IsConnectedToLudus) {
+                    return true;
+                }
+
+                RestartStreamAfterConnectionLoss();
                 return false;
             }
 
-            if (_streaming && (_ludus == null || !_ludus.IsConnectedToLudus)) {
-                RestartStreamAfterConnectionLoss();
+            if (_phase == StreamPhase.Idle) {
                 return false;
             }
 
             TrySendPlayingPresence();
             TryStartStreaming();
-            return _streaming;
+            return _phase == StreamPhase.Streaming;
         }
     }
 }

@@ -1,0 +1,15 @@
+<bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
+  <modal id='menu-modal' click-off-closes='true' size-delta-x='34'>
+    <ss-col pref-width='34' pad='2' spacing='0.8' child-align='UpperCenter'>
+      <macro.for-each hosts='items'>
+        <macro.ss-palette />
+        <clickable-image id='row' ss-shape='rounded' default-color='~clear' highlight-color='~row-highlight' active='~visible' on-click='clicked' pref-width='30' pref-height='5.6'>
+          <ss-row pref-width='30' pref-height='5.6' child-align='MiddleLeft' spacing='1.6' pad-left='2'>
+            <image src='~icon' image-color='~icon-color' preserve-aspect='true' pref-width='2.8' pref-height='2.8' />
+            <text text='~label' color='~foreground' font-size='2.9' bold='true' align='CaplineLeft' />
+          </ss-row>
+        </clickable-image>
+      </macro.for-each>
+    </ss-col>
+  </modal>
+</bg>
