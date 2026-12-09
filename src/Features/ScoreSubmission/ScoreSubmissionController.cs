@@ -74,7 +74,12 @@ namespace ScoreSaber.Features.ScoreSubmission {
                 _liveReplayStreamingService.Complete(request.Results, request.PlayOutcomeTime, playOutcomeOverride);
                 if (!TryDecideSubmission(request, playOutcomeOverride, out bool showStatus, out string reason)) {
                     Plugin.Log.Debug($"Score submission decision: Ignore {reason}");
-                    _submissionWorkflow.DiscardReplay();
+                    if (ShouldSaveLocallyWhenNotSubmitted(request)) {
+                        Plugin.Log.Debug($"Saving non-submitted play locally ({reason})");
+                        _submissionWorkflow.SaveLocalPlayOnly(request.BeatmapLevel, request.BeatmapKey, request.Results, request.PlayOutcomeTime, playOutcomeOverride).RunTask();
+                    } else {
+                        _submissionWorkflow.DiscardReplay();
+                    }
                     return;
                 }
 
@@ -99,7 +104,6 @@ namespace ScoreSaber.Features.ScoreSubmission {
                     request.Results,
                     request.PlayOutcomeTime,
                     playOutcomeOverride,
-                    visibleUpload,
                     visibleUpload ? Emit : (Action<ScoreSubmissionStatus>)null);
 
                 if (result.Success) {
@@ -211,6 +215,22 @@ namespace ScoreSaber.Features.ScoreSubmission {
             showStatus = true;
             reason = "level cleared";
             return true;
+        }
+
+        private bool ShouldSaveLocallyWhenNotSubmitted(ScoreSubmissionRequest request) {
+            if (_replayState.IsPlaybackEnabled) {
+                return false;
+            }
+
+            if (request.GameMode != "Solo" && request.GameMode != "Multiplayer") {
+                return false;
+            }
+
+            if (request.Practicing || (_practiceViewController != null && _practiceViewController.isInViewControllerHierarchy)) {
+                return false;
+            }
+
+            return request.Results.multipliedScore > 0 || request.Results.missedCount > 0 || request.Results.badCutsCount > 0;
         }
 
         private ScoreSaberPlayOutcome? GetPlayOutcomeOverride(ScoreSubmissionRequest request) {

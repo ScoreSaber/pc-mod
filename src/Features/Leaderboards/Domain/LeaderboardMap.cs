@@ -7,6 +7,12 @@ namespace ScoreSaber.Features.Leaderboards.Domain {
         internal ScoreMap[] Scores { get; set; }
         internal ScoreMap PlayerScore { get; set; }
 
+        internal LeaderboardMap(LeaderboardInfoMap leaderboardInfo, ScoreMap[] scores, ScoreMap playerScore = null) {
+            LeaderboardInfo = leaderboardInfo;
+            Scores = scores;
+            PlayerScore = playerScore;
+        }
+
         internal LeaderboardMap(LeaderboardSnapshot leaderboard, BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, int maxMultipliedScore, ReplayStorageService replayStorageService) {
             LeaderboardInfo = new LeaderboardInfoMap(leaderboard.Leaderboard, beatmapLevel, beatmapKey);
             PlayerScore = leaderboard.PlayerScore == null

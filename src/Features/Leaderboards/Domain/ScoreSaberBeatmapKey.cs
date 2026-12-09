@@ -42,6 +42,17 @@ namespace ScoreSaber.Features.Leaderboards.Domain {
 
         internal static bool IsWipLevelId(string levelId) => !string.IsNullOrEmpty(levelId) && (levelId.IndexOf(WipLevelSuffix, StringComparison.OrdinalIgnoreCase) >= 0 || levelId.IndexOf(WipLevelSegment, StringComparison.OrdinalIgnoreCase) >= 0);
 
+        internal static BeatmapDifficulty ToBeatmapDifficulty(int rating) => (BeatmapDifficulty)Math.Max(0, (rating - 1) / 2);
+
+        internal static int ToDifficultyRating(BeatmapKey beatmapKey) => BeatmapDifficultyMethods.DefaultRating(beatmapKey.difficulty);
+
+        internal static string ToGameMode(BeatmapKey beatmapKey) => $"Solo{beatmapKey.CharacteristicSerializedName()}";
+
+        internal static string ToCharacteristicName(string gameMode) =>
+            !string.IsNullOrEmpty(gameMode) && gameMode.StartsWith("Solo", StringComparison.OrdinalIgnoreCase) && gameMode.Length > 4
+                ? gameMode.Substring(4)
+                : (gameMode ?? string.Empty);
+
         private static string FormatSongHash(string levelId) => levelId.IndexOf(CustomLevelPrefix, StringComparison.Ordinal) >= 0
             ? levelId.Replace(CustomLevelPrefix, string.Empty)
             : OstLevelPrefix + levelId;

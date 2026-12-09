@@ -1,0 +1,20 @@
+<bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
+	<macro.ss-palette />
+	<modal id='plays-filter-modal' click-off-closes='true' size-delta-x='56' size-delta-y='44'>
+		<bg>
+			<ss-col pref-width='50' pref-height='32' anchor-pos-y='3.5' child-align='UpperCenter' spacing='1.2'>
+				<text text='Filter plays' color='~foreground' bold='true' font-size='3.8' align='Left' pref-width='50' pref-height='4.5' />
+				<ss-separator pref-width='50' />
+				<vertical pref-width='50' child-expand-height='false' child-align='UpperCenter' spacing='0.6'>
+					<toggle-setting text='Clears' value='show-clears' bind-value='true' apply-on-change='true' />
+					<toggle-setting text='Restarts' value='show-restarts' bind-value='true' apply-on-change='true' />
+					<toggle-setting text='Quits' value='show-quits' bind-value='true' apply-on-change='true' />
+					<toggle-setting text='Fails' value='show-fails' bind-value='true' apply-on-change='true' />
+				</vertical>
+			</ss-col>
+			<ss-row anchor-min-x='0.5' anchor-max-x='0.5' anchor-min-y='0' anchor-max-y='0' anchor-pos-y='5' size-delta-x='50' size-delta-y='6' child-align='MiddleRight'>
+				<ss-button on-click='close' text='Done' font-size='2.6' pref-width='14' pref-height='5' />
+			</ss-row>
+		</bg>
+	</modal>
+</bg>

@@ -1,0 +1,12 @@
+<bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
+	<modal id='confirm-modal' click-off-closes='true' size-delta-x='66' size-delta-y='30'>
+		<vertical pref-width='62' pref-height='26' horizontal-fit='PreferredSize' vertical-fit='PreferredSize' child-align='MiddleCenter' pad='2' spacing='1.5'>
+			<text text='Watch replay up to here?' align='Center' font-size='4.2' bold='true' pref-width='58' pref-height='5' />
+			<text text='~confirm-body' align='Center' font-size='3.0' word-wrapping='true' pref-width='58' pref-height='8' />
+			<horizontal horizontal-fit='PreferredSize' vertical-fit='PreferredSize' spacing='3'>
+				<button text='Cancel' on-click='cancel' pref-width='24' pref-height='8' />
+				<action-button text='Watch Replay' on-click='confirm' pref-width='28' pref-height='8' />
+			</horizontal>
+		</vertical>
+	</modal>
+</bg>

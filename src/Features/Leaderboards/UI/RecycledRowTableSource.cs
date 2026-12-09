@@ -76,11 +76,15 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         private readonly string _reuseIdentifier = "ScoreSaber" + typeof(TRow).Name;
         private readonly float _rowHeight;
         private readonly Action<TRow> _initialize;
-        private readonly Action<TRow, TItem> _bind;
+        private readonly Action<TRow, TItem, int> _bind;
 
         internal IReadOnlyList<TItem> Items { get; set; } = Array.Empty<TItem>();
 
-        internal RecycledRowTableSource(float rowHeight, Action<TRow> initialize, Action<TRow, TItem> bind) {
+        internal RecycledRowTableSource(float rowHeight, Action<TRow> initialize, Action<TRow, TItem> bind)
+            : this(rowHeight, initialize, (row, item, _) => bind(row, item)) {
+        }
+
+        internal RecycledRowTableSource(float rowHeight, Action<TRow> initialize, Action<TRow, TItem, int> bind) {
             _rowHeight = rowHeight;
             _initialize = initialize;
             _bind = bind;
@@ -103,7 +107,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
                 _initialize(row);
             }
 
-            _bind((TRow)cell.Row, Items[index]);
+            _bind((TRow)cell.Row, Items[index], index);
             return cell;
         }
     }

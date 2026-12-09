@@ -412,6 +412,7 @@
     <EmbeddedResource Include="Features\Leaderboards\Adapters\LeaderboardCore\ScoreSaberLeaderboardCoreViewController.bsml" />
     <EmbeddedResource Include="Features\SettingsMenu\SettingsModal.bsml" />
     <EmbeddedResource Include="Features\Leaderboards\UI\LeaderboardMenu.bsml" />
+    <EmbeddedResource Include="Features\Leaderboards\UI\PlayerPlaysFilterModal.bsml" />
     <EmbeddedResource Include="Features\Leaderboards\UI\ScoreDetails\ScoreDetailModal.bsml" />
     <EmbeddedResource Include="Features\MainMenu\MainFlow\PlayerProfile\PlayerScoresViewController.bsml" />
     <EmbeddedResource Include="Features\MainMenu\MainFlow\GlobalLeaderboard\GlobalViewController.bsml" />
@@ -429,6 +430,7 @@
     <EmbeddedResource Include="Features\Realms\RealmSwitcher.bsml" />
     <EmbeddedResource Include="Features\MainMenu\MainFlow\Teams\UI\TeamHost.bsml" />
     <EmbeddedResource Include="Features\Replays\UI\ReplayHandPanel.bsml" />
+    <EmbeddedResource Include="Features\Replays\UI\PauseReplayConfirmModal.bsml" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\country.png" />

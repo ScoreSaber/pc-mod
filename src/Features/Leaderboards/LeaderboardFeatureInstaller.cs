@@ -7,6 +7,7 @@ namespace ScoreSaber.Features.Leaderboards {
     internal class LeaderboardFeatureInstaller : Installer {
         public override void InstallBindings() {
             Container.Bind<BeatmapMaxScoreCache>().AsSingle();
+            Container.Bind<BeatmapScoreTimelineService>().AsSingle();
             Container.Bind<LeaderboardPlayerScoreCache>().AsSingle();
             Container.Bind<LeaderboardScreenLoader>().AsSingle();
             Container.BindInterfacesAndSelfTo<LeaderboardScreenSession>().AsSingle();
@@ -18,6 +19,7 @@ namespace ScoreSaber.Features.Leaderboards {
             Container.BindInterfacesTo<LeaderboardStatusController>().AsSingle().NonLazy();
             Container.BindInterfacesAndSelfTo<LeaderboardModalFlow>().AsSingle();
             Container.Bind<LeaderboardMenu>().AsSingle();
+            Container.Bind<PlayerPlaysFilterModal>().AsSingle();
 
             Container.Bind<PanelView>().FromNewComponentAsViewController().AsSingle();
             Container.Bind<ScoreSaberLeaderboardCoreViewController>().FromNewComponentAsViewController().AsSingle();

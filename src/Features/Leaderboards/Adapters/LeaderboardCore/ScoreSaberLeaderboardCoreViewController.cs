@@ -6,6 +6,7 @@ using IPA.Utilities;
 using ScoreSaber.Core;
 using ScoreSaber.Core.Configuration;
 using ScoreSaber.Core.Presentation;
+using ScoreSaber.Core.Presentation.BSML;
 using ScoreSaber.Features.Leaderboards.Domain;
 using ScoreSaber.Features.Leaderboards.UI;
 using ScoreSaber.Features.Players.Domain;
@@ -39,7 +40,10 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             nameof(ScoresActive),
             nameof(LoadingActive),
             nameof(ErrorActive),
+            nameof(FooterActive),
             nameof(PersonalBestActive),
+            nameof(MyPlaysEntryActive),
+            nameof(MyPlaysControlsActive),
             nameof(StatusChipActive),
             nameof(UpEnabled),
             nameof(DownEnabled),
@@ -66,6 +70,12 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         private readonly CustomCellListTableData _leaderboardList = null;
         [UIComponent("personal-best-row")]
         private readonly RectTransform _personalBestRow = null;
+        [UIComponent("sort-accuracy-button")]
+        private readonly ScoreSaberButton _sortAccuracyButton = null;
+        [UIComponent("sort-time-button")]
+        private readonly ScoreSaberButton _sortTimeButton = null;
+        [UIComponent("filter-plays-button")]
+        private readonly ScoreSaberButton _filterPlaysButton = null;
         [UIComponent("error-state")]
         private readonly RectTransform _errorState = null;
         [UIComponent("status-chip-background")]
@@ -76,6 +86,10 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         private readonly RealmSwitcher _realmSwitcher = null;
         [UIComponent("scope-segmented-control")]
         private readonly IconSegmentedControl _scopeSegmentedControl = null;
+        [UIComponent("page-up-button")]
+        private readonly Button _pageUpButton = null;
+        [UIComponent("page-down-button")]
+        private readonly Button _pageDownButton = null;
 
         private PlatformLeaderboardViewController _platformLeaderboardViewController;
         private SettingsService _settings;
@@ -100,10 +114,14 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         private readonly HashSet<Touchable> _disabledNavTouchables = new HashSet<Touchable>();
         private LeaderboardScreenState _state = LeaderboardScreenState.Loading();
         private LeaderboardScreenScope _scope = LeaderboardScreenScope.Global;
+        private PlayerPlaysViewOptions? _shownPlayerPlaysOptions;
 
         internal event Action<ScoreMap> ScoreSelected;
         internal event Action<string> PlayerSelected;
         internal event Action<LeaderboardScreenScope> ScopeSelected;
+        internal event Action MyPlaysToggled;
+        internal event Action<PlayerPlaysSortField> PlayerPlaysSortToggled;
+        internal event Action PlayerPlaysFilterClicked;
         internal event Action PageUpRequested;
         internal event Action PageDownRequested;
 
@@ -151,8 +169,17 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         [UIValue("error-active")]
         private bool ErrorActive => !ScoresActive && !LoadingActive;
 
+        [UIValue("footer-active")]
+        private bool FooterActive => PersonalBestActive || MyPlaysEntryActive || MyPlaysControlsActive;
+
         [UIValue("personal-best-active")]
-        private bool PersonalBestActive => _state.Leaderboard?.PlayerScore != null && _settings.Current.Shows(LeaderboardElement.PersonalBest);
+        private bool PersonalBestActive => !MyPlaysEntryActive && !MyPlaysControlsActive && _state.Leaderboard?.PlayerScore != null && _settings.Current.Shows(LeaderboardElement.PersonalBest);
+
+        [UIValue("my-plays-entry-active")]
+        private bool MyPlaysEntryActive => _scope == LeaderboardScreenScope.AroundPlayer && !_state.ViewingPlayerPlays;
+
+        [UIValue("my-plays-controls-active")]
+        private bool MyPlaysControlsActive => _scope == LeaderboardScreenScope.AroundPlayer && _state.ViewingPlayerPlays;
 
         [UIValue("status-chip-active")]
         private bool StatusChipActive => _state.Status != LeaderboardScreenStatus.Loading && _settings.Current.Shows(LeaderboardElement.StatusChip);
@@ -165,6 +192,8 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
 
         [UIValue("error-title")]
         private string ErrorTitle => _state.Status switch {
+            LeaderboardScreenStatus.Empty when _state.ViewingPlayerPlays && _state.HasFilteredOutPlays => "No matching plays",
+            LeaderboardScreenStatus.Empty when _state.ViewingPlayerPlays => "No plays yet",
             LeaderboardScreenStatus.Empty => "No scores",
             LeaderboardScreenStatus.NoLeaderboard => "No leaderboard yet",
             LeaderboardScreenStatus.NoPlayerScore => "No score yet",
@@ -208,6 +237,21 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             HidePlatformControls();
         }
 
+        private static void DisableHoverScale(Component button) {
+            if (button == null) {
+                return;
+            }
+
+            foreach (ScaleRectTransformViewStateTransition scaleTransition in button.GetComponentsInChildren<ScaleRectTransformViewStateTransition>(true)) {
+                UnityEngine.Object.DestroyImmediate(scaleTransition);
+            }
+
+            Transform icon = button.transform.Find("Icon");
+            if (icon != null) {
+                icon.localScale = Vector3.one;
+            }
+        }
+
         private void ApplyCanvasRaycastPadding() {
             const float padding = 12f;
             var rect = (RectTransform)transform;
@@ -222,6 +266,8 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         private void Parsed() {
             ApplyCanvasRaycastPadding();
             _statusChipBackground.color = LeaderboardStyle.WithAlpha(LeaderboardStyle.Panel, 0.96f);
+            DisableHoverScale(_pageUpButton);
+            DisableHoverScale(_pageDownButton);
 
             if (_scopeSegmentedControl != null) {
                 _scopeSegmentedControl.gameObject.SetActive(true);
@@ -242,7 +288,13 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             }
 
             _tableDataSource = new RecycledRowTableSource<ScoreMap, LeaderboardScoreRowView>(6.6f, InitializeRow,
-                (row, score) => row.Bind(score, _ranked, score.Score.Player.Id == _gameSessionService.LocalPlayerInfo?.playerId));
+                (row, score, index) => {
+                    if (score.IsPlayerPlayHistory) {
+                        row.Bind(score, _ranked, score.Score.PersonalBest, rankOverride: _state.PageStartRank + index);
+                    } else {
+                        row.Bind(score, _ranked, score.Score.Player.Id == _gameSessionService.LocalPlayerInfo?.playerId);
+                    }
+                });
             _tableView = _leaderboardList.GetTableView();
             _tableView.selectionType = TableViewSelectionType.None;
             _tableView.SetDataSource(_tableDataSource, true);
@@ -304,6 +356,8 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
                 _personalBestView.Clear();
             }
 
+            UpdatePlayerPlaysControls(state.PlayerPlaysOptions);
+
             if (ErrorActive && state.Status != _shownScreenStatus) {
                 _animator.Settle(_errorState);
             }
@@ -314,6 +368,62 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             if (isActivated) {
                 HidePlatformControls();
             }
+        }
+
+        [UIAction("my-plays-clicked")]
+        private void MyPlaysClicked() {
+            _revealFrom = -1f;
+            MyPlaysToggled?.Invoke();
+        }
+
+        [UIAction("sort-accuracy-clicked")]
+        private void SortAccuracyClicked() {
+            _revealFrom = -1f;
+            PlayerPlaysSortToggled?.Invoke(PlayerPlaysSortField.Accuracy);
+        }
+
+        [UIAction("sort-time-clicked")]
+        private void SortTimeClicked() {
+            _revealFrom = -1f;
+            PlayerPlaysSortToggled?.Invoke(PlayerPlaysSortField.Time);
+        }
+
+        [UIAction("filter-plays-clicked")]
+        private void FilterPlaysClicked() => PlayerPlaysFilterClicked?.Invoke();
+
+        private void UpdatePlayerPlaysControls(PlayerPlaysViewOptions options) {
+            if (_sortAccuracyButton == null || _sortTimeButton == null || _filterPlaysButton == null) {
+                return;
+            }
+
+            if (_shownPlayerPlaysOptions.HasValue && _shownPlayerPlaysOptions.Value.Equals(options)) {
+                return;
+            }
+
+            _shownPlayerPlaysOptions = options;
+            ApplySortButtonVisuals(_sortAccuracyButton, options.SortField == PlayerPlaysSortField.Accuracy, options.SortDescending);
+            ApplySortButtonVisuals(_sortTimeButton, options.SortField == PlayerPlaysSortField.Time, options.SortDescending);
+
+            int enabledFilters = options.Filter.EnabledCount;
+            bool filtered = enabledFilters < 4;
+            _filterPlaysButton.ApplyText(filtered ? $"Filters ({enabledFilters}/4)" : "Filters");
+            ApplyControlButtonColors(_filterPlaysButton, filtered);
+        }
+
+        private static void ApplySortButtonVisuals(ScoreSaberButton button, bool active, bool descending) {
+            string icon = active
+                ? (descending ? "ScoreSaber.Resources.icons.caret-down.png" : "ScoreSaber.Resources.icons.caret-up.png")
+                : "ScoreSaber.Resources.icons.chevrons-up-down.png";
+            button.ApplyIcon(icon);
+            ApplyControlButtonColors(button, active, mutedIconWhenInactive: true);
+        }
+
+        private static void ApplyControlButtonColors(ScoreSaberButton button, bool active, bool mutedIconWhenInactive = false) {
+            Color borderColor = active ? LeaderboardStyle.Primary : LeaderboardStyle.Control;
+            button.Background.DefaultColor = borderColor;
+            button.Background.color = borderColor;
+            button.Icon.color = active ? LeaderboardStyle.Primary : (mutedIconWhenInactive ? LeaderboardStyle.Muted : LeaderboardStyle.Foreground);
+            button.Label.color = active ? LeaderboardStyle.Primary : LeaderboardStyle.Foreground;
         }
 
         [UIAction("up-clicked")]

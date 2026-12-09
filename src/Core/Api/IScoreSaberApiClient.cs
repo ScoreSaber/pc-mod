@@ -22,6 +22,7 @@ namespace ScoreSaber.Core.Api {
         Task<byte[]> DownloadReplay(int scoreId, CancellationToken cancellationToken);
         Task<ScoreStatsResponse> GetScoreStats(int scoreId, CancellationToken cancellationToken);
         Task<PagedResult<PlayerPlay>> GetPlayerPlays(string playerId, PlayerPlaysTab tab, int page, int limit, CancellationToken cancellationToken, string search = null);
+        Task<PagedResult<PlayerPlay>> GetPlayerLeaderboardPlays(string playerId, int leaderboardId, int page, int limit, CancellationToken cancellationToken);
         Task<List<LivePlayerTournamentSummary>> ListLivePlayerTournaments(GameSession session, CancellationToken cancellationToken);
         Task<List<LivePlayerRoomSummary>> ListLivePlayerRooms(string tournamentId, GameSession session, CancellationToken cancellationToken);
         Task<LivePlayerRoomDetails> GetLivePlayerRoom(string tournamentId, string matchId, GameSession session, CancellationToken cancellationToken);

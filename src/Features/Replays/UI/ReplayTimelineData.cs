@@ -27,11 +27,15 @@ namespace ScoreSaber.Features.Replays.UI {
     internal sealed class ReplayTimelineData {
         private readonly ReplayTimeSyncController _timeSync;
         private readonly bool _canPlayPastFail;
+        private readonly float _recordedEndTime;
 
         public ReplayTimelineData(ReplayFile file, ReplayTimeSyncController timeSync, ReplayState replayState) {
             _timeSync = timeSync;
             FailTime = file.metadata.FailTime;
             _canPlayPastFail = file.metadata.Modifiers?.Contains("NF") == true;
+            _recordedEndTime = file.poseKeyframes != null && file.poseKeyframes.Count > 0
+                ? file.poseKeyframes[file.poseKeyframes.Count - 1].Time
+                : 0f;
             BeatsPerMinute = replayState.CurrentBeatmapLevel.beatsPerMinute;
             Markers = file.noteKeyframes
                 .Where(note => note.EventType == NoteEventType.Miss || note.EventType == NoteEventType.BadCut)
@@ -50,7 +54,19 @@ namespace ScoreSaber.Features.Replays.UI {
 
         internal float Duration => _timeSync.SongLength;
 
-        internal float Limit => FailTime > 0f && !_canPlayPastFail ? FailTime : Duration;
+        internal float Limit {
+            get {
+                if (FailTime > 0f && !_canPlayPastFail) {
+                    return FailTime;
+                }
+
+                if (_recordedEndTime > 0f && _recordedEndTime < Duration - 0.5f) {
+                    return _recordedEndTime;
+                }
+
+                return Duration;
+            }
+        }
 
         internal int Beat(float time) => Mathf.FloorToInt(time * BeatsPerMinute / 60f);
 

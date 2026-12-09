@@ -1,5 +1,11 @@
 using ScoreSaber.Core.Api;
 using ScoreSaber.Core.Gameplay;
+using ScoreSaber.Core.Platform;
+using ScoreSaber.Features.Leaderboards.Domain;
+using ScoreSaber.Features.Leaderboards.Services;
+using ScoreSaber.Features.LocalPlays.Domain;
+using ScoreSaber.Features.LocalPlays.Services;
+using ScoreSaber.Features.Players.Domain;
 using ScoreSaber.Features.Players.Services;
 using ScoreSaber.Features.Replays;
 using ScoreSaber.Features.ScoreSubmission.Domain;
@@ -14,53 +20,165 @@ namespace ScoreSaber.Features.ScoreSubmission.Services {
 
         private readonly GameSessionService _gameSessionService;
         private readonly ReplayService _replayService;
-        private readonly ReplayStorageService _replayStorageService;
-        private readonly RecentReplayCache _recentReplayCache;
+        private readonly LocalPlayStore _localPlayStore;
+        private readonly BeatmapMaxScoreCache _maxScoreCache;
+        private readonly BeatmapScoreTimelineService _beatmapScoreTimelineService;
         private readonly ScoreUploadPayloadBuilder _payloadBuilder;
         private readonly IScoreSaberApiClient _apiClient;
 
         public ScoreSubmissionWorkflow(
             GameSessionService gameSessionService,
             ReplayService replayService,
-            ReplayStorageService replayStorageService,
-            RecentReplayCache recentReplayCache,
+            LocalPlayStore localPlayStore,
+            BeatmapMaxScoreCache maxScoreCache,
+            BeatmapScoreTimelineService beatmapScoreTimelineService,
             ScoreUploadPayloadBuilder payloadBuilder,
             IScoreSaberApiClient apiClient) {
             _gameSessionService = gameSessionService;
             _replayService = replayService;
-            _replayStorageService = replayStorageService;
-            _recentReplayCache = recentReplayCache;
+            _localPlayStore = localPlayStore;
+            _maxScoreCache = maxScoreCache;
+            _beatmapScoreTimelineService = beatmapScoreTimelineService;
             _payloadBuilder = payloadBuilder;
             _apiClient = apiClient;
         }
 
-        internal async Task<ScoreUploadResult> SubmitScore(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, LevelCompletionResults results, float playOutcomeTime, ScoreSaberPlayOutcome? playOutcomeOverride, bool saveLocalReplay, Action<ScoreSubmissionStatus> statusChanged) {
+        internal async Task<ScoreUploadResult> SubmitScore(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, LevelCompletionResults results, float playOutcomeTime, ScoreSaberPlayOutcome? playOutcomeOverride, Action<ScoreSubmissionStatus> statusChanged) {
             Report(statusChanged, ScoreUploadStatus.Packaging, "Packaging score...");
             ReplaySerializationResult replay = await WriteSerializedReplay(statusChanged);
             if (replay == null || replay.Replay == null) {
                 return Error("Failed to upload (failed to serialize replay)");
             }
 
+            float outcomeTime = GetPlayOutcomeTime(results, playOutcomeTime, replay.FailTime);
+            LocalPlayRecord localRecord = await SavePlayLocally(beatmapLevel, beatmapKey, results, outcomeTime, playOutcomeOverride, replay);
+
             if (!await EnsureScoreUploadSession()) {
                 return Error("ScoreSaber is not authenticated");
             }
 
-            float outcomeTime = GetPlayOutcomeTime(results, playOutcomeTime, replay.FailTime);
             ScoreUploadPayload payload = _payloadBuilder.Build(beatmapLevel, beatmapKey, results, _gameSessionService.LocalPlayerInfo, outcomeTime, playOutcomeOverride);
 
             Plugin.Log.Debug($"Upload payload size: data={payload.EncryptedScoreData.Length} chars, replay={replay.Replay.Length} bytes");
             ScoreUploadResult result = await UploadWithRetries(payload.EncryptedScoreData, payload.ScoreData.InfoHash, replay.Replay, statusChanged);
             if (result.Success) {
-                _recentReplayCache.Save(payload.ScoreData, replay.Replay);
-                if (saveLocalReplay) {
-                    _replayStorageService.SaveLocalReplay(payload.ScoreData, beatmapKey, replay.Replay);
-                }
+                _localPlayStore.MarkUploaded(localRecord);
             }
 
             return result;
         }
 
+        internal async Task SaveLocalPlayOnly(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, LevelCompletionResults results, float playOutcomeTime, ScoreSaberPlayOutcome? playOutcomeOverride) {
+            ReplaySerializationResult replay = await _replayService.WriteReplay();
+            if (replay == null) {
+                return;
+            }
+
+            float outcomeTime = GetPlayOutcomeTime(results, playOutcomeTime, replay.FailTime);
+            await SavePlayLocally(beatmapLevel, beatmapKey, results, outcomeTime, playOutcomeOverride, replay);
+        }
+
         internal void DiscardReplay() => _replayService.DiscardReplay();
+
+        private async Task<LocalPlayRecord> SavePlayLocally(
+            BeatmapLevel beatmapLevel,
+            BeatmapKey beatmapKey,
+            LevelCompletionResults results,
+            float outcomeTime,
+            ScoreSaberPlayOutcome? playOutcomeOverride,
+            ReplaySerializationResult replay) {
+            try {
+                if (beatmapLevel == null || string.IsNullOrEmpty(beatmapKey.levelId)) {
+                    return null;
+                }
+
+                string songHash = ResolveLocalSongHash(beatmapKey);
+                if (string.IsNullOrEmpty(songHash)) {
+                    return null;
+                }
+
+                ScoreSaberPlayOutcome outcome = playOutcomeOverride ?? ScoreSaberPlayOutcomes.FromLevelCompletionResults(results);
+                int maxScoreAtOutcome = 0;
+
+                if (replay.ReplayFile?.scoreKeyframes != null) {
+                    for (int i = replay.ReplayFile.scoreKeyframes.Count - 1; i >= 0; i--) {
+                        int? immediateMax = replay.ReplayFile.scoreKeyframes[i].ImmediateMaxPossibleScore;
+                        if (immediateMax.HasValue && immediateMax.Value > 0) {
+                            maxScoreAtOutcome = immediateMax.Value;
+                            break;
+                        }
+                    }
+                }
+
+                int fullMapMaxScore = 0;
+                if (outcome != ScoreSaberPlayOutcome.Clear && maxScoreAtOutcome <= 0) {
+                    BeatmapScoreTimeline timeline = await _beatmapScoreTimelineService.GetTimeline(beatmapLevel, beatmapKey);
+                    if (timeline != null) {
+                        fullMapMaxScore = timeline.FullMapMaxScore;
+                        maxScoreAtOutcome = timeline.GetMaxScoreAtTime(outcomeTime, results.multipliedScore);
+                    }
+                }
+
+                if (fullMapMaxScore <= 0) {
+                    try {
+                        fullMapMaxScore = await _maxScoreCache.GetMaxScore(beatmapLevel, beatmapKey);
+                    } catch (Exception ex) {
+                        Plugin.Log.Debug($"Failed to resolve max score for local play {songHash}: {ex.Message}");
+                    }
+                }
+
+                LocalPlayerInfo playerInfo = _gameSessionService.LocalPlayerInfo;
+                string playerId = _gameSessionService.GameSession?.PlayerId ?? playerInfo?.playerId ?? string.Empty;
+                string playerName = _gameSessionService.GameSession?.PlayerName ?? playerInfo?.playerName ?? string.Empty;
+
+                var request = new LocalPlaySaveRequest {
+                    PlayerId = playerId,
+                    PlayerName = playerName,
+                    SongHash = songHash,
+                    Difficulty = ScoreSaberBeatmapKey.ToDifficultyRating(beatmapKey),
+                    GameMode = ScoreSaberBeatmapKey.ToGameMode(beatmapKey),
+                    SongName = beatmapLevel.songName ?? string.Empty,
+                    SongSubName = beatmapLevel.songSubName ?? string.Empty,
+                    SongAuthorName = beatmapLevel.songAuthorName ?? string.Empty,
+                    LevelAuthorName = ScoreSaberUploadData.FriendlyLevelAuthorName(beatmapLevel.allMappers, beatmapLevel.allLighters),
+                    Bpm = Convert.ToInt32(beatmapLevel.beatsPerMinute),
+                    UnmodifiedScore = results.multipliedScore,
+                    ModifiedScore = results.modifiedScore,
+                    FullMapMaxScore = fullMapMaxScore,
+                    MaxScoreAtOutcome = maxScoreAtOutcome,
+                    Mods = ScoreSaberGameplayModifiers.ToCodeList(results),
+                    BadCuts = results.badCutsCount,
+                    MissedNotes = results.missedCount,
+                    MaxCombo = results.maxCombo,
+                    FullCombo = results.fullCombo,
+                    PlayOutcome = outcome,
+                    PlayOutcomeTime = outcomeTime,
+                    DeviceHmd = VRDevices.GetDeviceHMD(),
+                    DeviceControllerLeft = VRDevices.GetDeviceControllerLeft(),
+                    DeviceControllerRight = VRDevices.GetDeviceControllerRight(),
+                    SerializedReplay = replay.Replay
+                };
+
+                return await _localPlayStore.SavePlayAsync(request);
+            } catch (Exception ex) {
+                Plugin.Log.Error($"Failed to save local play record: {ex}");
+                return null;
+            }
+        }
+
+        private static string ResolveLocalSongHash(BeatmapKey beatmapKey) {
+            if (ScoreSaberBeatmapKey.TryGetSongHash(beatmapKey, out string songHash)) {
+                return songHash;
+            }
+
+            if (string.IsNullOrEmpty(beatmapKey.levelId)) {
+                return string.Empty;
+            }
+
+            return beatmapKey.levelId.StartsWith("custom_level_", StringComparison.Ordinal)
+                ? beatmapKey.levelId.Substring("custom_level_".Length)
+                : beatmapKey.levelId;
+        }
 
         private async Task<ReplaySerializationResult> WriteSerializedReplay(Action<ScoreSubmissionStatus> statusChanged) {
             Report(statusChanged, ScoreUploadStatus.Packaging, "Packaging replay...");

@@ -43,6 +43,24 @@ namespace ScoreSaber.Features.Replays.Recorders {
             return _pauseEvents;
         }
 
+        public List<PauseEvent> Snapshot() {
+
+            var copy = new List<PauseEvent>(_pauseEvents.Count + (_paused ? 1 : 0));
+            copy.AddRange(_pauseEvents);
+            if (_paused) {
+                long duration = Math.Max(0L, (long)Math.Round((Time.realtimeSinceStartup - _pauseRealtime) * 1000f));
+                long unixEndTime = Math.Max(_pauseUnixStartTime, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                copy.Add(new PauseEvent {
+                    Time = _pauseSongTime,
+                    Duration = duration,
+                    UnixStartTime = _pauseUnixStartTime,
+                    UnixEndTime = unixEndTime
+                });
+            }
+
+            return copy;
+        }
+
         private void GamePauseDidPauseEvent() {
 
             if (_paused) {

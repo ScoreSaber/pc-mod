@@ -3,7 +3,7 @@ using ScoreSaber.Features.Live.Replay;
 using ScoreSaber.Features.Replays.Format;
 using ScoreSaber.Features.Replays.Recorders;
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using Zenject;
 
 namespace ScoreSaber.Features.Replays {
@@ -58,23 +58,28 @@ namespace ScoreSaber.Features.Replays {
             }
         }
 
+        public bool HasRecordedData => _poseRecorder.PoseCount > 1;
+
         public void StopRecording() {
             _poseRecorder.StopRecording();
         }
 
-        public ReplayFile Export() {
+        public ReplayFile Snapshot() => BuildReplayFile(_pauseEventRecorder.Snapshot());
 
+        public ReplayFile Export() => BuildReplayFile(new List<PauseEvent>(_pauseEventRecorder.Export()));
+
+        private ReplayFile BuildReplayFile(List<PauseEvent> pauseKeyframes) {
             return new ReplayFile() {
                 metadata = _metadataRecorder.Export(),
-                poseKeyframes = _poseRecorder.Export().ToList(),
-                heightKeyframes = _heightEventRecorder.Export().ToList(),
-                noteKeyframes = _noteEventRecorder.Export().ToList(),
-                scoreKeyframes = _scoreEventRecorder.ExportScoreKeyframes().ToList(),
-                comboKeyframes = _scoreEventRecorder.ExportComboKeyframes().ToList(),
-                multiplierKeyframes = _scoreEventRecorder.ExportMultiplierKeyframes().ToList(),
-                energyKeyframes = _energyEventRecorder.Export().ToList(),
-                pauseKeyframes = _pauseEventRecorder.Export().ToList(),
-                wallKeyframes = _wallEventRecorder.Export().ToList(),
+                poseKeyframes = new List<VRPoseGroup>(_poseRecorder.Export()),
+                heightKeyframes = new List<HeightEvent>(_heightEventRecorder.Export()),
+                noteKeyframes = new List<NoteEvent>(_noteEventRecorder.Export()),
+                scoreKeyframes = new List<ScoreEvent>(_scoreEventRecorder.ExportScoreKeyframes()),
+                comboKeyframes = new List<ComboEvent>(_scoreEventRecorder.ExportComboKeyframes()),
+                multiplierKeyframes = new List<MultiplierEvent>(_scoreEventRecorder.ExportMultiplierKeyframes()),
+                energyKeyframes = new List<EnergyEvent>(_energyEventRecorder.Export()),
+                pauseKeyframes = pauseKeyframes,
+                wallKeyframes = new List<WallEvent>(_wallEventRecorder.Export()),
                 hsvConfig = _hsvConfig
             };
         }

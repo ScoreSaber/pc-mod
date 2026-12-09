@@ -33,6 +33,8 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         internal static readonly Color Positive = Hex("#16A34A");
         internal static readonly Color PositiveText = Hex("#22C55E");
         internal static readonly Color Negative = Hex("#EF4444");
+        internal static readonly Color Quit = Hex("#F59E0B");
+        internal static readonly Color Restart = Hex("#0EA5E9");
         internal static readonly Color Qualified = Hex("#3EACE3");
         internal static readonly Color Loved = Hex("#8F48DB");
         internal static readonly Color LeftHand = Hex("#EF4444");

@@ -261,6 +261,22 @@ namespace ScoreSaber.Core.Api {
             };
         }
 
+        public async Task<PagedResult<PlayerPlay>> GetPlayerLeaderboardPlays(string playerId, int leaderboardId, int page, int limit, CancellationToken cancellationToken) {
+            PlayerScoresResponse response = await _client.GetPlayerScoresAsync(
+                playerId,
+                page,
+                limit,
+                Sort3.Recent,
+                personalBest: "all",
+                leaderboardId: leaderboardId,
+                cancellationToken: cancellationToken);
+
+            return new PagedResult<PlayerPlay> {
+                Items = response.Data.Select(play => GeneratedModelMapper.ToDomain(play)).ToList(),
+                Metadata = GeneratedModelMapper.ToDomain(response.Metadata)
+            };
+        }
+
         public Task<ScoreStatsResponse> GetScoreStats(int scoreId, CancellationToken cancellationToken) => _client.GetScoreStatsAsync(scoreId, cancellationToken);
 
         public async Task<byte[]> DownloadReplay(int scoreId, CancellationToken cancellationToken) {

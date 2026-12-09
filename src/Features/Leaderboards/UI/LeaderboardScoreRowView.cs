@@ -1,6 +1,7 @@
 using HMUI;
 using ScoreSaber.Core;
 using ScoreSaber.Core.Configuration;
+using ScoreSaber.Core.Gameplay;
 using ScoreSaber.Core.Presentation;
 using ScoreSaber.Features.Leaderboards.Domain;
 using System;
@@ -93,7 +94,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             _comboChip = new StatChip(root, "Combo", ChipHeight, ChipFontSize, 4.4f, TextAlignmentOptions.Center);
         }
 
-        internal void Bind(ScoreMap score, bool ranked, bool highlighted, bool showSeparator = true) {
+        internal void Bind(ScoreMap score, bool ranked, bool highlighted, bool showSeparator = true, int? rankOverride = null) {
             LeaderboardScore value = score.Score;
             Settings settings = _settings.Current;
             _score = score;
@@ -101,17 +102,23 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             ResetBackground(Color.clear);
             _separator.gameObject.SetActive(showSeparator);
             _nameText.fontStyle = FontStyles.Italic;
+            _nameText.raycastTarget = !string.IsNullOrEmpty(value.Player?.Id);
 
-            _rankText.text = "#" + LeaderboardFormatting.Number(value.Rank);
+            int rank = rankOverride ?? value.Rank;
+            _rankText.text = "#" + LeaderboardFormatting.Number(rank);
             _rankText.color = highlighted ? LeaderboardStyle.Primary : LeaderboardStyle.Foreground;
-            _nameText.text = value.Player.Name;
+
+            string playerName = value.Player?.Name ?? string.Empty;
+            _nameText.text = score.IsPlayerPlayHistory && value.PlayOutcome != ScoreSaberPlayOutcome.Clear
+                ? FormatNameWithOutcome(playerName, value)
+                : playerName;
             _nameText.color = highlighted ? LeaderboardStyle.Primary : LeaderboardStyle.PlayerName(value.Player);
 
             bool showFlag = settings.Shows(LeaderboardElement.Flags);
             bool showAvatar = settings.Shows(LeaderboardElement.Avatars);
             bool showDevices = settings.Shows(LeaderboardElement.Devices);
-            _flagBinding.Load(showFlag ? ScoreSaberEndpoints.Flag(value.Player.Country) : null);
-            _avatarBinding.Load(showAvatar ? value.Player.Avatar : null);
+            _flagBinding.Load(showFlag ? ScoreSaberEndpoints.Flag(value.Player?.Country) : null);
+            _avatarBinding.Load(showAvatar ? value.Player?.Avatar : null);
             _deviceIcons.ShowDevices(_headsetImage, _leftControllerImage, _rightControllerImage, value, showDevices);
 
             bool hasScore = settings.Shows(LeaderboardElement.Score);
@@ -135,16 +142,39 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             bool hasCombo = settings.Shows(LeaderboardElement.Combo);
             _comboChip.SetActive(hasCombo);
             if (hasCombo) {
-                if (value.MaxCombo == 0) {
+                if (value.MaxCombo == 0 && (!score.IsPlayerPlayHistory || (value.MissedNotes == 0 && value.BadCuts == 0))) {
                     _comboChip.Set("-", LeaderboardStyle.Muted);
-                } else if (value.FullCombo) {
+                } else if (value.FullCombo && value.PlayOutcome == ScoreSaberPlayOutcome.Clear) {
                     _comboChip.Set("FC", LeaderboardStyle.PositiveText);
                 } else {
-                    _comboChip.Set("x " + LeaderboardFormatting.Number(value.MissedNotes + value.BadCuts), LeaderboardStyle.Negative);
+                    int mistakes = value.MissedNotes + value.BadCuts;
+                    _comboChip.Set(mistakes > 0 ? "x " + LeaderboardFormatting.Number(mistakes) : "FC", mistakes > 0 ? LeaderboardStyle.Negative : LeaderboardStyle.PositiveText);
                 }
             }
 
             LayOut(showFlag, showAvatar, showDevices, hasScore, hasAccuracy, hasPP, hasCombo);
+        }
+
+        private static string FormatNameWithOutcome(string playerName, LeaderboardScore value) {
+            string outcomeLabel;
+            Color outcomeColor;
+            switch (value.PlayOutcome) {
+                case ScoreSaberPlayOutcome.Fail:
+                    outcomeLabel = "Fail " + LeaderboardFormatting.Duration(value.PlayOutcomeTime ?? 0d);
+                    outcomeColor = LeaderboardStyle.Negative;
+                    break;
+                case ScoreSaberPlayOutcome.Quit:
+                    outcomeLabel = "Quit " + LeaderboardFormatting.Duration(value.PlayOutcomeTime ?? 0d);
+                    outcomeColor = LeaderboardStyle.Quit;
+                    break;
+                default:
+                    outcomeLabel = "Restart " + LeaderboardFormatting.Duration(value.PlayOutcomeTime ?? 0d);
+                    outcomeColor = LeaderboardStyle.Restart;
+                    break;
+            }
+
+            string suffix = $"<color=#{ColorUtility.ToHtmlStringRGB(outcomeColor)}>· {outcomeLabel}</color>";
+            return string.IsNullOrEmpty(playerName) ? suffix : $"{playerName}  {suffix}";
         }
 
         private void LayOut(bool showFlag, bool showAvatar, bool showDevices, bool hasScore, bool hasAccuracy, bool hasPP, bool hasCombo) {

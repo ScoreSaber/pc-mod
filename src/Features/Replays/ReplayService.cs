@@ -56,7 +56,7 @@ namespace ScoreSaber.Features.Replays {
                 if (ReferenceEquals(_replayRecorder, recorder)) {
                     ReplaySerialized?.Invoke(serializedReplay);
                 }
-                return new ReplaySerializationResult(serializedReplay, failTime);
+                return new ReplaySerializationResult(serializedReplay, replayFile, failTime);
             } finally {
                 ClearRecorder(recorder);
             }
@@ -70,12 +70,14 @@ namespace ScoreSaber.Features.Replays {
     }
 
     internal class ReplaySerializationResult {
-        internal ReplaySerializationResult(byte[] replay, float failTime) {
+        internal ReplaySerializationResult(byte[] replay, ReplayFile replayFile, float failTime) {
             Replay = replay;
+            ReplayFile = replayFile;
             FailTime = failTime;
         }
 
         internal byte[] Replay { get; }
+        internal ReplayFile ReplayFile { get; }
         internal float FailTime { get; }
     }
 }

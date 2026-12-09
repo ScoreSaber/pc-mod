@@ -1,7 +1,5 @@
 using ScoreSaber.Core.Configuration;
 using ScoreSaber.Features.Leaderboards.Domain;
-using ScoreSaber.Features.ScoreSubmission.Domain;
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -37,19 +35,6 @@ namespace ScoreSaber.Features.Replays {
             } catch (IOException ex) {
                 Plugin.Log.Warn($"Failed to read local replay '{replayPath}': {ex.Message}");
                 return null;
-            }
-        }
-
-        internal void SaveLocalReplay(ScoreSaberUploadData uploadData, BeatmapKey beatmapKey, byte[] replay) {
-            if (!_settings.Current.saveLocalReplays || replay == null) {
-                return;
-            }
-
-            try {
-                Directory.CreateDirectory(_settings.ReplayPath);
-                File.WriteAllBytes(_settings.ReplayPathFor(uploadData.PlayerId, uploadData.LeaderboardId, beatmapKey), replay);
-            } catch (Exception ex) {
-                Plugin.Log.Error($"Failed to write local replay; {ex}");
             }
         }
 

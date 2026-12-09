@@ -41,6 +41,22 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
 
         private Color RestingBackgroundColor => _highlighted ? LeaderboardStyle.WithAlpha(LeaderboardStyle.Primary, 0.1f) : LeaderboardStyle.WithAlpha(LeaderboardStyle.Panel, 0.4f);
 
+        internal static void CreateHeader(RectTransform stack) {
+            RectTransform header = UIElements.CreateFreeRect(stack, "ColumnHeader");
+            void Label(string text, float x, float width, TextAlignmentOptions alignment) {
+                CurvedTextMeshPro label = UIElements.CreateText(header, text, new Vector2(x, 0f), new Vector2(width, 3.5f), 2.4f, alignment);
+                label.text = text;
+                label.color = LeaderboardStyle.Muted;
+            }
+
+            Label("Rank", Columns.RankRight - 6f, 12f, TextAlignmentOptions.Right);
+            Label("Player", Columns.AvatarX + 10f, 25f, TextAlignmentOptions.Left);
+            Label("PP", Columns.PPX, 16f, TextAlignmentOptions.Center);
+            Label("Plays", Columns.PlaysX, 11f, TextAlignmentOptions.Center);
+            Label("Ranked", Columns.RankedPlaysX, 11f, TextAlignmentOptions.Center);
+            Label("Ranked acc", Columns.AccuracyX, 14f, TextAlignmentOptions.Center);
+        }
+
         internal void Initialize(RemoteImageService remoteImageService, ScoreSaberUIMaterials materials, Action<PlayerSummary> selected, UIAnimator animator) {
             _selected = selected;
             _canvasGroup = gameObject.AddComponent<CanvasGroup>();

@@ -1,8 +1,12 @@
 using ScoreSaber.Core.Api;
+using ScoreSaber.Core.Api.Generated;
 using ScoreSaber.Core.Api.Paging;
 using ScoreSaber.Core.BeatSaver;
 using ScoreSaber.Core.Gameplay;
 using ScoreSaber.Features.Leaderboards.Domain;
+using ScoreSaber.Features.Leaderboards.Services;
+using ScoreSaber.Features.LocalPlays.Domain;
+using ScoreSaber.Features.LocalPlays.Services;
 using ScoreSaber.Features.Players.Domain;
 using ScoreSaber.Features.Replays;
 using System;
@@ -19,46 +23,74 @@ namespace ScoreSaber.Features.Players.Services {
 
     internal sealed class PlayerPlaysService {
         private const int PageSize = 6;
-        private const string OstHashPrefix = "ost_";
 
         private readonly IScoreSaberApiClient _apiClient;
         private readonly BeatSaverService _beatSaver;
         private readonly GameSessionService _gameSessionService;
-        private readonly BeatmapLevelsModel _beatmapLevelsModel;
         private readonly RecentReplayCache _recentReplayCache;
         private readonly ReplayStorageService _replayStorageService;
+        private readonly LocalPlayStore _localPlayStore;
+        private readonly BeatmapScoreTimelineService _timelineService;
         private readonly ReplayLoader _replayLoader;
 
-        public PlayerPlaysService(IScoreSaberApiClient apiClient, BeatSaverService beatSaver, GameSessionService gameSessionService, BeatmapLevelsModel beatmapLevelsModel, RecentReplayCache recentReplayCache, ReplayStorageService replayStorageService, ReplayLoader replayLoader) {
+        public PlayerPlaysService(
+            IScoreSaberApiClient apiClient,
+            BeatSaverService beatSaver,
+            GameSessionService gameSessionService,
+            RecentReplayCache recentReplayCache,
+            ReplayStorageService replayStorageService,
+            LocalPlayStore localPlayStore,
+            BeatmapScoreTimelineService timelineService,
+            ReplayLoader replayLoader) {
             _apiClient = apiClient;
             _beatSaver = beatSaver;
             _gameSessionService = gameSessionService;
-            _beatmapLevelsModel = beatmapLevelsModel;
             _recentReplayCache = recentReplayCache;
             _replayStorageService = replayStorageService;
+            _localPlayStore = localPlayStore;
+            _timelineService = timelineService;
             _replayLoader = replayLoader;
         }
 
         internal Task<PagedResult<PlayerPlay>> GetPage(PlayerPlaysTab tab, int page, CancellationToken cancellationToken, string search = null) =>
             GetPage(null, tab, page, cancellationToken, search);
 
-        internal Task<PagedResult<PlayerPlay>> GetPage(string playerId, PlayerPlaysTab tab, int page, CancellationToken cancellationToken, string search = null) {
+        internal async Task<PagedResult<PlayerPlay>> GetPage(string playerId, PlayerPlaysTab tab, int page, CancellationToken cancellationToken, string search = null) {
             string targetId = string.IsNullOrEmpty(playerId) ? _gameSessionService.LocalPlayerInfo?.playerId : playerId;
             if (string.IsNullOrEmpty(targetId)) {
                 throw new InvalidOperationException("Not signed in to ScoreSaber");
             }
 
-            return _apiClient.GetPlayerPlays(targetId, tab, page, PageSize, cancellationToken, search);
+            PagedResult<PlayerPlay> result = await _apiClient.GetPlayerPlays(targetId, tab, page, PageSize, cancellationToken, search);
+            bool isLocal = IsLocalPlayer(targetId);
+
+            if (result.Items.Count > 0) {
+                await Task.WhenAll(result.Items.Select(play => EnrichPlayAsync(play, isLocal, cancellationToken)));
+            }
+
+            return result;
         }
 
         internal PlayReplaySource ReplaySource(PlayerPlay play, string targetPlayerId = null) {
+            if (play.LocalRecord != null && _localPlayStore.HasReplay(play.LocalRecord)) {
+                return PlayReplaySource.Local;
+            }
+
             if (play.Score.HasReplay) {
                 return PlayReplaySource.Server;
             }
 
             string playerId = ResolvePlayerId(play, targetPlayerId);
-            if (IsLocalPlayer(playerId) && _recentReplayCache.Has(play.Leaderboard, play.Score)) {
-                return PlayReplaySource.Local;
+            if (IsLocalPlayer(playerId)) {
+                LocalPlayRecord matched = _localPlayStore.TryFindMatchCached(play.Leaderboard.SongHash, play.Leaderboard.Difficulty, play.Leaderboard.GameMode, play.Score);
+                if (matched != null && _localPlayStore.HasReplay(matched)) {
+                    play.LocalRecord = matched;
+                    return PlayReplaySource.Local;
+                }
+
+                if (_recentReplayCache.Has(play.Leaderboard, play.Score)) {
+                    return PlayReplaySource.Local;
+                }
             }
 
             if (play.Score.PersonalBest && !string.IsNullOrEmpty(playerId) && _replayStorageService.LocalReplayExists(playerId, play.Leaderboard)) {
@@ -67,6 +99,13 @@ namespace ScoreSaber.Features.Players.Services {
 
             return PlayReplaySource.None;
         }
+
+        internal bool HasStats(PlayerPlay play) =>
+            (play.LocalRecord != null && _localPlayStore.HasStats(play.LocalRecord))
+            || (play.Score.Id > 0 && play.Score.HasReplay);
+
+        internal Task<ScoreStatsResponse> GetScoreStats(PlayerPlay play, CancellationToken cancellationToken) =>
+            _localPlayStore.ResolveScoreStatsAsync(play.Score, play.LocalRecord, _apiClient, cancellationToken);
 
         internal bool CanDownload(LeaderboardDetails leaderboard) =>
             leaderboard != null && BeatSaverService.IsDownloadableHash(leaderboard.SongHash);
@@ -95,23 +134,8 @@ namespace ScoreSaber.Features.Players.Services {
             return await ResolveMap(leaderboard, cancellationToken);
         }
 
-        internal async Task<(BeatmapLevel Level, BeatmapKey Key)?> ResolveMap(LeaderboardDetails leaderboard, CancellationToken cancellationToken = default) {
-            string hash = leaderboard.SongHash;
-            BeatmapLevel level = hash.StartsWith(OstHashPrefix, StringComparison.OrdinalIgnoreCase)
-                ? _beatmapLevelsModel.GetBeatmapLevel(hash.Substring(OstHashPrefix.Length))
-                : await _beatmapLevelsModel.GetLevelByHash(hash, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (level == null) {
-                return null;
-            }
-
-            BeatmapDifficulty difficulty = leaderboard.BeatmapDifficulty;
-            string characteristic = leaderboard.CharacteristicName;
-            BeatmapKey[] keys = level.GetBeatmapKeys()
-                .Where(key => key.difficulty == difficulty && string.Equals(key.CharacteristicSerializedName(), characteristic, StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            return keys.Length == 0 ? null : (level, keys[0]);
-        }
+        internal Task<(BeatmapLevel Level, BeatmapKey Key)?> ResolveMap(LeaderboardDetails leaderboard, CancellationToken cancellationToken = default) =>
+            _timelineService.ResolveMap(leaderboard.SongHash, leaderboard.BeatmapDifficulty, leaderboard.CharacteristicName, cancellationToken);
 
         internal async Task StartReplay(PlayerPlay play, (BeatmapLevel Level, BeatmapKey Key) map, CancellationToken cancellationToken = default) {
             byte[] replay = await ReadReplay(play, map, cancellationToken);
@@ -124,8 +148,45 @@ namespace ScoreSaber.Features.Players.Services {
             await _replayLoader.Load(replay, map.Level, map.Key, modifiers, play.Score.Player.Id, play.Score.Player.Name);
         }
 
+        private async Task EnrichPlayAsync(PlayerPlay play, bool isLocal, CancellationToken cancellationToken) {
+            if (play?.Score == null || play.Leaderboard == null) {
+                return;
+            }
+
+            if (isLocal) {
+                LocalPlayRecord matched = await _localPlayStore.TryFindMatchAsync(play.Leaderboard.SongHash, play.Leaderboard.Difficulty, play.Leaderboard.GameMode, play.Score);
+                if (matched != null) {
+                    play.LocalRecord = matched;
+                    if (play.Score.PlayOutcome != ScoreSaberPlayOutcome.Clear && matched.PartialAccuracy.HasValue) {
+                        play.DisplayAccuracy = matched.PartialAccuracy.Value;
+                        return;
+                    }
+                }
+            }
+
+            if (BeatmapScoreTimelineService.NeedsPartialAccuracy(play.Score)) {
+                try {
+                    double? partial = await _timelineService.ComputePartialAccuracy(play.Score, play.Leaderboard, cancellationToken);
+                    if (partial.HasValue) {
+                        play.DisplayAccuracy = partial.Value;
+                    }
+                } catch (OperationCanceledException) {
+                    throw;
+                } catch (Exception ex) {
+                    Plugin.Log.Debug($"Failed to compute partial accuracy for {play.Leaderboard.SongHash}: {ex.Message}");
+                }
+            }
+        }
+
         private async Task<byte[]> ReadReplay(PlayerPlay play, (BeatmapLevel Level, BeatmapKey Key) map, CancellationToken cancellationToken) {
-            if (play.Score.HasReplay) {
+            if (play.LocalRecord != null) {
+                byte[] localPlayReplay = await _localPlayStore.ReadReplayAsync(play.LocalRecord, cancellationToken);
+                if (localPlayReplay != null) {
+                    return localPlayReplay;
+                }
+            }
+
+            if (play.Score.HasReplay && play.Score.Id > 0) {
                 try {
                     return await _apiClient.DownloadReplay(play.Score.Id, cancellationToken);
                 } catch (Exception ex) when (!cancellationToken.IsCancellationRequested && !(ex is OperationCanceledException)) {

@@ -55,6 +55,21 @@ namespace ScoreSaber.Features.Replays {
             }
         }
 
+        public async Task Load(ReplayFile replayFile, BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, GameplayModifiers modifiers, string playerId, string playerName) {
+            if (replayFile == null) {
+                throw new ArgumentNullException(nameof(replayFile));
+            }
+
+            Task<PlayerProfile> profile = string.IsNullOrEmpty(playerId) ? Task.FromResult<PlayerProfile>(null) : _playerProfileService.GetPlayerProfile(playerId, CancellationToken.None);
+            _replayState.BeginReplay(beatmapLevel, beatmapKey, modifiers, playerName, profile);
+            try {
+                await StartReplay(replayFile, beatmapLevel, beatmapKey);
+            } catch {
+                _replayState.Reset();
+                throw;
+            }
+        }
+
         private async Task LoadLegacyReplay(byte[] replay, BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, GameplayModifiers gameplayModifiers) {
             List<Z.Keyframe> keyframes = await Task.Run(() => {
                 byte[] decompressed = SevenZip.Compression.LZMA.SevenZipHelper.Decompress(replay);

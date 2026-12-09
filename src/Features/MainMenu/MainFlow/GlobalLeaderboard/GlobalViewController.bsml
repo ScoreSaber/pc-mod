@@ -9,6 +9,8 @@
 
   <macro.ss-filter-bar segments-width='74' searchable='true' search-hint='Search players' />
 
+  <stack id='column-header' pref-width='120' pref-height='3' />
+
   <macro.ss-paged-list id='rankings-list' visible-cells='8' cell-size='6.6' />
 
   <ss-profile id='profile-modal' />

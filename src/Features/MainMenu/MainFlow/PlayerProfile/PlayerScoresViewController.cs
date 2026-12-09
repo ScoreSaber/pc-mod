@@ -493,13 +493,15 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             _downloadModal?.Hide(false);
             _profileDetailView?.Hide(false);
             bool canReplay = _playsService.ReplaySource(play, _targetPlayerId) != PlayReplaySource.None;
+            bool hasStats = _playsService.HasStats(play);
             _scoreDetailView.Show();
             _scoreDetailView.SetScoreInfo(
                 play.Score,
                 play.Leaderboard.Status == LeaderboardStatus.Ranked,
-                play.Score.Accuracy * 100d,
+                play.DisplayAccuracy * 100d,
                 canReplay ? () => WatchReplayFromModal(play) : (Action)null,
-                _actionInProgress);
+                _actionInProgress,
+                hasStats ? (Func<CancellationToken, Task<Core.Api.Generated.ScoreStatsResponse>>)(ct => _playsService.GetScoreStats(play, ct)) : null);
         }
 
         private async Task OpenMap(PlayerPlay play) {

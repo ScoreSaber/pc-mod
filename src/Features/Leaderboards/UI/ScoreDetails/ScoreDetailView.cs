@@ -5,6 +5,7 @@ using HMUI;
 using ScoreSaber.Core;
 using ScoreSaber.Core.Api;
 using ScoreSaber.Core.Api.Generated;
+using ScoreSaber.Core.Gameplay;
 using ScoreSaber.Core.Presentation;
 using ScoreSaber.Core.Presentation.BSML;
 using ScoreSaber.Features.Leaderboards.Domain;
@@ -142,11 +143,11 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             }
         }
 
-        internal void SetScoreInfo(LeaderboardScore score, bool ranked, double accuracy, Action watchReplay, bool replayDownloading) {
+        internal void SetScoreInfo(LeaderboardScore score, bool ranked, double accuracy, Action watchReplay, bool replayDownloading, Func<CancellationToken, Task<ScoreStatsResponse>> statsLoader = null) {
             _score = score;
             _watchReplay = watchReplay;
             _replayDownloading = replayDownloading;
-            bool legacy = score.MaxCombo == 0;
+            bool legacy = score.MaxCombo == 0 && score.MissedNotes == 0 && score.BadCuts == 0;
 
             _avatarBinding.Load(score.Player.Avatar);
             _flagBinding.Load(ScoreSaberEndpoints.Flag(score.Player.Country));
@@ -156,7 +157,8 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             UIElements.FixTextSize(_nameText, preferred > 0f ? Mathf.Min(preferred + 0.4f, NameMaxWidth) : NameMaxWidth, NameHeight);
             _nameText.DefaultColor = LeaderboardStyle.PlayerName(score.Player);
             string rankLabel = score.Rank > 0 ? $"#{LeaderboardFormatting.Number(score.Rank)}  ·  " : string.Empty;
-            _subtitleText.text = $"{rankLabel}{ScoreAgeFormatter.FormatAgo(score.CreatedAt)}";
+            string outcomeLabel = FormatOutcomeSubtitle(score);
+            _subtitleText.text = $"{rankLabel}{outcomeLabel}{ScoreAgeFormatter.FormatAgo(score.CreatedAt)}";
 
             _deviceIcons.ShowDevices(_headsetImage, _leftControllerImage, _rightControllerImage, score);
 
@@ -171,9 +173,10 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             _comboChip.SetActive(!legacy);
             if (!legacy) {
                 int mistakes = score.MissedNotes + score.BadCuts;
+                bool showFc = score.FullCombo && score.PlayOutcome == ScoreSaberPlayOutcome.Clear;
                 _comboChip.Set(
-                    score.FullCombo ? "Full combo" : LeaderboardFormatting.Number(mistakes) + (mistakes == 1 ? " miss" : " misses"),
-                    score.FullCombo ? LeaderboardStyle.PositiveText : LeaderboardStyle.Negative);
+                    showFc ? "Full combo" : (mistakes == 0 ? "No misses" : LeaderboardFormatting.Number(mistakes) + (mistakes == 1 ? " miss" : " misses")),
+                    showFc || mistakes == 0 ? LeaderboardStyle.PositiveText : LeaderboardStyle.Negative);
             }
 
             _scoreChip.SetLabelled("Score", LeaderboardFormatting.Number(score.ModifiedScore), LeaderboardStyle.Border);
@@ -190,7 +193,20 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             }
 
             UpdateReplayButton();
-            LoadStats(score).RunTask();
+            LoadStats(score, statsLoader).RunTask();
+        }
+
+        private static string FormatOutcomeSubtitle(LeaderboardScore score) {
+            if (score.PlayOutcome == ScoreSaberPlayOutcome.Clear) {
+                return string.Empty;
+            }
+
+            string verb = score.PlayOutcome switch {
+                ScoreSaberPlayOutcome.Fail => "Failed",
+                ScoreSaberPlayOutcome.Quit => "Quit",
+                _ => "Restarted"
+            };
+            return $"{verb} at {LeaderboardFormatting.Duration(score.PlayOutcomeTime ?? 0d)}  ·  ";
         }
 
         internal void AllowReplayWatching(bool value) {
@@ -263,11 +279,11 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
 
         private bool CanWatchReplay => _score != null && _watchReplay != null && _allowReplayWatching && !_replayDownloading;
 
-        private async Task LoadStats(LeaderboardScore score) {
+        private async Task LoadStats(LeaderboardScore score, Func<CancellationToken, Task<ScoreStatsResponse>> statsLoader) {
             CancelStats();
             _statsCancellation = new CancellationTokenSource();
             CancellationToken cancellationToken = _statsCancellation.Token;
-            if (!score.HasReplay) {
+            if (statsLoader == null && (!score.HasReplay || score.Id <= 0)) {
                 ShowStatsMessage("This score has no replay, so there are no detailed stats");
                 return;
             }
@@ -275,13 +291,20 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             ShowStatsPane(StatsPane.Loading);
             ApplyStatsHeight(LoadingStatsHeight);
             try {
-                ScoreStatsResponse stats = await _apiClient.GetScoreStats(score.Id, cancellationToken);
+                ScoreStatsResponse stats = statsLoader != null
+                    ? await statsLoader(cancellationToken)
+                    : await _apiClient.GetScoreStats(score.Id, cancellationToken);
                 if (cancellationToken.IsCancellationRequested) {
                     return;
                 }
 
+                if (stats == null) {
+                    ShowStatsMessage("This score has no replay, so there are no detailed stats");
+                    return;
+                }
+
                 ShowStatsPane(StatsPane.Content);
-                float chipsHeight = _statsView.Set(stats, score.FullCombo);
+                float chipsHeight = _statsView.Set(stats, score.FullCombo && score.PlayOutcome == ScoreSaberPlayOutcome.Clear);
                 bool hasChips = chipsHeight > 0f;
                 _statChips.gameObject.SetActive(hasChips);
                 if (hasChips) {

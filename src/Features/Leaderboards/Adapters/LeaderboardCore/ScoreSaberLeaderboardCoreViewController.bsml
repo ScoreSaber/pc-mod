@@ -4,11 +4,11 @@
     <ss-row pref-width='109' pref-height='80' pad-left='1' pad-right='10' child-align='MiddleRight' spacing='1.2'>
       <ss-col pref-width='9' pref-height='80' flexible-width='0' flexible-height='0' child-align='MiddleCenter' pad-bottom='2'>
         <ss-col pref-width='9' pref-height='42' flexible-width='0' flexible-height='0' child-align='MiddleCenter' spacing='1'>
-          <page-button direction='Up' interactable='~up-enabled' pref-width='8' pref-height='5' on-click='up-clicked' />
+          <page-button id='page-up-button' direction='Up' interactable='~up-enabled' pref-width='8' pref-height='5' on-click='up-clicked' />
           <vertical pref-width='9' pref-height='28' horizontal-fit='PreferredSize' vertical-fit='PreferredSize' child-align='MiddleCenter'>
             <vertical-icon-segments id='scope-segmented-control' data='scopes' select-cell='scope-selected' />
           </vertical>
-          <page-button direction='Down' interactable='~down-enabled' pref-width='8' pref-height='5' on-click='down-clicked' />
+          <page-button id='page-down-button' direction='Down' interactable='~down-enabled' pref-width='8' pref-height='5' on-click='down-clicked' />
         </ss-col>
       </ss-col>
 
@@ -37,10 +37,19 @@
           <text text='~error-text' color='~muted' font-size='2.8' align='Center' word-wrapping='true' overflow-mode='Ellipsis' pref-width='72' pref-height='10' />
         </ss-col>
 
-        <ss-col active='~personal-best-active' pref-width='90' pref-height='1.2' child-align='MiddleCenter'>
+        <ss-col active='~footer-active' pref-width='90' pref-height='1.2' child-align='MiddleCenter'>
           <ss-separator pref-width='86' />
         </ss-col>
         <stack id='personal-best-row' active='~personal-best-active' pref-width='90' pref-height='6.2' />
+        <ss-row id='my-plays-entry-row' active='~my-plays-entry-active' pref-width='90' pref-height='6.2' child-align='MiddleCenter'>
+          <ss-button id='my-plays-button' on-click='my-plays-clicked' icon='ScoreSaber.Resources.icons.list.png' icon-size='2.3' text='View my plays' pref-width='46' pref-height='4.8' />
+        </ss-row>
+        <ss-row id='my-plays-controls-row' active='~my-plays-controls-active' pref-width='90' pref-height='6.2' child-align='MiddleCenter' spacing='1.4'>
+          <ss-button id='my-plays-back-button' on-click='my-plays-clicked' icon='ScoreSaber.Resources.icons.back.png' icon-size='2.2' text='Back' pref-width='18' pref-height='4.8' />
+          <ss-button id='sort-accuracy-button' on-click='sort-accuracy-clicked' icon='ScoreSaber.Resources.icons.chevrons-up-down.png' icon-size='2.0' text='Accuracy' pref-width='23' pref-height='4.8' />
+          <ss-button id='sort-time-button' on-click='sort-time-clicked' icon='ScoreSaber.Resources.icons.caret-down.png' icon-size='2.0' text='Time' pref-width='21' pref-height='4.8' />
+          <ss-button id='filter-plays-button' on-click='filter-plays-clicked' icon='ScoreSaber.Resources.icons.list.png' icon-size='2.0' text='Filters' pref-width='21' pref-height='4.8' />
+        </ss-row>
       </ss-col>
     </ss-row>
   </stack>

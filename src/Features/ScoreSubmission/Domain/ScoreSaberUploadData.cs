@@ -86,10 +86,14 @@ namespace ScoreSaber.Features.ScoreSubmission.Domain {
             };
         }
 
-        private static string FriendlyLevelAuthorName(string[] mappers, string[] lighters) {
+        internal static string FriendlyLevelAuthorName(string[] mappers, string[] lighters) {
             List<string> mappersAndLighters = new List<string>();
-            mappersAndLighters.AddRange(mappers);
-            mappersAndLighters.AddRange(lighters);
+            if (mappers != null) {
+                mappersAndLighters.AddRange(mappers);
+            }
+            if (lighters != null) {
+                mappersAndLighters.AddRange(lighters);
+            }
 
             if (mappersAndLighters.Count == 0) {
                 return string.Empty;

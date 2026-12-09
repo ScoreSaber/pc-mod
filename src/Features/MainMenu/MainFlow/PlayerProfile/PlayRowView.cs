@@ -21,9 +21,6 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         private const float CoverSize = 6f;
         private const float TextLeft = -39.2f;
 
-        private static readonly Color Quit = new Color(0.96f, 0.62f, 0.04f);
-        private static readonly Color Restart = new Color(0.05f, 0.65f, 0.91f);
-
         private CurvedTextMeshPro _rankText;
         private CurvedTextMeshPro _ageText;
         private CurvedTextMeshPro _songText;
@@ -110,7 +107,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                 x = Place(_ppChip, x);
             }
 
-            _accuracyChip.Set(LeaderboardFormatting.Percent(score.Accuracy * 100d), LeaderboardStyle.Accuracy);
+            _accuracyChip.Set(LeaderboardFormatting.Percent(play.DisplayAccuracy * 100d), LeaderboardStyle.Accuracy);
             x = Place(_accuracyChip, x);
 
             bool cleared = score.PlayOutcome == ScoreSaberPlayOutcome.Clear;
@@ -118,8 +115,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             if (!cleared) {
                 (string verb, Color color) = score.PlayOutcome switch {
                     ScoreSaberPlayOutcome.Fail => ("Failed", LeaderboardStyle.Negative),
-                    ScoreSaberPlayOutcome.Quit => ("Quit", Quit),
-                    _ => ("Restarted", Restart)
+                    ScoreSaberPlayOutcome.Quit => ("Quit", LeaderboardStyle.Quit),
+                    _ => ("Restarted", LeaderboardStyle.Restart)
                 };
                 _outcomeChip.Set($"{verb} at {LeaderboardFormatting.Duration(score.PlayOutcomeTime ?? 0d)}", color);
                 x = Place(_outcomeChip, x);

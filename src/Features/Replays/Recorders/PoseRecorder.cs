@@ -33,6 +33,8 @@ namespace ScoreSaber.Features.Replays.Recorders {
             }
         }
 
+        public int PoseCount => _vrPoseGroup.Count;
+
         public void StopRecording() {
             _recording = false;
         }

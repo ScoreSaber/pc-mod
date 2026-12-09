@@ -42,6 +42,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
         private readonly TextSegmentedControl _scopeSegments = null;
         [UIComponent("rankings-list")]
         private readonly CustomCellListTableData _rankingsList = null;
+        [UIComponent("column-header")]
+        private readonly RectTransform _columnHeader = null;
 
         private DiContainer _container;
         private GlobalPlayerQueryService _globalPlayerQueryService;
@@ -103,6 +105,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
         private void Parsed() {
             SegmentedTabs.Configure(_scopeSegments, ScopeLabels, 3.1f, width: 74f, height: 5.2f);
             SegmentedTabs.AttachSearch(_scopeSegments, _searchButton, _clearSearchButton);
+            RankingsRowView.CreateHeader(_columnHeader);
 
             InitializeList(RankingsRowView.RowHeight,
                 row => row.Initialize(_remoteImageService, _materials, player => ShowProfile(player.Id), Animator),

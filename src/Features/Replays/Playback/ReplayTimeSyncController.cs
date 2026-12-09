@@ -33,6 +33,7 @@ namespace ScoreSaber.Features.Replays.Playback {
         private readonly AudioManager _audioManager;
         private readonly IGamePause _gamePause;
         private readonly float _failLimit;
+        private readonly float _recordedEndTime;
         private AudioTimeSyncController.InitData _audioInitData;
         private BasicBeatmapObjectManager _basicBeatmapObjectManager;
         private NoteCutSoundEffectManager _noteCutSoundEffectManager;
@@ -59,6 +60,9 @@ namespace ScoreSaber.Features.Replays.Playback {
             _gamePause = gamePause;
             bool canPlayPastFail = replayFile != null && replayFile.metadata.Modifiers?.Contains("NF") == true;
             _failLimit = replayFile != null && !canPlayPastFail && replayFile.metadata.FailTime > 0f ? replayFile.metadata.FailTime : 0f;
+            _recordedEndTime = replayFile?.poseKeyframes != null && replayFile.poseKeyframes.Count > 0
+                ? replayFile.poseKeyframes[replayFile.poseKeyframes.Count - 1].Time
+                : 0f;
         }
 
         internal bool IsPlaying => audioTimeSyncController.IsPlaying();
@@ -69,7 +73,18 @@ namespace ScoreSaber.Features.Replays.Playback {
 
         internal float SpeedRatio => audioTimeSyncController.timeScale / _audioInitData.timeScale;
 
-        private float SeekLimit => _failLimit > 0f ? Mathf.Min(_failLimit, audioTimeSyncController.songLength) : audioTimeSyncController.songLength;
+        private float SeekLimit {
+            get {
+                float limit = audioTimeSyncController.songLength;
+                if (_failLimit > 0f) {
+                    limit = Mathf.Min(_failLimit, limit);
+                } else if (_recordedEndTime > 0f && _recordedEndTime < limit - 0.5f) {
+                    limit = _recordedEndTime;
+                }
+
+                return limit;
+            }
+        }
 
         public void Tick() {
             if (_gamePause?.isPaused == true) {

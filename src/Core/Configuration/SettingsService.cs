@@ -63,7 +63,12 @@ namespace ScoreSaber.Core.Configuration {
             ReplayPathFor(playerId, songHash, beatmapKey.difficulty, beatmapKey.CharacteristicSerializedName());
 
         internal string ReplayPathFor(string playerId, string songHash, BeatmapDifficulty difficulty, string characteristic) =>
-            $@"{ReplayPath}\{playerId}-{songHash}-{difficulty.SerializedName()}-{characteristic}.dat";
+            Path.Combine(ReplayPath, ReplayFileNameFor(playerId, songHash, difficulty, characteristic));
+
+        internal static string ReplayFileNameFor(string playerId, string songHash, BeatmapDifficulty difficulty, string characteristic, string suffix = null) =>
+            string.IsNullOrEmpty(suffix)
+                ? $"{playerId}-{songHash}-{difficulty.SerializedName()}-{characteristic}.dat"
+                : $"{playerId}-{songHash}-{difficulty.SerializedName()}-{characteristic}-{suffix}.dat";
 
         internal string LegacyReplayPathFor(string playerId, string songName, string difficulty, string characteristic, string songHash) => $@"{ReplayPath}\{playerId}-{songName}-{difficulty}-{characteristic}-{songHash}.dat";
 

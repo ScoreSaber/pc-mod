@@ -25,6 +25,9 @@ namespace ScoreSaber.Features.Leaderboards {
             _leaderboardViewController.ScoreSelected += _modalFlow.ShowScore;
             _leaderboardViewController.PlayerSelected += _modalFlow.ShowProfile;
             _leaderboardViewController.ScopeSelected += _leaderboardSession.SelectScope;
+            _leaderboardViewController.MyPlaysToggled += _leaderboardSession.TogglePlayerPlays;
+            _leaderboardViewController.PlayerPlaysSortToggled += _leaderboardSession.TogglePlayerPlaysSort;
+            _leaderboardViewController.PlayerPlaysFilterClicked += _modalFlow.ShowPlayerPlaysFilter;
             _leaderboardViewController.PageUpRequested += _leaderboardSession.PageUp;
             _leaderboardViewController.PageDownRequested += _leaderboardSession.PageDown;
         }
@@ -39,6 +42,9 @@ namespace ScoreSaber.Features.Leaderboards {
             _leaderboardViewController.ScoreSelected -= _modalFlow.ShowScore;
             _leaderboardViewController.PlayerSelected -= _modalFlow.ShowProfile;
             _leaderboardViewController.ScopeSelected -= _leaderboardSession.SelectScope;
+            _leaderboardViewController.MyPlaysToggled -= _leaderboardSession.TogglePlayerPlays;
+            _leaderboardViewController.PlayerPlaysSortToggled -= _leaderboardSession.TogglePlayerPlaysSort;
+            _leaderboardViewController.PlayerPlaysFilterClicked -= _modalFlow.ShowPlayerPlaysFilter;
             _leaderboardViewController.PageUpRequested -= _leaderboardSession.PageUp;
             _leaderboardViewController.PageDownRequested -= _leaderboardSession.PageDown;
         }

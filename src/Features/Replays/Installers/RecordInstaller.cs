@@ -1,6 +1,7 @@
 ﻿using Zenject;
 using ScoreSaber.Features.Live.Compete.Services;
 using ScoreSaber.Features.Replays.Recorders;
+using ScoreSaber.Features.Replays.UI;
 
 namespace ScoreSaber.Features.Replays.Installers {
     internal class RecordInstaller : Installer {
@@ -26,6 +27,7 @@ namespace ScoreSaber.Features.Replays.Installers {
                 Container.BindInterfacesAndSelfTo<PauseEventRecorder>().AsSingle();
                 Container.BindInterfacesAndSelfTo<WallEventRecorder>().AsSingle();
                 Container.Bind<HsvConfigRecorder>().AsSingle();
+                Container.BindInterfacesTo<PauseMenuReplayController>().AsSingle();
                 Container.BindInterfacesTo<CompetePauseGuard>().AsSingle();
                 Plugin.Log.Debug("Replay recorders installed");
             }
