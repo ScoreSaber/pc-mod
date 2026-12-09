@@ -4,16 +4,16 @@
     <stack pref-width='62' pref-height='15' flexible-width='0' flexible-height='0'>
       <ss-row id='player-root' active='~player-active' pref-width='62' pref-height='15' child-align='MiddleLeft' spacing='2.6'>
         <ss-col pref-width='13' pref-height='15' child-align='MiddleCenter' spacing='0.5'>
-          <image id='avatar-image' ss-outline-color='~avatar-ring' preserve-aspect='true' pref-width='12' pref-height='12' />
-          <text active='~followers-active' text='~followers-text' font-size='1.6' color='~muted' align='Center' />
+          <image id='avatar-image' ss-skew='true' ss-outline-color='~avatar-ring' preserve-aspect='true' pref-width='12' pref-height='12' />
+          <text active='~followers-active' text='~followers-text' font-size='1.6' italics='true' color='~muted' align='Center' />
         </ss-col>
 
         <ss-col pref-width='46.4' pref-height='15' child-align='MiddleLeft' spacing='1.4'>
           <ss-row pref-width='46.4' pref-height='4.6' child-align='MiddleLeft' spacing='1'>
-            <image id='country-image' preserve-aspect='true' pref-width='3.4' pref-height='3.4' />
-            <clickable-text id='player-name' text='~player-name-text' on-click='clicked-profile' hover-hint='View profile' font-size='3.8' bold='true' highlight-color='~primary' align='CaplineLeft' word-wrapping='false' overflow-mode='Overflow' />
+            <image id='country-image' ss-skew='true' preserve-aspect='true' pref-width='3.4' pref-height='3.4' />
+            <clickable-text id='player-name' text='~player-name-text' on-click='clicked-profile' hover-hint='View profile' font-size='3.8' bold='true' italics='true' highlight-color='~primary' align='CaplineLeft' word-wrapping='false' overflow-mode='Overflow' />
             <ss-pill>
-              <clickable-text text='~pp-text' on-click='clicked-profile' hover-hint='Performance points' font-size='2.8' bold='true' default-color='~primary' highlight-color='~primary-hover' align='Capline' />
+              <clickable-text text='~pp-text' on-click='clicked-profile' hover-hint='Performance points' font-size='2.8' bold='true' italics='true' default-color='~primary' highlight-color='~primary-hover' align='Capline' />
             </ss-pill>
           </ss-row>
 
@@ -21,37 +21,37 @@
             <stack active='~ranks-active' pref-width='11.4' pref-height='6' flexible-width='0' flexible-height='0'>
               <clickable-image id='global-rank-card' ss-shape='rank-card' default-color='~primary' highlight-color='~primary-hover' on-click='clicked-global-rank' hover-hint='Global ranking around you' pref-width='11.4' pref-height='6' />
               <ss-row id='global-rank-content' pref-width='11.4' pref-height='6' child-align='MiddleLeft' spacing='0.7' pad-left='1'>
-                <image src='#GlobalIcon' image-color='~muted' preserve-aspect='true' pref-width='2' pref-height='2' />
+                <image src='#GlobalIcon' ss-skew='true' image-color='~muted' preserve-aspect='true' pref-width='2' pref-height='2' />
                 <ss-col pref-width='7.4' pref-height='5' child-align='MiddleLeft' spacing='0.1'>
-                  <text text='~global-rank-text' color='~primary' bold='true' font-size='2.5' align='Left' word-wrapping='false' overflow-mode='Overflow' />
-                  <text text='GLOBAL' color='~muted' font-size='1.4' align='Left' />
+                  <text text='~global-rank-text' color='~primary' bold='true' italics='true' font-size='2.5' align='Left' word-wrapping='false' overflow-mode='Overflow' />
+                  <text text='GLOBAL' color='~muted' italics='true' font-size='1.4' align='Left' />
                 </ss-col>
               </ss-row>
             </stack>
             <stack active='~ranks-active' pref-width='9.8' pref-height='6' flexible-width='0' flexible-height='0'>
               <clickable-image id='country-rank-card' ss-shape='rank-card' default-color='~primary' highlight-color='~primary-hover' on-click='clicked-country-rank' hover-hint='Country ranking around you' pref-width='9.8' pref-height='6' />
               <ss-row id='country-rank-content' pref-width='9.8' pref-height='6' child-align='MiddleLeft' spacing='0.7' pad-left='1'>
-                <image id='country-rank-image' preserve-aspect='true' pref-width='2.4' pref-height='2.4' />
+                <image id='country-rank-image' ss-skew='true' preserve-aspect='true' pref-width='2.4' pref-height='2.4' />
                 <ss-col pref-width='5.4' pref-height='5' child-align='MiddleLeft' spacing='0.1'>
-                  <text text='~country-rank-text' color='~primary' bold='true' font-size='2.5' align='Left' word-wrapping='false' overflow-mode='Overflow' />
-                  <text text='COUNTRY' color='~muted' font-size='1.35' align='Left' />
+                  <text text='~country-rank-text' color='~primary' bold='true' italics='true' font-size='2.5' align='Left' word-wrapping='false' overflow-mode='Overflow' />
+                  <text text='COUNTRY' color='~muted' italics='true' font-size='1.35' align='Left' />
                 </ss-col>
               </ss-row>
             </stack>
             <ss-col active='~devices-active' pref-width='9' pref-height='6' child-align='MiddleCenter' spacing='0.3'>
-              <image id='headset-image' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='4.8' pref-height='2.4' />
+              <image id='headset-image' ss-skew='true' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='4.8' pref-height='2.4' />
               <ss-row pref-width='9' pref-height='2.2' child-align='MiddleCenter' spacing='1.4'>
-                <image id='left-controller-image' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3' pref-height='2.2' />
-                <image id='right-controller-image' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3' pref-height='2.2' />
+                <image id='left-controller-image' ss-skew='true' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3' pref-height='2.2' />
+                <image id='right-controller-image' ss-skew='true' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3' pref-height='2.2' />
               </ss-row>
             </ss-col>
           </ss-row>
 
           <ss-row active='~badges-active' pref-width='46.4' pref-height='2.8' child-align='MiddleLeft' spacing='0.8'>
-            <image id='badge-one' preserve-aspect='true' hover-hint='' pref-width='8.6' pref-height='2.8' />
-            <image id='badge-two' preserve-aspect='true' hover-hint='' pref-width='8.6' pref-height='2.8' />
-            <image id='badge-three' preserve-aspect='true' hover-hint='' pref-width='8.6' pref-height='2.8' />
-            <image id='badge-four' preserve-aspect='true' hover-hint='' pref-width='8.6' pref-height='2.8' />
+            <image id='badge-one' ss-skew='true' preserve-aspect='true' hover-hint='' pref-width='8.6' pref-height='2.8' />
+            <image id='badge-two' ss-skew='true' preserve-aspect='true' hover-hint='' pref-width='8.6' pref-height='2.8' />
+            <image id='badge-three' ss-skew='true' preserve-aspect='true' hover-hint='' pref-width='8.6' pref-height='2.8' />
+            <image id='badge-four' ss-skew='true' preserve-aspect='true' hover-hint='' pref-width='8.6' pref-height='2.8' />
           </ss-row>
         </ss-col>
       </ss-row>
@@ -59,7 +59,7 @@
       <stack id='placeholder' active='~placeholder-active' pref-width='62' pref-height='15' flexible-width='0' flexible-height='0'>
         <ss-row active='~skeleton-active' pref-width='62' pref-height='15' child-align='MiddleLeft' spacing='2.6'>
           <ss-col pref-width='13' pref-height='15' child-align='MiddleCenter'>
-            <image ss-shape='capsule' image-color='~skeleton' pref-width='12' pref-height='12' />
+            <image ss-shape='capsule' ss-skew='true' image-color='~skeleton' pref-width='12' pref-height='12' />
           </ss-col>
           <ss-col pref-width='46.4' pref-height='15' child-align='MiddleLeft' spacing='1.8'>
             <image ss-shape='capsule' image-color='~skeleton' pref-width='24' pref-height='3.6' />

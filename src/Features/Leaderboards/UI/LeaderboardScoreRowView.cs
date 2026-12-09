@@ -12,7 +12,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
     internal sealed class LeaderboardScoreRowView : RecycledRowView, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler {
         private const float ChipHeight = 4.4f;
         private const float ChipFontSize = 2.9f;
-        private const float ChipGap = 1.1f;
+        private const float ChipGap = 1f;
         private const float RankRight = -36.2f;
         private const float ContentRight = 42.6f;
         private const float FlagSize = 3.2f;
@@ -21,6 +21,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         private const float DeviceSpacing = 0.5f;
 
         private SettingsService _settings;
+        private ImageView _separator;
         private CurvedTextMeshPro _rankText;
         private ImageView _flagImage;
         private ImageView _avatarImage;
@@ -55,45 +56,51 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             _playerSelected = playerSelected;
 
             RectTransform root = InitializeContent(animator);
-            InitializeHoverBackground(materials);
+            InitializeHoverBackground(materials, 0.9f);
+
+            _separator = UIElements.CreateImage(root, "Separator", new Vector2(0f, -3.2f), new Vector2(85.5f, 0.15f));
+            _separator.color = LeaderboardStyle.WithAlpha(Color.white, 0.08f);
 
             _rankText = UIElements.CreateNumber(root, "Rank", new Vector2(RankRight - 4.2f, 0f), new Vector2(8.4f, 5.8f), 3.4f, TextAlignmentOptions.Right);
-            _rankText.fontStyle = FontStyles.Bold;
+            _rankText.fontStyle = FontStyles.Bold | FontStyles.Italic;
             _rankText.fontSizeMin = 2.2f;
             _rankText.fontSizeMax = 3.4f;
             _rankText.enableAutoSizing = true;
 
             _flagImage = UIElements.CreateImage(root, "Flag", Vector2.zero, new Vector2(FlagSize, FlagSize));
             _flagImage.preserveAspect = true;
+            UIElements.Skew(_flagImage);
             _flagBinding = new RemoteImageBinding(_flagImage, remoteImageService);
 
             _avatarImage = UIElements.CreateAvatar(root, Vector2.zero, AvatarSize);
             _avatarBinding = new RemoteImageBinding(_avatarImage, remoteImageService, circular: true);
 
             _nameText = UIElements.CreateText(root, "PlayerName", Vector2.zero, new Vector2(29f, 5.8f), 3.4f, TextAlignmentOptions.CaplineLeft);
+            _nameText.fontStyle = FontStyles.Italic;
             _nameText.overflowMode = TextOverflowModes.Ellipsis;
             _nameText.raycastTarget = true;
             PointerTarget nameTarget = _nameText.gameObject.AddComponent<PointerTarget>();
             nameTarget.Clicked = NameClicked;
-            nameTarget.Hovered = hovered => _nameText.fontStyle = hovered && _score != null ? FontStyles.Underline : FontStyles.Normal;
+            nameTarget.Hovered = hovered => _nameText.fontStyle = hovered && _score != null ? (FontStyles.Italic | FontStyles.Underline) : FontStyles.Italic;
 
             _headsetImage = UIElements.CreateDeviceImage(root, "Headset", new Vector2(4.2f, 2.1f));
             _leftControllerImage = UIElements.CreateDeviceImage(root, "LeftController", new Vector2(2.6f, 2f));
             _rightControllerImage = UIElements.CreateDeviceImage(root, "RightController", new Vector2(2.6f, 2f));
 
-            _scoreChip = new StatChip(root, "Score", ChipHeight, ChipFontSize, materials, 13.4f);
-            _accuracyChip = new StatChip(root, "Accuracy", ChipHeight, ChipFontSize, materials, 11.2f);
-            _ppChip = new StatChip(root, "PP", ChipHeight, ChipFontSize, materials, 12.6f);
-            _comboChip = new StatChip(root, "Combo", ChipHeight, ChipFontSize, materials, 7.4f);
+            _scoreChip = new StatChip(root, "Score", ChipHeight, ChipFontSize, 9.4f, TextAlignmentOptions.Right);
+            _accuracyChip = new StatChip(root, "Accuracy", ChipHeight, ChipFontSize, 7.4f, TextAlignmentOptions.Right);
+            _ppChip = new StatChip(root, "PP", ChipHeight, ChipFontSize, 9.4f, TextAlignmentOptions.Right);
+            _comboChip = new StatChip(root, "Combo", ChipHeight, ChipFontSize, 4.4f, TextAlignmentOptions.Center);
         }
 
-        internal void Bind(ScoreMap score, bool ranked, bool highlighted) {
+        internal void Bind(ScoreMap score, bool ranked, bool highlighted, bool showSeparator = true) {
             LeaderboardScore value = score.Score;
             Settings settings = _settings.Current;
             _score = score;
             _highlighted = highlighted;
             ResetBackground(Color.clear);
-            _nameText.fontStyle = FontStyles.Normal;
+            _separator.gameObject.SetActive(showSeparator);
+            _nameText.fontStyle = FontStyles.Italic;
 
             _rankText.text = "#" + LeaderboardFormatting.Number(value.Rank);
             _rankText.color = highlighted ? LeaderboardStyle.Primary : LeaderboardStyle.Foreground;
@@ -110,27 +117,31 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             bool hasScore = settings.Shows(LeaderboardElement.Score);
             _scoreChip.SetActive(hasScore);
             if (hasScore) {
-                _scoreChip.Set(LeaderboardFormatting.Number(value.ModifiedScore), LeaderboardStyle.Border, LeaderboardStyle.ChipText);
+                _scoreChip.Set(LeaderboardFormatting.Number(value.ModifiedScore), LeaderboardStyle.Foreground);
             }
 
             bool hasPP = ranked && settings.Shows(LeaderboardElement.PP) && value.PP > 0;
             _ppChip.SetActive(hasPP);
             if (hasPP) {
-                _ppChip.Set(LeaderboardFormatting.PP(value.PP), LeaderboardStyle.PP, LeaderboardStyle.ChipText);
+                _ppChip.Set(LeaderboardFormatting.PP(value.PP), LeaderboardStyle.PP);
             }
 
             bool hasAccuracy = settings.Shows(LeaderboardElement.Accuracy);
             _accuracyChip.SetActive(hasAccuracy);
             if (hasAccuracy) {
-                _accuracyChip.Set(LeaderboardFormatting.Percent(score.Accuracy), LeaderboardStyle.Accuracy, LeaderboardStyle.ChipText);
+                _accuracyChip.Set(LeaderboardFormatting.Percent(score.Accuracy), LeaderboardStyle.Accuracy);
             }
 
-            bool hasCombo = settings.Shows(LeaderboardElement.Combo) && value.MaxCombo != 0;
+            bool hasCombo = settings.Shows(LeaderboardElement.Combo);
             _comboChip.SetActive(hasCombo);
             if (hasCombo) {
-                _comboChip.Set(
-                    value.FullCombo ? "FC" : "x " + LeaderboardFormatting.Number(value.MissedNotes + value.BadCuts),
-                    value.FullCombo ? LeaderboardStyle.Positive : LeaderboardStyle.Negative);
+                if (value.MaxCombo == 0) {
+                    _comboChip.Set("-", LeaderboardStyle.Muted);
+                } else if (value.FullCombo) {
+                    _comboChip.Set("FC", LeaderboardStyle.PositiveText);
+                } else {
+                    _comboChip.Set("x " + LeaderboardFormatting.Number(value.MissedNotes + value.BadCuts), LeaderboardStyle.Negative);
+                }
             }
 
             LayOut(showFlag, showAvatar, showDevices, hasScore, hasAccuracy, hasPP, hasCombo);
@@ -183,7 +194,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         public override void Clear() {
             base.Clear();
             ResetBackground(Color.clear);
-            _nameText.fontStyle = FontStyles.Normal;
+            _nameText.fontStyle = FontStyles.Italic;
             _score = null;
             _avatarBinding.Clear();
             _flagBinding.Clear();

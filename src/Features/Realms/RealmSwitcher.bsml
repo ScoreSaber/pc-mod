@@ -1,6 +1,6 @@
 <bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
   <macro.ss-palette />
-  <clickable-image src='ScoreSaber.Resources.icons.chevrons-up-down.png' on-click='open' hover-hint='Switch realm' default-color='~muted' highlight-color='~primary' preserve-aspect='true' size-delta-x='3.4' size-delta-y='3.4' />
+  <clickable-image src='ScoreSaber.Resources.icons.chevrons-up-down.png' ss-skew='true' on-click='open' hover-hint='Switch realm' default-color='~muted' highlight-color='~primary' preserve-aspect='true' size-delta-x='3.4' size-delta-y='3.4' />
 
   <modal id='modal' click-off-closes='true' size-delta-x='38' size-delta-y='30'>
     <ss-col pref-width='38' pref-height='30' pad='2' spacing='0.6' child-align='UpperCenter'>

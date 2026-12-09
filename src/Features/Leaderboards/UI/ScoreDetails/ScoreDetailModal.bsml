@@ -3,19 +3,19 @@
   <modal id='modal' click-off-closes='true' size-delta-x='85' size-delta-y='62'>
     <ss-col id='modal-body' pref-width='85' pref-height='62' pad='2' spacing='0.9' child-control-width='true' child-align='UpperCenter'>
       <ss-row pref-width='81' pref-height='7' child-align='MiddleLeft' spacing='1.6'>
-        <image id='avatar-image' preserve-aspect='true' pref-width='7' pref-height='7' />
+        <image id='avatar-image' ss-skew='true' preserve-aspect='true' pref-width='7' pref-height='7' />
         <ss-col pref-width='59.4' pref-height='7' child-align='MiddleLeft' spacing='0.1'>
           <ss-row pref-width='59.4' pref-height='4.4' child-align='MiddleLeft' spacing='0.7'>
-            <image id='flag-image' preserve-aspect='true' pref-width='3' pref-height='3' />
-            <image id='prefix-image' preserve-aspect='true' hover-hint='' pref-width='3.2' pref-height='3.2' />
-            <clickable-text id='name-text' text='' on-click='show-profile-click' hover-hint='View profile' font-size='3.8' bold='true' highlight-color='~primary' align='CaplineLeft' overflow-mode='Ellipsis' word-wrapping='false' ss-pref-width='36' ss-pref-height='5' ss-auto-size='true' ss-font-min='2.5' ss-font-max='3.8' />
+            <image id='flag-image' ss-skew='true' preserve-aspect='true' pref-width='3' pref-height='3' />
+            <image id='prefix-image' ss-skew='true' preserve-aspect='true' hover-hint='' pref-width='3.2' pref-height='3.2' />
+            <clickable-text id='name-text' text='' on-click='show-profile-click' hover-hint='View profile' font-size='3.8' bold='true' italics='true' highlight-color='~primary' align='CaplineLeft' overflow-mode='Ellipsis' word-wrapping='false' ss-pref-width='36' ss-pref-height='5' ss-auto-size='true' ss-font-min='2.5' ss-font-max='3.8' />
             <ss-row pref-width='13.6' pref-height='4.4' child-align='MiddleLeft' spacing='0.5' pad-left='1'>
-              <image id='headset-image' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='4.4' pref-height='2.2' />
-              <image id='left-controller-image' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3' pref-height='2.2' />
-              <image id='right-controller-image' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3' pref-height='2.2' />
+              <image id='headset-image' ss-skew='true' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='4.4' pref-height='2.2' />
+              <image id='left-controller-image' ss-skew='true' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3' pref-height='2.2' />
+              <image id='right-controller-image' ss-skew='true' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3' pref-height='2.2' />
             </ss-row>
           </ss-row>
-          <text id='subtitle-text' text='' font-size='2.4' color='~muted' align='Left' word-wrapping='false' />
+          <text id='subtitle-text' text='' font-size='2.4' italics='true' color='~muted' align='Left' word-wrapping='false' />
         </ss-col>
         <ss-row pref-width='11.4' pref-height='7' child-align='MiddleRight'>
           <ss-button id='watch-replay-button' on-click='replay-click' icon='ScoreSaber.Resources.replay.png' icon-size='2.1' text='Replay' pref-width='11.4' pref-height='4.6' />
@@ -26,13 +26,12 @@
 
       <ss-row id='chip-row' pref-width='81' pref-height='4.5' child-control-width='true' child-align='MiddleCenter' spacing='0.9' />
 
-      <stack id='stats-stack' pref-width='81' pref-height='43.6'>
-        <ss-col id='stats-content' pref-width='81' pref-height='43.6' child-control-width='true' child-align='UpperCenter' spacing='0.8'>
+      <stack id='stats-stack' pref-width='81' pref-height='44.6'>
+        <ss-col id='stats-content' pref-width='81' pref-height='44.6' child-control-width='true' child-align='UpperCenter' spacing='0.8'>
           <stack id='hands' pref-width='81' pref-height='18.8' />
           <stack id='stat-chips' pref-width='81' pref-height='3.8' />
-          <ss-row pref-width='81' pref-height='2.8' child-align='MiddleCenter' spacing='3.5'>
-            <clickable-text id='accuracy-tab' text='Accuracy' on-click='accuracy-tab-click' font-size='2.5' bold='true' highlight-color='~primary' align='Capline' />
-            <clickable-text id='hands-tab' text='Per hand' on-click='hands-tab-click' font-size='2.5' bold='true' highlight-color='~primary' align='Capline' />
+          <ss-row pref-width='81' pref-height='3.8' child-align='MiddleCenter'>
+            <text-segments id='chart-tabs' select-cell='chart-tab-selected' pref-width='32' pref-height='3.6' flexible-width='0' flexible-height='0' />
           </ss-row>
           <stack id='chart' pref-width='81' pref-height='15.8' />
         </ss-col>

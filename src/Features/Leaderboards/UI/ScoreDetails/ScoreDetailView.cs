@@ -22,7 +22,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
         private const float EmptyStatsHeight = 6.6f;
         private const float LoadingStatsHeight = 14f;
         private const float HandsHeight = 18.8f;
-        private const float ChartTabsHeight = 2.8f;
+        private const float ChartTabsHeight = 3.8f;
         private const float ChartHeight = 15.8f;
         private const float StatsSpacing = 0.8f;
         private const float NameMaxWidth = 36f;
@@ -71,10 +71,8 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
         private readonly RectTransform _statChips = null;
         [UIComponent("chart")]
         private readonly RectTransform _chart = null;
-        [UIComponent("accuracy-tab")]
-        private readonly ClickableText _accuracyTab = null;
-        [UIComponent("hands-tab")]
-        private readonly ClickableText _handsTab = null;
+        [UIComponent("chart-tabs")]
+        private readonly TextSegmentedControl _chartTabs = null;
 
         private readonly RemoteImageService _remoteImageService;
         private readonly ScoreSaberUIMaterials _materials;
@@ -121,25 +119,26 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             _avatarBinding = new RemoteImageBinding(_avatarImage, _remoteImageService, circular: true);
             _flagBinding = new RemoteImageBinding(_flagImage, _remoteImageService);
 
-            _accuracyChip = new StatChip(_chipRow, "Accuracy", ChipHeight, ChipFontSize, _materials);
-            _ppChip = new StatChip(_chipRow, "PP", ChipHeight, ChipFontSize, _materials);
-            _comboChip = new StatChip(_chipRow, "Combo", ChipHeight, ChipFontSize, _materials);
-            _scoreChip = new StatChip(_chipRow, "Score", ChipHeight, ChipFontSize, _materials);
-            _maxComboChip = new StatChip(_chipRow, "MaxCombo", ChipHeight, ChipFontSize, _materials);
-            _modifiersChip = new StatChip(_chipRow, "Modifiers", ChipHeight, ChipFontSize, _materials);
+            _accuracyChip = new StatChip(_chipRow, "Accuracy", ChipHeight, ChipFontSize);
+            _ppChip = new StatChip(_chipRow, "PP", ChipHeight, ChipFontSize);
+            _comboChip = new StatChip(_chipRow, "Combo", ChipHeight, ChipFontSize);
+            _scoreChip = new StatChip(_chipRow, "Score", ChipHeight, ChipFontSize);
+            _maxComboChip = new StatChip(_chipRow, "MaxCombo", ChipHeight, ChipFontSize);
+            _modifiersChip = new StatChip(_chipRow, "Modifiers", ChipHeight, ChipFontSize);
 
             _ring = SpriteFactory.Create(EmbeddedResources.Read(Assembly.GetExecutingAssembly(), "ScoreSaber.Resources.icons.ring.png"));
             _statsView = new ScoreStatsView(_hands, _statChips, _ring, _materials, _animator);
             _chartView = new ScoreChartView(_chart, _animator);
+            SegmentedTabs.Configure(_chartTabs, new[] { "Accuracy", "Per hand" }, 2.5f, width: 32f, height: 3.6f);
             ApplyChartTab();
         }
 
         internal void Show() => UIElements.ShowModal(detailModalRoot);
 
-        internal void Hide() {
+        internal void Hide(bool animated = true) {
             CancelStats();
             if (detailModalRoot != null) {
-                detailModalRoot.Hide(true);
+                detailModalRoot.Hide(animated);
             }
         }
 
@@ -156,16 +155,17 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             float preferred = _nameText.GetPreferredValues(score.Player.Name).x;
             UIElements.FixTextSize(_nameText, preferred > 0f ? Mathf.Min(preferred + 0.4f, NameMaxWidth) : NameMaxWidth, NameHeight);
             _nameText.DefaultColor = LeaderboardStyle.PlayerName(score.Player);
-            _subtitleText.text = $"#{LeaderboardFormatting.Number(score.Rank)}  ·  {ScoreAgeFormatter.FormatAgo(score.CreatedAt)}";
+            string rankLabel = score.Rank > 0 ? $"#{LeaderboardFormatting.Number(score.Rank)}  ·  " : string.Empty;
+            _subtitleText.text = $"{rankLabel}{ScoreAgeFormatter.FormatAgo(score.CreatedAt)}";
 
             _deviceIcons.ShowDevices(_headsetImage, _leftControllerImage, _rightControllerImage, score);
 
-            _accuracyChip.Set(LeaderboardFormatting.Percent(accuracy), LeaderboardStyle.Accuracy, LeaderboardStyle.ChipText);
+            _accuracyChip.Set(LeaderboardFormatting.Percent(accuracy), LeaderboardStyle.Accuracy);
 
             bool hasPP = ranked && score.PP > 0;
             _ppChip.SetActive(hasPP);
             if (hasPP) {
-                _ppChip.Set(LeaderboardFormatting.PP(score.PP), LeaderboardStyle.PP, LeaderboardStyle.ChipText);
+                _ppChip.Set(LeaderboardFormatting.PP(score.PP), LeaderboardStyle.PP);
             }
 
             _comboChip.SetActive(!legacy);
@@ -173,7 +173,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
                 int mistakes = score.MissedNotes + score.BadCuts;
                 _comboChip.Set(
                     score.FullCombo ? "Full combo" : LeaderboardFormatting.Number(mistakes) + (mistakes == 1 ? " miss" : " misses"),
-                    score.FullCombo ? LeaderboardStyle.Positive : LeaderboardStyle.Negative);
+                    score.FullCombo ? LeaderboardStyle.PositiveText : LeaderboardStyle.Negative);
             }
 
             _scoreChip.SetLabelled("Score", LeaderboardFormatting.Number(score.ModifiedScore), LeaderboardStyle.Border);
@@ -364,21 +364,29 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             _watchReplay();
         }
 
-        [UIAction("accuracy-tab-click")]
+        [UIAction("chart-tab-selected")]
+        private void ChartTabSelected(SegmentedControl _, int index) {
+            if (index == 1) {
+                HandsTabClicked();
+            } else {
+                AccuracyTabClicked();
+            }
+        }
+
         private void AccuracyTabClicked() {
             _chartView.ShowHands(false);
             ApplyChartTab();
         }
 
-        [UIAction("hands-tab-click")]
         private void HandsTabClicked() {
             _chartView.ShowHands(true);
             ApplyChartTab();
         }
 
         private void ApplyChartTab() {
-            _accuracyTab.DefaultColor = _chartView.ShowingHands ? LeaderboardStyle.Muted : LeaderboardStyle.Foreground;
-            _handsTab.DefaultColor = _chartView.ShowingHands ? LeaderboardStyle.Foreground : LeaderboardStyle.Muted;
+            if (_chartTabs != null && _chartTabs.cells.Count >= 2) {
+                _chartTabs.SelectCellWithNumber(_chartView.ShowingHands ? 1 : 0);
+            }
         }
 
         public void Dispose() {

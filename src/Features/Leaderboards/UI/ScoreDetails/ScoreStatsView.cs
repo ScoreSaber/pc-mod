@@ -30,8 +30,8 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
         internal ScoreStatsView(RectTransform hands, RectTransform chips, Sprite ring, ScoreSaberUIMaterials materials, UIAnimator animator) {
             _animator = animator;
             RectTransform handsRoot = UIElements.CreateFreeRect(hands, "Hands");
-            _left = new HandAccuracyView(handsRoot, "Left hand", -25f, LeaderboardStyle.LeftHand, ring, materials, outerSide: -1f, animator);
-            _right = new HandAccuracyView(handsRoot, "Right hand", 25f, LeaderboardStyle.RightHand, ring, materials, outerSide: 1f, animator);
+            _left = new HandAccuracyView(handsRoot, "Left hand", -25f, LeaderboardStyle.LeftHand, ring, outerSide: -1f, animator);
+            _right = new HandAccuracyView(handsRoot, "Right hand", 25f, LeaderboardStyle.RightHand, ring, outerSide: 1f, animator);
 
             const float cellWidth = 5.9f;
             const float cellHeight = 3.7f;
@@ -46,14 +46,15 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
                     -(row - (GridRows - 1) / 2f) * (cellHeight + cellGap));
                 ImageView background = UIElements.CreateImage(handsRoot, "Cell", position, new Vector2(cellWidth, cellHeight));
                 materials.ConfigureRoundedRect(background, 0.45f);
+                UIElements.Skew(background);
                 CurvedTextMeshPro text = UIElements.CreateNumber(background.rectTransform, "CellScore", Vector2.zero, new Vector2(cellWidth, cellHeight), 2.15f, TextAlignmentOptions.Center);
-                text.fontStyle = FontStyles.Bold;
+                text.fontStyle = FontStyles.Bold | FontStyles.Italic;
                 _cells[i] = (background, text);
                 _cellBackgrounds[i] = background;
             }
 
             _chipArea = UIElements.CreateFreeRect(chips, "Chips");
-            _chips = Enumerable.Range(0, 8).Select(_ => new StatChip(_chipArea, "Stat", ChipHeight, ChipFontSize, materials)).ToArray();
+            _chips = Enumerable.Range(0, 8).Select(_ => new StatChip(_chipArea, "Stat", ChipHeight, ChipFontSize)).ToArray();
         }
 
         internal float Set(ScoreStatsResponse stats, bool fullCombo) {
@@ -216,7 +217,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             private readonly StatChip _timeDependence;
             private readonly UIAnimator _animator;
 
-            internal HandAccuracyView(RectTransform parent, string label, float x, Color color, Sprite ring, ScoreSaberUIMaterials materials, float outerSide, UIAnimator animator) {
+            internal HandAccuracyView(RectTransform parent, string label, float x, Color color, Sprite ring, float outerSide, UIAnimator animator) {
                 _animator = animator;
                 ImageView track = UIElements.CreateImage(parent, "Track", new Vector2(x, RingY), new Vector2(RingSize, RingSize));
                 track.sprite = ring;
@@ -231,8 +232,9 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
                 _fill.fillClockwise = true;
 
                 _score = UIElements.CreateNumber(parent, "Score", new Vector2(x, RingY + 0.65f), new Vector2(RingSize, 3.6f), 3.2f, TextAlignmentOptions.Center);
-                _score.fontStyle = FontStyles.Bold;
+                _score.fontStyle = FontStyles.Bold | FontStyles.Italic;
                 CurvedTextMeshPro outOf = UIElements.CreateText(parent, "OutOf", new Vector2(x, RingY - 2.15f), new Vector2(RingSize, 2.2f), 1.7f, TextAlignmentOptions.Center);
+                outOf.fontStyle = FontStyles.Italic;
                 outOf.text = "/ 115";
                 outOf.color = LeaderboardStyle.Muted;
 
@@ -240,15 +242,17 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
                 TextAlignmentOptions alignment = outerSide < 0 ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
                 _cuts = new[] { 5.4f, 2.7f, 0f }.Select(y => {
                     CurvedTextMeshPro cut = UIElements.CreateNumber(parent, "Cut", new Vector2(cutsX, RingY + y - 2.7f), new Vector2(7.6f, 2.6f), 2.25f, alignment);
+                    cut.fontStyle = FontStyles.Italic;
                     cut.color = LeaderboardStyle.Muted;
                     return cut;
                 }).ToArray();
 
                 CurvedTextMeshPro name = UIElements.CreateText(parent, "Hand", new Vector2(x, -5.4f), new Vector2(RingSize + 3f, 2.2f), 2f, TextAlignmentOptions.Center);
+                name.fontStyle = FontStyles.Italic;
                 name.text = label;
                 name.color = LeaderboardStyle.Muted;
 
-                _timeDependence = new StatChip(parent, "TimeDependence", 3.2f, 2.05f, materials);
+                _timeDependence = new StatChip(parent, "TimeDependence", 3.2f, 2.05f);
                 _timeDependence.SetPosition(new Vector2(x, -7.8f));
             }
 

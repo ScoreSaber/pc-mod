@@ -1,18 +1,18 @@
 <ss-col pref-width='114' pref-height='72' spacing='2.4' child-align='UpperCenter' horizontal-fit='PreferredSize' vertical-fit='PreferredSize' xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
   <macro.ss-palette />
   <ss-row pref-width='110' pref-height='7' child-align='MiddleCenter' spacing='1.6'>
-    <image src='ScoreSaber.Resources.logo.png' preserve-aspect='true' pref-width='5.2' pref-height='5.2' />
-    <text text='About ScoreSaber' font-size='5.4' bold='true' color='~foreground' align='CaplineLeft' word-wrapping='false' />
+    <image src='ScoreSaber.Resources.logo.png' ss-skew='true' preserve-aspect='true' pref-width='5.2' pref-height='5.2' />
+    <text text='About ScoreSaber' font-size='5.4' bold='true' italics='true' color='~foreground' align='CaplineLeft' word-wrapping='false' />
     <ss-pill>
-      <text text='~version-text' font-size='2.5' bold='true' color='~primary' align='Capline' word-wrapping='false' />
+      <text text='~version-text' font-size='2.5' bold='true' italics='true' color='~primary' align='Capline' word-wrapping='false' />
     </ss-pill>
   </ss-row>
 
   <ss-row pref-width='110' pref-height='48' child-align='UpperCenter' spacing='3'>
     <ss-card pref-width='53.5' pref-height='48' pad='3' spacing='2' child-align='UpperCenter'>
-      <clickable-image pref-width='15' pref-height='15' preserve-aspect='true' src='~scoresaber-image' on-click='scoresaber-image-clicked' highlight-color='~foreground' />
+      <clickable-image ss-skew='true' pref-width='15' pref-height='15' preserve-aspect='true' src='~scoresaber-image' on-click='scoresaber-image-clicked' highlight-color='~foreground' />
       <ss-col pref-width='47.5' pref-height='8.5' child-control-width='false' child-align='MiddleCenter' spacing='0.6'>
-        <text text='ScoreSaber' font-size='4.2' bold='true' color='~foreground' align='Center' size-delta-x='47.5' />
+        <text text='ScoreSaber' font-size='4.2' bold='true' italics='true' color='~foreground' align='Center' size-delta-x='47.5' />
         <text text='Competitive Beat Saber rankings, PP, and replays.' font-size='2.4' color='~muted' align='Center' word-wrapping='true' size-delta-x='46' />
       </ss-col>
       <ss-separator pref-width='47.5' />
@@ -32,9 +32,9 @@
     </ss-card>
 
     <ss-card pref-width='53.5' pref-height='48' pad='3' spacing='2' child-align='UpperCenter'>
-      <clickable-image ss-shape='round-edge' pref-width='15' pref-height='15' preserve-aspect='true' src='~bsmg-image' on-click='bsmg-image-clicked' highlight-color='~foreground' />
+      <clickable-image ss-shape='round-edge' ss-skew='true' pref-width='15' pref-height='15' preserve-aspect='true' src='~bsmg-image' on-click='bsmg-image-clicked' highlight-color='~foreground' />
       <ss-col pref-width='47.5' pref-height='8.5' child-control-width='false' child-align='MiddleCenter' spacing='0.6'>
-        <text text='BSMG' font-size='4.2' bold='true' color='~foreground' align='Center' size-delta-x='47.5' />
+        <text text='BSMG' font-size='4.2' bold='true' italics='true' color='~foreground' align='Center' size-delta-x='47.5' />
         <text text='Beat Saber Modding Group community, guides, and support.' font-size='2.4' color='~muted' align='Center' word-wrapping='true' size-delta-x='46' />
       </ss-col>
       <ss-separator pref-width='47.5' />

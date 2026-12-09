@@ -3,17 +3,11 @@
   <stack pref-width='109' pref-height='80' anchor-pos-y='6.5'>
     <ss-row pref-width='109' pref-height='80' pad-left='1' pad-right='10' child-align='MiddleRight' spacing='1.2'>
       <ss-col pref-width='9' pref-height='80' flexible-width='0' flexible-height='0' child-align='MiddleCenter' pad-bottom='2'>
-        <ss-col pref-width='9' pref-height='40' flexible-width='0' flexible-height='0' child-align='MiddleCenter' spacing='0.7'>
+        <ss-col pref-width='9' pref-height='42' flexible-width='0' flexible-height='0' child-align='MiddleCenter' spacing='1'>
           <page-button direction='Up' interactable='~up-enabled' pref-width='8' pref-height='5' on-click='up-clicked' />
-          <ss-col pref-width='9' pref-height='28.5' child-align='MiddleCenter' spacing='0.45' pad-top='1' pad-bottom='1'>
-            <macro.for-each hosts='scope-buttons'>
-              <macro.ss-palette />
-              <stack pref-width='6.3' pref-height='6.3' flexible-width='0' flexible-height='0'>
-                <image id='background' image-color='~clear' pref-width='6.3' pref-height='6.3' />
-                <clickable-image id='icon' default-color='~muted' on-click='clicked' hover-hint='~hint' preserve-aspect='true' pref-width='5.5' pref-height='5.5' />
-              </stack>
-            </macro.for-each>
-          </ss-col>
+          <vertical pref-width='9' pref-height='28' horizontal-fit='PreferredSize' vertical-fit='PreferredSize' child-align='MiddleCenter'>
+            <vertical-icon-segments id='scope-segmented-control' data='scopes' select-cell='scope-selected' />
+          </vertical>
           <page-button direction='Down' interactable='~down-enabled' pref-width='8' pref-height='5' on-click='down-clicked' />
         </ss-col>
       </ss-col>
@@ -21,10 +15,10 @@
       <ss-col pref-width='90.5' pref-height='80' flexible-width='0' flexible-height='0' child-align='UpperCenter' spacing='0.25'>
         <ss-row pref-width='90' pref-height='5.5' child-align='MiddleCenter' spacing='1.8'>
           <ss-separator pref-width='24' />
-          <image src='ScoreSaber.Resources.logo.png' preserve-aspect='true' pref-width='4.5' pref-height='4.5' />
+          <image src='ScoreSaber.Resources.logo.png' ss-skew='true' preserve-aspect='true' pref-width='4.5' pref-height='4.5' />
           <stack active='~status-chip-active' pref-width='20' pref-height='3.4' flexible-width='0' flexible-height='0'>
             <image id='status-chip-background' ss-shape='rounded' pref-width='20' pref-height='3.4' />
-            <text text='~leaderboard-status-text' color='~foreground' bold='true' font-size='2.5' align='Capline' overflow-mode='Overflow' />
+            <text text='~leaderboard-status-text' color='~foreground' bold='true' italics='true' font-size='2.5' align='Capline' overflow-mode='Overflow' />
           </stack>
           <ss-realm-switcher id='realm-switcher' />
           <ss-separator pref-width='24' />

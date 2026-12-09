@@ -1,8 +1,7 @@
+#if BEAT_SABER_1_29_0
 using BeatSaberMarkupLanguage;
+#endif
 using HMUI;
-using IPA.Utilities;
-using ScoreSaber.Core;
-using ScoreSaber.Features.Leaderboards.Domain;
 using ScoreSaber.Features.Live.Compete.UI.FlowCoordinators;
 using ScoreSaber.Features.MainMenu.MainFlow;
 using ScoreSaber.Features.MainMenu.MainFlow.About;
@@ -10,25 +9,10 @@ using ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile;
 using ScoreSaber.Features.Players.Domain;
 using ScoreSaber.Features.Players.Services;
 using System;
-using System.Reflection;
 
 namespace ScoreSaber.Features.MainMenu {
     internal class ScoreSaberMenuNavigator : IDisposable {
-        private static readonly FieldAccessor<LevelFilteringNavigationController, SelectLevelCategoryViewController>.Accessor FilteringCategoryController =
-            FieldAccessor<LevelFilteringNavigationController, SelectLevelCategoryViewController>.GetAccessor("_selectLevelCategoryViewController");
-        private static readonly FieldAccessor<LevelFilteringNavigationController, SelectLevelCategoryViewController.LevelCategory[]>.Accessor FilteringEnabledCategories =
-            FieldAccessor<LevelFilteringNavigationController, SelectLevelCategoryViewController.LevelCategory[]>.GetAccessor("_enabledLevelCategories");
-        private static readonly FieldAccessor<LevelFilteringNavigationController, string>.Accessor FilteringPendingPackId =
-            FieldAccessor<LevelFilteringNavigationController, string>.GetAccessor("_levelPackIdToBeSelectedAfterPresent");
-        private static readonly MethodInfo FilteringUpdateContent =
-            typeof(LevelFilteringNavigationController).GetMethod("UpdateSecondChildControllerContent", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-
         private readonly MainFlowCoordinator _mainFlowCoordinator;
-        private readonly SoloFreePlayFlowCoordinator _soloFreePlayFlowCoordinator;
-        private readonly LevelFilteringNavigationController _levelFilteringNavigationController;
-        private readonly LevelCollectionNavigationController _levelCollectionNavigationController;
-        private readonly PlayerDataModel _playerDataModel;
-        private readonly BeatmapLevelsModel _beatmapLevelsModel;
         private readonly ScoreSaberFlowCoordinator _scoreSaberFlowCoordinator;
         private readonly PlayerProfileFlowCoordinator _playerProfileFlowCoordinator;
         private readonly AboutFlowCoordinator _aboutFlowCoordinator;
@@ -37,28 +21,18 @@ namespace ScoreSaber.Features.MainMenu {
 
         public ScoreSaberMenuNavigator(
             MainFlowCoordinator mainFlowCoordinator,
-            SoloFreePlayFlowCoordinator soloFreePlayFlowCoordinator,
-            LevelFilteringNavigationController levelFilteringNavigationController,
-            LevelCollectionNavigationController levelCollectionNavigationController,
-            PlayerDataModel playerDataModel,
-            BeatmapLevelsModel beatmapLevelsModel,
             ScoreSaberFlowCoordinator scoreSaberFlowCoordinator,
             PlayerProfileFlowCoordinator playerProfileFlowCoordinator,
             AboutFlowCoordinator aboutFlowCoordinator,
             CompeteFlowCoordinator competeFlowCoordinator) {
 
             _mainFlowCoordinator = mainFlowCoordinator;
-            _soloFreePlayFlowCoordinator = soloFreePlayFlowCoordinator;
-            _levelFilteringNavigationController = levelFilteringNavigationController;
-            _levelCollectionNavigationController = levelCollectionNavigationController;
-            _playerDataModel = playerDataModel;
-            _beatmapLevelsModel = beatmapLevelsModel;
             _scoreSaberFlowCoordinator = scoreSaberFlowCoordinator;
             _playerProfileFlowCoordinator = playerProfileFlowCoordinator;
             _aboutFlowCoordinator = aboutFlowCoordinator;
             _competeFlowCoordinator = competeFlowCoordinator;
             _competeFlowCoordinator.DidFinishEvent += CompeteFlowDidFinish;
-            _playerProfileFlowCoordinator.MapSelected += ShowMap;
+            _playerProfileFlowCoordinator.RankingsSelected += ShowMain;
             _scoreSaberFlowCoordinator.PlayerScoresSelected += OnRankingsPlayerScoresSelected;
         }
 
@@ -85,77 +59,6 @@ namespace ScoreSaber.Features.MainMenu {
 
         internal void ShowAbout() => Present(_aboutFlowCoordinator);
 
-        internal void ShowMap(BeatmapLevel level, BeatmapKey key) {
-            if (level == null) {
-                return;
-            }
-
-            _playerDataModel.playerData.SetLastSelectedBeatmapDifficulty(key.difficulty);
-            if (key.beatmapCharacteristic != null) {
-                _playerDataModel.playerData.SetLastSelectedBeatmapCharacteristic(key.beatmapCharacteristic);
-            }
-
-            bool isCustom = ScoreSaberBeatmapKey.IsCustomLevel(key);
-            SelectLevelCategoryViewController.LevelCategory category = isCustom
-                ? SelectLevelCategoryViewController.LevelCategory.CustomSongs
-                : SelectLevelCategoryViewController.LevelCategory.MusicPacks;
-#if BEAT_SABER_1_29_0
-            IBeatmapLevelPack pack = _beatmapLevelsModel.GetLevelPackForLevelId(level.levelID)
-                ?? (isCustom ? (IBeatmapLevelPack)SongCore.Loader.CustomLevelsPack : null);
-            string packId = pack?.packID;
-#else
-            BeatmapLevelPack pack = _beatmapLevelsModel.GetLevelPackForLevelId(level.levelID)
-                ?? (isCustom ? SongCore.Loader.CustomLevelsRepository?.GetBeatmapLevelPackByBeatmapLevelId(level.levelID) ?? SongCore.Loader.CustomLevelsPack : null);
-            string packId = pack?.packID;
-#endif
-
-            if (IsInFlowHierarchy(_mainFlowCoordinator, _soloFreePlayFlowCoordinator)) {
-                DismissChildFlowCoordinators(_soloFreePlayFlowCoordinator);
-                SelectLevelInActiveSolo(category, packId, level);
-                return;
-            }
-
-#if BEAT_SABER_1_29_0
-            LevelSelectionFlowCoordinator.State state = key.difficultyBeatmap != null
-                ? new LevelSelectionFlowCoordinator.State(category, pack, key.difficultyBeatmap)
-                : new LevelSelectionFlowCoordinator.State(pack, level.previewBeatmapLevel);
-#else
-            var state = new LevelSelectionFlowCoordinator.State(category, pack, in key, level);
-#endif
-
-            DismissChildFlowCoordinators(_mainFlowCoordinator);
-            _soloFreePlayFlowCoordinator.Setup(state);
-#if BEAT_SABER_1_29_0
-            BeatSaberUI.PresentFlowCoordinator(_mainFlowCoordinator, _soloFreePlayFlowCoordinator, immediately: true);
-#else
-            _mainFlowCoordinator.PresentFlowCoordinator(_soloFreePlayFlowCoordinator, immediately: true);
-#endif
-        }
-
-        private void SelectLevelInActiveSolo(SelectLevelCategoryViewController.LevelCategory category, string packId, BeatmapLevel level) {
-            LevelFilteringNavigationController filtering = _levelFilteringNavigationController;
-            bool categoryChanged = filtering.selectedLevelCategory != category;
-            string currentPackId = filtering.selectedBeatmapLevelPack?.packID;
-            bool packChanged = !string.IsNullOrEmpty(packId) && !string.Equals(currentPackId, packId, StringComparison.Ordinal);
-
-            if (categoryChanged || packChanged) {
-                FilteringPendingPackId(ref filtering) = packId;
-                SelectLevelCategoryViewController categoryController = FilteringCategoryController(ref filtering);
-                SelectLevelCategoryViewController.LevelCategory[] enabledCategories = FilteringEnabledCategories(ref filtering);
-                if (categoryController != null && enabledCategories != null) {
-                    categoryController.Setup(category, enabledCategories);
-                }
-
-                FilteringUpdateContent?.Invoke(filtering, new object[] { category });
-            }
-
-#if BEAT_SABER_1_29_0
-            _levelCollectionNavigationController.SelectLevel(level.previewBeatmapLevel);
-#else
-            _levelCollectionNavigationController.SelectLevel(level);
-#endif
-        }
-
         internal void ShowCompete() {
             if (_competePresenter != null || IsInFlowHierarchy(_mainFlowCoordinator, _competeFlowCoordinator)) {
                 return;
@@ -167,7 +70,12 @@ namespace ScoreSaber.Features.MainMenu {
 
         private void Present(IScoreSaberFlowCoordinator flowCoordinator) {
             FlowCoordinator target = flowCoordinator.FlowCoordinator;
-            if (target == null || IsInFlowHierarchy(_mainFlowCoordinator, target)) {
+            if (target == null) {
+                return;
+            }
+
+            if (IsInFlowHierarchy(_mainFlowCoordinator, target)) {
+                DismissChildFlowCoordinators(target);
                 return;
             }
 
@@ -194,7 +102,7 @@ namespace ScoreSaber.Features.MainMenu {
 
         public void Dispose() {
             _competeFlowCoordinator.DidFinishEvent -= CompeteFlowDidFinish;
-            _playerProfileFlowCoordinator.MapSelected -= ShowMap;
+            _playerProfileFlowCoordinator.RankingsSelected -= ShowMain;
             _scoreSaberFlowCoordinator.PlayerScoresSelected -= OnRankingsPlayerScoresSelected;
         }
 

@@ -29,10 +29,11 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             return Content;
         }
 
-        protected ImageView InitializeHoverBackground(ScoreSaberUIMaterials materials) {
+        protected ImageView InitializeHoverBackground(ScoreSaberUIMaterials materials, float insetX = 1.1f) {
             _background = UIElements.CreateImage(Content, "Background", Vector2.zero, Vector2.zero);
             materials.ConfigureRoundedRect(_background);
-            UIElements.Stretch(_background.rectTransform, 0.2f, 0.4f);
+            UIElements.Skew(_background);
+            UIElements.Stretch(_background.rectTransform, insetX, 0.4f);
             _background.color = Color.clear;
             _background.raycastTarget = true;
             return _background;

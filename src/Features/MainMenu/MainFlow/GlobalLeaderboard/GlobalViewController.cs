@@ -20,6 +20,14 @@ using Zenject;
 namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
     [HotReload]
     internal class GlobalViewController : PagedListViewController<GlobalViewController.RankedPlayer, RankingsRowView> {
+        private static readonly GlobalPlayerScope[] Scopes = {
+            GlobalPlayerScope.Global,
+            GlobalPlayerScope.AroundPlayer,
+            GlobalPlayerScope.Friends,
+            GlobalPlayerScope.Country
+        };
+        private static readonly string[] ScopeLabels = { "Global", "Around you", "Friends", "Country" };
+
         [UIComponent("profile-modal")]
         private readonly ProfileDetailView _profileDetailView = null;
         [UIComponent("faq-modal")]
@@ -28,10 +36,12 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
         private readonly ModalView _searchKeyboard = null;
         [UIComponent("search-button")]
         private readonly ScoreSaberButton _searchButton = null;
+        [UIComponent("clear-search-button")]
+        private readonly ScoreSaberButton _clearSearchButton = null;
+        [UIComponent("filter-segments")]
+        private readonly TextSegmentedControl _scopeSegments = null;
         [UIComponent("rankings-list")]
         private readonly CustomCellListTableData _rankingsList = null;
-        [UIComponent("column-header")]
-        private readonly RectTransform _columnHeader = null;
 
         private DiContainer _container;
         private GlobalPlayerQueryService _globalPlayerQueryService;
@@ -39,7 +49,6 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
         private SettingsService _settings;
         private ScoreSaberUIMaterials _materials;
         private RemoteImageService _remoteImageService;
-        private FilterPill<GlobalPlayerScope>[] _scopePills;
         private GlobalPlayerScope _scope;
         private string _searchQuery = string.Empty;
         private bool _pendingRefresh;
@@ -68,16 +77,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
             _settings = settings;
             _materials = materials;
             _remoteImageService = remoteImageService;
-            _scopePills = new[] {
-                new FilterPill<GlobalPlayerScope>(GlobalPlayerScope.Global, "Global", "#GlobalIcon", 17f, SelectScope),
-                new FilterPill<GlobalPlayerScope>(GlobalPlayerScope.AroundPlayer, "Around you", "#PlayerIcon", 22f, SelectScope),
-                new FilterPill<GlobalPlayerScope>(GlobalPlayerScope.Friends, "Friends", "#FriendsIcon", 17f, SelectScope),
-                new FilterPill<GlobalPlayerScope>(GlobalPlayerScope.Country, "Country", "ScoreSaber.Resources.country.png", 18f, SelectScope)
-            };
         }
-
-        [UIValue("scope-pills")]
-        private List<object> ScopePills => _scopePills.Cast<object>().ToList();
 
         [UIValue("search-query")]
         private string SearchQuery {
@@ -101,11 +101,9 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
 
         [UIAction("#post-parse")]
         private void Parsed() {
-            foreach (FilterPill<GlobalPlayerScope> pill in _scopePills) {
-                pill.Configure(_materials);
-            }
+            SegmentedTabs.Configure(_scopeSegments, ScopeLabels, 3.1f, width: 74f, height: 5.2f);
+            SegmentedTabs.AttachSearch(_scopeSegments, _searchButton, _clearSearchButton);
 
-            RankingsRowView.CreateHeader(_columnHeader);
             InitializeList(RankingsRowView.RowHeight,
                 row => row.Initialize(_remoteImageService, _materials, player => ShowProfile(player.Id), Animator),
                 (row, ranked) => row.Bind(ranked.Player, ranked.Rank, ranked.Player.Id == _gameSessionService.LocalPlayerInfo?.playerId));
@@ -200,6 +198,13 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
             return (items, page.TotalPages);
         }
 
+        [UIAction("filter-selected")]
+        private void FilterSelected(SegmentedControl _, int index) {
+            if (index >= 0 && index < Scopes.Length) {
+                SelectScope(Scopes[index]);
+            }
+        }
+
         private void SelectScope(GlobalPlayerScope scope) {
             if (scope == GlobalPlayerScope.Country) {
                 scope = LocationScope();
@@ -241,15 +246,18 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
             NotifyPropertyChanged(nameof(SearchQuery));
             NotifyPropertyChanged(nameof(HasSearch));
             NotifyPropertyChanged(nameof(SearchButtonText));
-            if (_searchButton != null) {
-                _searchButton.Background.DefaultColor = HasSearch ? LeaderboardStyle.Primary : LeaderboardStyle.Control;
-            }
+            SegmentedTabs.UpdateSearch(_searchButton, _clearSearchButton, HasSearch);
         }
 
         private void ApplyScope() {
+            if (_scopeSegments == null) {
+                return;
+            }
+
             GlobalPlayerScope scope = _scope == GlobalPlayerScope.Region ? GlobalPlayerScope.Country : _scope;
-            foreach (FilterPill<GlobalPlayerScope> pill in _scopePills) {
-                pill.SetSelected(pill.Key == scope);
+            int index = Array.IndexOf(Scopes, scope);
+            if (index >= 0 && index < _scopeSegments.cells.Count) {
+                _scopeSegments.SelectCellWithNumber(index);
             }
         }
 

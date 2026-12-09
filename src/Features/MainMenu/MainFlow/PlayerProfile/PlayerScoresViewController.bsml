@@ -1,18 +1,18 @@
 <ss-col pref-width='122' pref-height='78' spacing='0.8' child-align='UpperCenter' horizontal-fit='PreferredSize' vertical-fit='PreferredSize' xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
   <macro.ss-palette />
   <ss-row pref-width='120' pref-height='7' child-align='MiddleCenter' spacing='1.4'>
-    <image id='avatar-image' active='~profile-loaded' preserve-aspect='true' pref-width='6.4' pref-height='6.4' ss-outline-color='~avatar-ring' />
-    <image id='flag-image' active='~profile-loaded' preserve-aspect='true' pref-width='3.2' pref-height='3.2' />
-    <image id='prefix-image' active='false' preserve-aspect='true' hover-hint='' pref-width='3.6' pref-height='3.6' />
-    <text id='name-text' text='~header-title' font-size='4.8' bold='true' color='~foreground' align='CaplineLeft' word-wrapping='false' overflow-mode='Ellipsis' />
+    <image id='avatar-image' ss-skew='true' active='~profile-loaded' preserve-aspect='true' pref-width='6.4' pref-height='6.4' ss-outline-color='~avatar-ring' />
+    <image id='flag-image' ss-skew='true' active='~profile-loaded' preserve-aspect='true' pref-width='3.2' pref-height='3.2' />
+    <image id='prefix-image' ss-skew='true' active='false' preserve-aspect='true' hover-hint='' pref-width='3.6' pref-height='3.6' />
+    <text id='name-text' text='~header-title' font-size='4.8' bold='true' italics='true' color='~foreground' align='CaplineLeft' word-wrapping='false' overflow-mode='Ellipsis' hover-hint='View profile' />
     <ss-pill active='~profile-loaded'>
-      <text text='~pp-text' font-size='2.6' bold='true' color='~primary' align='Capline' word-wrapping='false' />
+      <text text='~pp-text' font-size='2.6' bold='true' italics='true' color='~primary' align='Capline' word-wrapping='false' />
     </ss-pill>
-    <text active='~profile-loaded' text='~rank-summary' font-size='2.4' color='~muted' align='CaplineLeft' word-wrapping='false' />
-    <ss-button active='~profile-loaded' on-click='open-web' hover-hint='Open on ScoreSaber' icon='ScoreSaber.Resources.icons.external-link.png' text='Web' pref-width='10.4' pref-height='4.6' />
+    <text active='~profile-loaded' text='~rank-summary' font-size='2.4' italics='true' color='~muted' align='CaplineLeft' word-wrapping='false' />
+    <ss-button on-click='open-rankings' hover-hint='Global rankings' icon='#GlobalIcon' text='Rankings' pref-width='14.4' pref-height='4.6' />
   </ss-row>
 
-  <macro.ss-filter-bar hosts='tab-pills' searchable='true' search-hint='Search scores' />
+  <macro.ss-filter-bar segments-width='64' searchable='true' search-hint='Search scores' />
 
   <ss-row pref-width='120' pref-height='2.2' child-align='MiddleCenter'>
     <text text='~notice-text' font-size='2.3' color='~foreground' align='Capline' />
@@ -20,12 +20,14 @@
 
   <macro.ss-paged-list id='plays-list' visible-cells='6' cell-size='8.8' />
 
+  <ss-profile id='profile-modal' />
+
   <modal-keyboard id='search-keyboard' click-off-closes='true' value='search-query' on-enter='search-entered' clear-on-open='false' />
 
   <modal id='download-modal' click-off-closes='true' size-delta-x='76' size-delta-y='36'>
     <ss-col pref-width='76' pref-height='36' pad='3' spacing='1.4' child-align='UpperLeft'>
       <ss-row pref-width='70' pref-height='15' child-align='MiddleLeft' spacing='2'>
-        <image id='download-cover' preserve-aspect='true' pref-width='12.5' pref-height='12.5' ss-shape='round-edge' />
+        <image id='download-cover' ss-skew='true' preserve-aspect='true' pref-width='12.5' pref-height='12.5' ss-shape='round-edge' />
         <ss-col pref-width='55.5' pref-height='15' child-control-width='false' child-align='MiddleLeft' spacing='0.6'>
           <text text='~download-title' font-size='3.8' bold='true' color='~foreground' align='Left' word-wrapping='true' size-delta-x='55.5' />
           <text text='~download-subtitle' font-size='2.5' color='~muted' align='Left' word-wrapping='true' size-delta-x='55.5' />

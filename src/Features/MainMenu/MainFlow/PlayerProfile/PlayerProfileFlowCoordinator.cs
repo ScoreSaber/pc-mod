@@ -11,36 +11,37 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
     internal sealed class PlayerProfileFlowCoordinator : FlowCoordinator, IScoreSaberFlowCoordinator {
         private FlowCoordinator _lastFlowCoordinator;
         private PlayerScoresViewController _scoresViewController;
-        private PlayerOverviewViewController _overviewViewController;
         private PlayerProfileService _playerProfileService;
         private GameSessionService _gameSessionService;
         private CancellationTokenSource _profileCancellation;
         private string _playerId;
+        private bool _pendingProfileLoad;
 
-        internal event Action<BeatmapLevel, BeatmapKey> MapSelected;
+        internal event Action RankingsSelected;
 
         FlowCoordinator IScoreSaberFlowCoordinator.FlowCoordinator => this;
 
         [Inject]
         private void Construct(
             PlayerScoresViewController scoresViewController,
-            PlayerOverviewViewController overviewViewController,
             PlayerProfileService playerProfileService,
             GameSessionService gameSessionService) {
 
             _scoresViewController = scoresViewController;
-            _overviewViewController = overviewViewController;
             _playerProfileService = playerProfileService;
             _gameSessionService = gameSessionService;
-            _scoresViewController.MapSelected += OnMapSelected;
+            _scoresViewController.RankingsSelected += OnRankingsSelected;
+            _scoresViewController.PlayerScoresSelected += OnPlayerScoresSelected;
         }
 
         internal void Prepare(string playerId, PlayerPlaysTab initialTab = PlayerPlaysTab.Top) {
             _playerId = playerId;
             _scoresViewController.Prepare(playerId, initialTab);
-            _overviewViewController.SetLoading();
             if (isActivated) {
+                _pendingProfileLoad = false;
                 LoadProfile().RunTask();
+            } else {
+                _pendingProfileLoad = true;
             }
         }
 
@@ -48,12 +49,11 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             if (firstActivation) {
                 SetTitle("ScoreSaber");
                 showBackButton = true;
-                ProvideInitialViewControllers(_scoresViewController, _overviewViewController);
-            } else if (addedToHierarchy) {
-                SetLeftScreenViewController(_overviewViewController, ViewController.AnimationType.None);
+                ProvideInitialViewControllers(_scoresViewController);
             }
 
-            if (addedToHierarchy) {
+            if (addedToHierarchy || _pendingProfileLoad) {
+                _pendingProfileLoad = false;
                 LoadProfile().RunTask();
             }
         }
@@ -75,13 +75,11 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             CancelProfileLoad();
             string targetId = string.IsNullOrEmpty(_playerId) ? _gameSessionService.LocalPlayerInfo?.playerId : _playerId;
             if (string.IsNullOrEmpty(targetId)) {
-                _overviewViewController.SetError();
                 return;
             }
 
             _profileCancellation = new CancellationTokenSource();
             CancellationToken cancellationToken = _profileCancellation.Token;
-            _overviewViewController.SetLoading();
 
             try {
                 Players.Domain.PlayerProfile profile = await _playerProfileService.GetPlayerProfileWithHistory(targetId, cancellationToken);
@@ -89,15 +87,11 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                     return;
                 }
 
-                _overviewViewController.ApplyProfile(profile);
                 _scoresViewController.ApplyProfile(profile);
             } catch (OperationCanceledException) {
             } catch (Exception) when (cancellationToken.IsCancellationRequested) {
             } catch (Exception ex) {
                 Plugin.Log.Error($"Failed to load player profile {targetId}: {ex}");
-                if (!cancellationToken.IsCancellationRequested && this != null) {
-                    _overviewViewController.SetError();
-                }
             }
         }
 
@@ -107,12 +101,15 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             _profileCancellation = null;
         }
 
-        private void OnMapSelected(BeatmapLevel level, BeatmapKey key) => MapSelected?.Invoke(level, key);
+        private void OnRankingsSelected() => RankingsSelected?.Invoke();
+
+        private void OnPlayerScoresSelected(string playerId) => Prepare(playerId, PlayerPlaysTab.Top);
 
         private void OnDestroy() {
             CancelProfileLoad();
             if (_scoresViewController != null) {
-                _scoresViewController.MapSelected -= OnMapSelected;
+                _scoresViewController.RankingsSelected -= OnRankingsSelected;
+                _scoresViewController.PlayerScoresSelected -= OnPlayerScoresSelected;
             }
         }
     }

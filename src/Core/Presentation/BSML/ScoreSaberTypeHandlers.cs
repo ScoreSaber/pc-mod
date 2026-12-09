@@ -2,6 +2,7 @@ using BeatSaberMarkupLanguage;
 using BeatSaberMarkupLanguage.Parser;
 using BeatSaberMarkupLanguage.TypeHandlers;
 using HMUI;
+using ScoreSaber.Features.Leaderboards.UI;
 using System;
 using System.Collections.Generic;
 using TMPro;
@@ -19,6 +20,7 @@ namespace ScoreSaber.Core.Presentation.BSML {
 
         public override Dictionary<string, string[]> Props => new Dictionary<string, string[]> {
             { "ssShape", new[] { "ss-shape" } },
+            { "ssSkew", new[] { "ss-skew" } },
             { "ssOutlineColor", new[] { "ss-outline-color" } }
         };
 
@@ -37,6 +39,10 @@ namespace ScoreSaber.Core.Presentation.BSML {
                 ApplyShape(image, shape);
             }
 
+            if (data.TryGetValue("ssSkew", out string skewValue)) {
+                UIElements.Skew(image, Parse.Bool(skewValue) ? UIElements.DefaultSkew : 0f);
+            }
+
             if (data.TryGetValue("ssOutlineColor", out string outlineColorText) && BsmlExtensions.TryParseColor(outlineColorText, out Color outlineColor)) {
                 Outline outline = image.GetComponent<Outline>() ?? image.gameObject.AddComponent<Outline>();
                 outline.effectColor = outlineColor;
@@ -49,12 +55,14 @@ namespace ScoreSaber.Core.Presentation.BSML {
             switch (shape) {
                 case "rounded":
                     _materials.ConfigureRoundedRect(image);
+                    UIElements.Skew(image);
                     break;
                 case "outlined":
                     _materials.ConfigureOutlinedRect(image);
                     break;
                 case "rank-card":
                     _materials.ConfigureRankCard(image);
+                    UIElements.Skew(image);
                     break;
                 case "capsule": {
                     float height = image.GetComponent<LayoutElement>()?.preferredHeight ?? 4f;
@@ -178,6 +186,12 @@ namespace ScoreSaber.Core.Presentation.BSML {
 #endif
             bool hasVariant = data.TryGetValue("variant", out string variant);
             bool hasRadius = data.TryGetValue("radius", out string radiusText);
+            if (!hasRadius) {
+                UIElements.Skew(button.Background);
+                UIElements.Skew(button.Icon);
+                button.Label.fontStyle = FontStyles.Bold | FontStyles.Italic;
+            }
+
             if (!hasVariant && !hasRadius) {
                 return;
             }

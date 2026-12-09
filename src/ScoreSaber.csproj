@@ -203,6 +203,10 @@
     <Reference Include="SegmentedControl" Condition="Exists('$(GameReferences)\Beat Saber_Data\Managed\SegmentedControl.dll')">
       <HintPath>$(GameReferences)\Beat Saber_Data\Managed\SegmentedControl.dll</HintPath>
     </Reference>
+    <Reference Include="Transitions" Condition="Exists('$(GameReferences)\Beat Saber_Data\Managed\Transitions.dll')">
+      <HintPath>$(GameReferences)\Beat Saber_Data\Managed\Transitions.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="SemVer">
       <HintPath>$(GameReferences)\Libs\SemVer.dll</HintPath>
       <Private>False</Private>
@@ -410,7 +414,6 @@
     <EmbeddedResource Include="Features\Leaderboards\UI\LeaderboardMenu.bsml" />
     <EmbeddedResource Include="Features\Leaderboards\UI\ScoreDetails\ScoreDetailModal.bsml" />
     <EmbeddedResource Include="Features\MainMenu\MainFlow\PlayerProfile\PlayerScoresViewController.bsml" />
-    <EmbeddedResource Include="Features\MainMenu\MainFlow\PlayerProfile\PlayerOverviewViewController.bsml" />
     <EmbeddedResource Include="Features\MainMenu\MainFlow\GlobalLeaderboard\GlobalViewController.bsml" />
     <EmbeddedResource Include="Features\Live\Compete\UI\ViewControllers\Entry\CompeteModeSelectionViewController.bsml" />
     <EmbeddedResource Include="Features\Live\UI\ViewControllers\TournamentBrowserViewController.bsml" />

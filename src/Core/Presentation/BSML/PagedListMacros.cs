@@ -54,32 +54,25 @@ namespace ScoreSaber.Core.Presentation.BSML {
         public override string[] Aliases => new[] { "ss-filter-bar" };
 
         public override Dictionary<string, string[]> Props => new Dictionary<string, string[]> {
-            { "hosts", new[] { "hosts" } },
+            { "segmentsWidth", new[] { "segments-width" } },
             { "searchable", new[] { "searchable" } },
             { "searchHint", new[] { "search-hint" } }
         };
 
         protected override string BuildMarkup(Dictionary<string, string> data) {
-            string hosts = Escape(data.TryGetValue("hosts", out string value) ? value : string.Empty);
+            string segmentsWidth = Escape(data.TryGetValue("segmentsWidth", out string widthValue) && !string.IsNullOrWhiteSpace(widthValue) ? widthValue : "74");
             bool searchable = data.TryGetValue("searchable", out string searchableValue)
                 && string.Equals(searchableValue, "true", System.StringComparison.OrdinalIgnoreCase);
             string searchHint = Escape(data.TryGetValue("searchHint", out string hintValue) && !string.IsNullOrWhiteSpace(hintValue) ? hintValue : "Search");
             string searchControls = searchable
                 ? $@"
-    <ss-button id='search-button' on-click='open-search' hover-hint='{searchHint}' icon='ScoreSaber.Resources.icons.search.png' text='~search-button-text' font-size='2.5' pref-width='22' pref-height='5' />
-    <ss-button active='~has-search' on-click='clear-search' hover-hint='Clear search' icon='ScoreSaber.Resources.icons.close.png' pref-width='5' pref-height='5' />"
+    <ss-button id='search-button' on-click='open-search' hover-hint='{searchHint}' icon='ScoreSaber.Resources.icons.search.png' text='~search-button-text' font-size='2.9' pref-width='20' pref-height='5.2' />
+    <ss-button id='clear-search-button' active='~has-search' on-click='clear-search' hover-hint='Clear search' icon='ScoreSaber.Resources.icons.close.png' pref-width='5.2' pref-height='5.2' />"
                 : string.Empty;
             return
 $@"<root>
-  <ss-row pref-width='120' pref-height='5' child-align='MiddleCenter' spacing='1.2'>
-    <macro.for-each hosts='{hosts}'>
-      <clickable-image id='pill' on-click='clicked' pref-width='~width' pref-height='5'>
-        <ss-row child-align='MiddleCenter' spacing='0.9'>
-          <image id='icon' src='~icon' preserve-aspect='true' pref-width='2.6' pref-height='2.6' />
-          <text id='label' text='~label' font-size='2.6' bold='true' align='CaplineLeft' />
-        </ss-row>
-      </clickable-image>
-    </macro.for-each>{searchControls}
+  <ss-row pref-width='120' pref-height='5.6' child-align='MiddleCenter' spacing='0'>
+    <text-segments id='filter-segments' select-cell='filter-selected' pref-width='{segmentsWidth}' pref-height='5.2' flexible-width='0' flexible-height='0' />{searchControls}
   </ss-row>
 </root>";
         }

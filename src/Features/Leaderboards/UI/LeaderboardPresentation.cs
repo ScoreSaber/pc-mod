@@ -22,29 +22,29 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             RankingTeamRecruit = 1 << 13
         }
 
-        internal static readonly Color Background = Hex("#090A10");
-        internal static readonly Color Panel = Hex("#24201FE8");
-        internal static readonly Color Foreground = Hex("#E9E8E1");
-        internal static readonly Color ChipText = Hex("#D6D3CB");
-        internal static readonly Color Muted = Hex("#A6A09B");
-        internal static readonly Color Border = Hex("#4A4745");
+        internal static readonly Color Background = Hex("#090B12");
+        internal static readonly Color Panel = Hex("#141926E0");
+        internal static readonly Color Foreground = Hex("#F4F6FA");
+        internal static readonly Color Muted = Hex("#9CA8BC");
+        internal static readonly Color Border = Hex("#3E4A60");
         internal static readonly Color Primary = Hex("#FFD20A");
         internal static readonly Color Accuracy = Hex("#E5B80B");
-        internal static readonly Color PP = Hex("#5D52E8");
+        internal static readonly Color PP = Hex("#847BFF");
         internal static readonly Color Positive = Hex("#16A34A");
+        internal static readonly Color PositiveText = Hex("#22C55E");
         internal static readonly Color Negative = Hex("#EF4444");
         internal static readonly Color Qualified = Hex("#3EACE3");
         internal static readonly Color Loved = Hex("#8F48DB");
         internal static readonly Color LeftHand = Hex("#EF4444");
         internal static readonly Color RightHand = Hex("#3B82F6");
         internal static readonly Color PrimaryHover = Hex("#FFE666");
-        internal static readonly Color Control = WithAlpha(Muted, 0.55f);
+        internal static readonly Color Control = WithAlpha(Color.white, 0.24f);
         internal static readonly Color Disabled = WithAlpha(Muted, 0.4f);
-        internal static readonly Color Separator = WithAlpha(Border, 0.6f);
-        internal static readonly Color Surface = Hex("#29252499");
+        internal static readonly Color Separator = WithAlpha(Color.white, 0.14f);
+        internal static readonly Color Surface = Hex("#FFFFFF14");
         internal static readonly Color Overlay = WithAlpha(Background, 0.93f);
-        internal static readonly Color Card = Hex("#121214F0");
-        internal static readonly Color Hairline = Hex("#FFFFFF22");
+        internal static readonly Color Card = Hex("#0E121CE8");
+        internal static readonly Color Hairline = Hex("#FFFFFF24");
         internal static readonly Color AccentWash = Hex("#00B8FF22");
         internal static readonly string MutedHex = "#" + ColorUtility.ToHtmlStringRGB(Muted);
 

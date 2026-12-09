@@ -48,6 +48,13 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             nameof(LeaderboardStatusText)
         };
 
+        private static readonly LeaderboardScreenScope[] Scopes = {
+            LeaderboardScreenScope.Global,
+            LeaderboardScreenScope.AroundPlayer,
+            LeaderboardScreenScope.Friends,
+            LeaderboardScreenScope.Country
+        };
+
         private static ScoreSaberLeaderboardCoreViewController _activeViewController;
         private static PlatformLeaderboardViewController _currentPlatformLeaderboardViewController;
         private static LoadingControl _activePlatformLoadingControl;
@@ -67,9 +74,8 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         private readonly ProfileDetailView _profileDetailView = null;
         [UIComponent("realm-switcher")]
         private readonly RealmSwitcher _realmSwitcher = null;
-
-        [UIValue("scope-buttons")]
-        private ScopeButton[] _scopeButtons;
+        [UIComponent("scope-segmented-control")]
+        private readonly IconSegmentedControl _scopeSegmentedControl = null;
 
         private PlatformLeaderboardViewController _platformLeaderboardViewController;
         private SettingsService _settings;
@@ -83,13 +89,12 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         private LeaderboardScreenStatus _shownScreenStatus;
         private LeaderboardModalFlow _modalFlow;
         private GameSessionService _gameSessionService;
-        private LocalPlayerPanelSession _localPlayerPanelSession;
         private DiContainer _container;
         private TableView _tableView;
         private RecycledRowTableSource<ScoreMap, LeaderboardScoreRowView> _tableDataSource;
         private bool _ranked;
         private LeaderboardScoreRowView _personalBestView;
-        private RemoteImageBinding _countryScopeBinding;
+        private List<IconSegmentedControl.DataItem> _scopeItems;
         private Sprite _countryIcon;
         private readonly HashSet<GameObject> _hiddenPlatformObjects = new HashSet<GameObject>();
         private readonly HashSet<Touchable> _disabledNavTouchables = new HashSet<Touchable>();
@@ -112,7 +117,6 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             UIAnimator animator,
             LeaderboardModalFlow modalFlow,
             GameSessionService gameSessionService,
-            LocalPlayerPanelSession localPlayerPanelSession,
             DiContainer container) {
 
             _settings = settings;
@@ -124,17 +128,19 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             _animator = animator;
             _modalFlow = modalFlow;
             _gameSessionService = gameSessionService;
-            _localPlayerPanelSession = localPlayerPanelSession;
             _container = container;
 
             _countryIcon = SpriteFactory.Create(EmbeddedResources.Read(Assembly.GetExecutingAssembly(), CountryIconResource));
-            _scopeButtons = new[] {
-                new ScopeButton(LeaderboardScreenScope.Global, PlatformGlobalLeaderboardIcon(ref platformLeaderboardViewController), "Global", SelectScope),
-                new ScopeButton(LeaderboardScreenScope.AroundPlayer, PlatformAroundPlayerLeaderboardIcon(ref platformLeaderboardViewController), "Around you", SelectScope),
-                new ScopeButton(LeaderboardScreenScope.Friends, PlatformFriendsLeaderboardIcon(ref platformLeaderboardViewController), "Friends", SelectScope),
-                new ScopeButton(LeaderboardScreenScope.Country, _countryIcon, "Country", SelectScope)
+            _scopeItems = new List<IconSegmentedControl.DataItem> {
+                new IconSegmentedControl.DataItem(PlatformGlobalLeaderboardIcon(ref _platformLeaderboardViewController), "Global"),
+                new IconSegmentedControl.DataItem(PlatformAroundPlayerLeaderboardIcon(ref _platformLeaderboardViewController), "Around you"),
+                new IconSegmentedControl.DataItem(PlatformFriendsLeaderboardIcon(ref _platformLeaderboardViewController), "Friends"),
+                new IconSegmentedControl.DataItem(_countryIcon, "Country")
             };
         }
+
+        [UIValue("scopes")]
+        private List<IconSegmentedControl.DataItem> ScopeItems => _scopeItems;
 
         [UIValue("scores-active")]
         private bool ScoresActive => _state.Status == LeaderboardScreenStatus.Loaded;
@@ -216,16 +222,24 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         private void Parsed() {
             ApplyCanvasRaycastPadding();
             _statusChipBackground.color = LeaderboardStyle.WithAlpha(LeaderboardStyle.Panel, 0.96f);
-            foreach (ScopeButton scopeButton in _scopeButtons) {
-                scopeButton.Configure(_materials);
-            }
 
-            ScopeButton countryScope = _scopeButtons.Single(scopeButton => scopeButton.Scope == LeaderboardScreenScope.Country);
-            _countryScopeBinding?.Dispose();
-            _countryScopeBinding = new RemoteImageBinding(countryScope.Icon, _remoteImageService, _countryIcon, onLoadedChanged: loaded => countryScope.SetFlagOutline(loaded, _materials));
-            _localPlayerPanelSession.StateChanged -= ApplyCountryScopeFlag;
-            _localPlayerPanelSession.StateChanged += ApplyCountryScopeFlag;
-            ApplyCountryScopeFlag(_localPlayerPanelSession.CurrentState);
+            if (_scopeSegmentedControl != null) {
+                _scopeSegmentedControl.gameObject.SetActive(true);
+                RectTransform scopeRect = (RectTransform)_scopeSegmentedControl.transform;
+                RectTransform platformScopeRect = (RectTransform)PlatformScopeSegmentedControl(ref _platformLeaderboardViewController).transform;
+                Vector2 baseSize = platformScopeRect != null ? platformScopeRect.rect.size : Vector2.zero;
+                if (baseSize.x <= 0f || baseSize.y <= 0f) {
+                    baseSize = platformScopeRect != null ? platformScopeRect.sizeDelta : Vector2.zero;
+                }
+
+                if (baseSize.x > 0f && baseSize.y > 0f) {
+                    scopeRect.sizeDelta = new Vector2(baseSize.x, baseSize.y * Scopes.Length / 3f);
+                } else {
+                    scopeRect.sizeDelta = new Vector2(8f, 28f);
+                }
+
+                scopeRect.anchoredPosition = Vector2.zero;
+            }
 
             _tableDataSource = new RecycledRowTableSource<ScoreMap, LeaderboardScoreRowView>(6.6f, InitializeRow,
                 (row, score) => row.Bind(score, _ranked, score.Score.Player.Id == _gameSessionService.LocalPlayerInfo?.playerId));
@@ -280,7 +294,7 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             }
 
             if (PersonalBestActive) {
-                _personalBestView.Bind(leaderboard.PlayerScore, _ranked, false);
+                _personalBestView.Bind(leaderboard.PlayerScore, _ranked, false, showSeparator: false);
                 if (ScoresActive) {
                     _animator.Appear(_personalBestView.Content, new Vector2(0f, -1.6f), UIAnimator.Standard, revealed * UIAnimator.Step + 0.06f);
                 } else {
@@ -314,6 +328,13 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             PageDownRequested?.Invoke();
         }
 
+        [UIAction("scope-selected")]
+        private void ScopeCellSelected(SegmentedControl _, int index) {
+            if (index >= 0 && index < Scopes.Length) {
+                SelectScope(Scopes[index]);
+            }
+        }
+
         private void SelectScope(LeaderboardScreenScope scope) {
             _scope = scope;
             SelectScopeIcon();
@@ -335,8 +356,6 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
                 _activePlatformLoadingControl = null;
             }
 
-            _localPlayerPanelSession.StateChanged -= ApplyCountryScopeFlag;
-            _countryScopeBinding?.Dispose();
             SpriteFactory.Destroy(_countryIcon);
             base.OnDestroy();
         }
@@ -407,19 +426,17 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             return contentRoot.parent == platformRoot ? contentRoot : null;
         }
 
-        private void ApplyCountryScopeFlag(LocalPlayerPanelState state) {
-            string country = state.Player?.Country;
-            if (!string.IsNullOrEmpty(country)) {
-                _countryScopeBinding.Load(ScoreSaberEndpoints.Flag(country));
-            }
-        }
-
         private void InitializeRow(LeaderboardScoreRowView row) =>
             row.Initialize(_settings, _remoteImageService, _materials, _deviceIcons, score => ScoreSelected?.Invoke(score), playerId => PlayerSelected?.Invoke(playerId), _animator);
 
         private void SelectScopeIcon() {
-            foreach (ScopeButton scopeButton in _scopeButtons) {
-                scopeButton.SetSelected(scopeButton.Scope == _scope, _animator);
+            if (_scopeSegmentedControl == null) {
+                return;
+            }
+
+            int index = Array.IndexOf(Scopes, _scope);
+            if (index >= 0 && index < _scopeSegmentedControl.cells.Count) {
+                _scopeSegmentedControl.SelectCellWithNumber(index);
             }
         }
 
@@ -500,70 +517,6 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
 
             beatmapKey = default;
             return false;
-        }
-
-        private sealed class ScopeButton {
-            [UIComponent("icon")]
-            internal readonly ClickableImage Icon = null;
-            [UIComponent("background")]
-            private readonly ImageView _background = null;
-
-            private readonly Sprite _sprite;
-            private readonly Action<LeaderboardScreenScope> _selected;
-
-            internal LeaderboardScreenScope Scope { get; }
-
-            [UIValue("hint")]
-            private string Hint { get; }
-
-            internal ScopeButton(LeaderboardScreenScope scope, Sprite sprite, string hint, Action<LeaderboardScreenScope> selected) {
-                Scope = scope;
-                Hint = hint;
-                _sprite = sprite;
-                _selected = selected;
-            }
-
-            internal void Configure(ScoreSaberUIMaterials materials) {
-                Icon.sprite = _sprite;
-                materials.ConfigureOutlinedRect(_background);
-            }
-
-            internal void SetFlagOutline(bool isFlag, ScoreSaberUIMaterials materials) {
-                if (_background == null || Icon == null) {
-                    return;
-                }
-
-                ConfigureCenteredRect(_background.rectTransform, isFlag ? new Vector2(6.3f, 4.8f) : new Vector2(6.3f, 6.3f));
-                ConfigureCenteredRect(Icon.rectTransform, isFlag ? new Vector2(5.4f, 5.4f) : new Vector2(5.5f, 5.5f));
-                if (isFlag) {
-                    materials.ConfigureOutlinedRect(_background, 0.85f);
-                } else {
-                    materials.ConfigureOutlinedRect(_background);
-                }
-            }
-
-            private static void ConfigureCenteredRect(RectTransform rect, Vector2 size) {
-                LayoutElement layout = rect.TryGetComponent(out LayoutElement existing) ? existing : rect.gameObject.AddComponent<LayoutElement>();
-                layout.ignoreLayout = true;
-                rect.anchorMin = new Vector2(0.5f, 0.5f);
-                rect.anchorMax = new Vector2(0.5f, 0.5f);
-                rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.anchoredPosition = Vector2.zero;
-                rect.sizeDelta = size;
-            }
-
-            internal void SetSelected(bool selected, UIAnimator animator) {
-                bool tinted = Scope != LeaderboardScreenScope.Country;
-                Icon.DefaultColor = !tinted ? Color.white : selected ? LeaderboardStyle.Primary : LeaderboardStyle.Muted;
-                Icon.HighlightColor = !tinted ? Color.white : selected ? LeaderboardStyle.PrimaryHover : LeaderboardStyle.Primary;
-                animator.FadeColor(_background, selected ? LeaderboardStyle.Primary : LeaderboardStyle.WithAlpha(LeaderboardStyle.Primary, 0f));
-                if (selected) {
-                    animator.Pop(_background.transform, 0.8f);
-                }
-            }
-
-            [UIAction("clicked")]
-            private void Clicked() => _selected(Scope);
         }
     }
 }

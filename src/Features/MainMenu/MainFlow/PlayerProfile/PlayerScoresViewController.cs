@@ -3,19 +3,21 @@ using BeatSaberMarkupLanguage.Attributes;
 using BeatSaberMarkupLanguage.Components;
 using HMUI;
 using ScoreSaber.Core;
+using ScoreSaber.Core.Api;
 using ScoreSaber.Core.Api.Paging;
 using ScoreSaber.Core.Presentation;
 using ScoreSaber.Core.Presentation.BSML;
 using ScoreSaber.Features.Leaderboards.Domain;
 using ScoreSaber.Features.Leaderboards.UI;
+using ScoreSaber.Features.Leaderboards.UI.ScoreDetails;
 using ScoreSaber.Features.Players.Domain;
+using ScoreSaber.Features.Players.Profile;
 using ScoreSaber.Features.Players.Services;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using TMPro;
 using UnityEngine;
 using Zenject;
 
@@ -23,12 +25,25 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
     [HotReload(RelativePathToLayout = @"./PlayerScoresViewController.bsml")]
     [ViewDefinition("ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile.PlayerScoresViewController.bsml")]
     internal sealed class PlayerScoresViewController : PagedListViewController<PlayerPlay, PlayRowView> {
+        private static readonly PlayerPlaysTab[] Tabs = {
+            PlayerPlaysTab.Top,
+            PlayerPlaysTab.Recent,
+            PlayerPlaysTab.All
+        };
+        private static readonly string[] TabLabels = { "Top scores", "Recent scores", "All plays" };
+
         [UIComponent("plays-list")]
         private readonly CustomCellListTableData _playsList = null;
+        [UIComponent("profile-modal")]
+        private readonly ProfileDetailView _profileDetailView = null;
         [UIComponent("search-keyboard")]
         private readonly ModalView _searchKeyboard = null;
         [UIComponent("search-button")]
         private readonly ScoreSaberButton _searchButton = null;
+        [UIComponent("clear-search-button")]
+        private readonly ScoreSaberButton _clearSearchButton = null;
+        [UIComponent("filter-segments")]
+        private readonly TextSegmentedControl _tabSegments = null;
         [UIComponent("download-modal")]
         private readonly ModalView _downloadModal = null;
         [UIComponent("download-cover")]
@@ -44,19 +59,20 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         [UIComponent("name-text")]
         private readonly CurvedTextMeshPro _nameText = null;
 
+        private DiContainer _container;
+        private IScoreSaberApiClient _apiClient;
         private PlayerPlaysService _playsService;
         private GameSessionService _gameSessionService;
         private RemoteImageService _remoteImageService;
         private ScoreSaberUIMaterials _materials;
         private LeaderboardDeviceIconService _deviceIcons;
-        private FilterPill<PlayerPlaysTab>[] _tabPills;
+        private ScoreDetailView _scoreDetailView;
         private RemoteImageBinding _avatarBinding;
         private RemoteImageBinding _flagBinding;
         private RemoteImageBinding _downloadCoverBinding;
         private CancellationTokenSource _actionCancellation;
         private CancellationTokenSource _headerCancellation;
         private CancellationTokenSource _downloadCancellation;
-        private Sprite _replayIcon;
         private Material _defaultNameFont;
         private string _crownImage;
         private string _targetPlayerId;
@@ -65,13 +81,13 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         private string _searchQuery = string.Empty;
         private string _notice;
         private PlayerPlay _pendingDownloadPlay;
-        private bool _pendingDownloadForReplay;
         private string _downloadStatus = string.Empty;
         private bool _downloadInProgress;
         private bool _actionInProgress;
         private bool _pendingRefresh;
 
-        internal event Action<BeatmapLevel, BeatmapKey> MapSelected;
+        internal event Action RankingsSelected;
+        internal event Action<string> PlayerScoresSelected;
 
         protected override CustomCellListTableData ListComponent => _playsList;
         protected override string EmptyMessage => HasSearch
@@ -82,6 +98,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
 
         [Inject]
         private void Construct(
+            DiContainer container,
+            IScoreSaberApiClient apiClient,
             PlayerPlaysService playsService,
             GameSessionService gameSessionService,
             RemoteImageService remoteImageService,
@@ -89,25 +107,19 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             LeaderboardDeviceIconService deviceIcons,
             UIAnimator animator) {
 
+            _container = container;
+            _apiClient = apiClient;
             Animator = animator;
             _deviceIcons = deviceIcons;
             _playsService = playsService;
             _gameSessionService = gameSessionService;
             _remoteImageService = remoteImageService;
             _materials = materials;
-            _tabPills = new[] {
-                new FilterPill<PlayerPlaysTab>(PlayerPlaysTab.Top, "Top scores", "ScoreSaber.Resources.light-sabers.png", 21f, SelectTab),
-                new FilterPill<PlayerPlaysTab>(PlayerPlaysTab.Recent, "Recent scores", "#PlayerIcon", 24f, SelectTab),
-                new FilterPill<PlayerPlaysTab>(PlayerPlaysTab.All, "All plays", "ScoreSaber.Resources.icons.list.png", 19f, SelectTab)
-            };
         }
 
         private bool IsLocalTarget =>
             string.IsNullOrEmpty(_targetPlayerId)
             || string.Equals(_targetPlayerId, _gameSessionService.LocalPlayerInfo?.playerId, StringComparison.Ordinal);
-
-        [UIValue("tab-pills")]
-        private List<object> TabPills => _tabPills.Cast<object>().ToList();
 
         [UIValue("search-query")]
         private string SearchQuery {
@@ -152,9 +164,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         }
 
         [UIValue("download-prompt")]
-        private string DownloadPrompt => _pendingDownloadForReplay
-            ? "You don't have this map installed. Download it from BeatSaver to watch this replay?"
-            : "You don't have this map installed. Download it from BeatSaver?";
+        private string DownloadPrompt => "You don't have this map installed. Download it from BeatSaver to watch this replay?";
 
         [UIValue("download-status")]
         private string DownloadStatus => _downloadStatus ?? string.Empty;
@@ -219,10 +229,6 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
 
         [UIAction("#post-parse")]
         private void Parsed() {
-            if (_replayIcon == null) {
-                _replayIcon = SpriteFactory.Create(EmbeddedResources.Read(Assembly.GetExecutingAssembly(), "ScoreSaber.Resources.replay.png"));
-            }
-
             _defaultNameFont = _nameText.fontSharedMaterial;
             _crownImage = null;
             _avatarBinding?.Dispose();
@@ -236,13 +242,29 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                 _confirmDownloadButton.Background.HighlightColor = LeaderboardStyle.PrimaryHover;
             }
 
-            foreach (FilterPill<PlayerPlaysTab> pill in _tabPills) {
-                pill.Configure(_materials);
+            PointerTarget nameTarget = _nameText.gameObject.GetComponent<PointerTarget>() ?? _nameText.gameObject.AddComponent<PointerTarget>();
+            nameTarget.Clicked = OnNameClicked;
+            nameTarget.Hovered = hovered => _nameText.fontStyle = hovered && _profile != null ? (FontStyles.Bold | FontStyles.Italic | FontStyles.Underline) : (FontStyles.Bold | FontStyles.Italic);
+
+            _container.Inject(_profileDetailView);
+            _profileDetailView.ScoresSelected -= OnProfileScoresSelected;
+            _profileDetailView.ScoresSelected += OnProfileScoresSelected;
+
+            if (_scoreDetailView != null) {
+                _scoreDetailView.showProfile -= ShowProfileFromScore;
+                _scoreDetailView.Dispose();
             }
 
+            _scoreDetailView = new ScoreDetailView(_remoteImageService, _materials, _deviceIcons, _apiClient, Animator);
+            _scoreDetailView.Attach(transform);
+            _scoreDetailView.showProfile += ShowProfileFromScore;
+
+            SegmentedTabs.Configure(_tabSegments, TabLabels, 3.1f, width: 64f, height: 5.2f);
+            SegmentedTabs.AttachSearch(_tabSegments, _searchButton, _clearSearchButton);
+
             InitializeList(PlayRowView.RowHeight,
-                row => row.Initialize(_remoteImageService, _materials, _deviceIcons, _replayIcon, play => OpenMap(play).RunTask(), play => StartReplay(play).RunTask(), Animator),
-                (row, play) => row.Bind(play, _playsService.ReplaySource(play, _targetPlayerId)));
+                row => row.Initialize(_remoteImageService, _materials, _deviceIcons, ShowScore, Animator),
+                (row, play) => row.Bind(play));
             ApplyTab();
             UpdateSearchUi();
             ApplyHeaderProfile();
@@ -266,6 +288,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             CancelDownload();
             _searchKeyboard?.Hide(false);
             _downloadModal?.Hide(false);
+            _scoreDetailView?.Hide(false);
+            _profileDetailView?.Hide(false);
             base.DidDeactivate(removedFromHierarchy, screenSystemDisabling);
         }
 
@@ -273,16 +297,25 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             CancelAction();
             CancelHeaderLoad();
             CancelDownload();
+            if (_profileDetailView != null) {
+                _profileDetailView.ScoresSelected -= OnProfileScoresSelected;
+            }
+            if (_scoreDetailView != null) {
+                _scoreDetailView.showProfile -= ShowProfileFromScore;
+                _scoreDetailView.Dispose();
+                _scoreDetailView = null;
+            }
             _avatarBinding?.Dispose();
             _flagBinding?.Dispose();
             _downloadCoverBinding?.Dispose();
-            SpriteFactory.Destroy(_replayIcon);
             base.OnDestroy();
         }
 
         [UIAction("open-search")]
         private void OpenSearch() {
             _downloadModal?.Hide(false);
+            _scoreDetailView?.Hide(false);
+            _profileDetailView?.Hide(false);
             UIElements.ShowModal(_searchKeyboard);
             _searchKeyboard.GetComponent<ModalKeyboard>()?.SetText(_searchQuery);
         }
@@ -311,7 +344,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                 return;
             }
 
-            DownloadAndOpen(_pendingDownloadPlay, _pendingDownloadForReplay).RunTask();
+            DownloadAndStartReplay(_pendingDownloadPlay).RunTask();
         }
 
         [UIAction("cancel-download")]
@@ -320,17 +353,25 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             _downloadModal?.Hide(true);
         }
 
-        [UIAction("open-web")]
-        private void OpenWeb() {
-            string id = _profile?.Id ?? _targetPlayerId ?? _gameSessionService.LocalPlayerInfo?.playerId;
-            if (!string.IsNullOrEmpty(id)) {
-                Application.OpenURL(ScoreSaberEndpoints.Player(id));
-            }
+        [UIAction("open-rankings")]
+        private void OpenRankings() {
+            _searchKeyboard?.Hide(false);
+            _downloadModal?.Hide(false);
+            _scoreDetailView?.Hide(false);
+            _profileDetailView?.Hide(false);
+            RankingsSelected?.Invoke();
         }
 
         protected override async Task<(IReadOnlyList<PlayerPlay> Items, int TotalPages)> FetchPage(CancellationToken cancellationToken) {
             PagedResult<PlayerPlay> page = await _playsService.GetPage(_targetPlayerId, _tab, Page, cancellationToken, _searchQuery);
             return (page.Items, page.Metadata.TotalPages);
+        }
+
+        [UIAction("filter-selected")]
+        private void FilterSelected(SegmentedControl _, int index) {
+            if (index >= 0 && index < Tabs.Length) {
+                SelectTab(Tabs[index]);
+            }
         }
 
         private void SelectTab(PlayerPlaysTab tab) {
@@ -350,6 +391,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             }
 
             CancelHeaderLoad();
+            _nameText.fontStyle = FontStyles.Bold | FontStyles.Italic;
+            _nameText.raycastTarget = _profile != null;
             if (_profile == null) {
                 _nameText.color = LeaderboardStyle.Foreground;
                 if (_defaultNameFont != null) {
@@ -398,42 +441,66 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             }
         }
 
-        private async Task OpenMap(PlayerPlay play) {
-            if (_actionInProgress) {
+        private void OnNameClicked() {
+            if (_profile == null) {
                 return;
             }
 
-            CancelAction();
-            _actionCancellation = new CancellationTokenSource();
-            CancellationToken cancellationToken = _actionCancellation.Token;
-            _actionInProgress = true;
-            try {
-                (BeatmapLevel Level, BeatmapKey Key)? map = await _playsService.ResolveMap(play.Leaderboard, cancellationToken);
-                if (cancellationToken.IsCancellationRequested || !isActiveAndEnabled) {
-                    return;
-                }
+            UIElements.PlayClickSound();
+            OpenProfileModal(_profile.Id);
+        }
 
-                if (map == null) {
-                    if (_playsService.CanDownload(play.Leaderboard)) {
-                        PromptDownload(play, forReplay: false);
-                    } else {
-                        SetNotice($"Install {play.Leaderboard.SongName} to play this map");
-                    }
-                    return;
-                }
-
-                SetNotice(null);
-                MapSelected?.Invoke(map.Value.Level, map.Value.Key);
-            } catch (Exception) when (cancellationToken.IsCancellationRequested) {
-            } catch (OperationCanceledException) {
-            } catch (Exception ex) {
-                Plugin.Log.Error($"Failed to open map {play.Leaderboard.SongName}: {ex}");
-                if (!cancellationToken.IsCancellationRequested && isActiveAndEnabled) {
-                    SetNotice("Couldn't open this map, error written to log");
-                }
-            } finally {
-                _actionInProgress = false;
+        private void ShowProfileFromScore(string playerId) {
+            _scoreDetailView?.Hide(false);
+            if (!string.IsNullOrEmpty(playerId)) {
+                OpenProfileModal(playerId);
             }
+        }
+
+        private void OpenProfileModal(string playerId) {
+            if (string.IsNullOrEmpty(playerId) || _profileDetailView == null) {
+                return;
+            }
+
+            _searchKeyboard?.Hide(false);
+            _downloadModal?.Hide(false);
+            _scoreDetailView?.Hide(false);
+            _profileDetailView.Show();
+            _profileDetailView.ShowProfile(playerId).RunTask();
+        }
+
+        private void OnProfileScoresSelected(string playerId) {
+            if (string.IsNullOrEmpty(playerId)) {
+                return;
+            }
+
+            string currentId = _profile?.Id ?? _targetPlayerId ?? _gameSessionService.LocalPlayerInfo?.playerId;
+            if (!string.Equals(playerId, currentId, StringComparison.Ordinal)) {
+                PlayerScoresSelected?.Invoke(playerId);
+            }
+        }
+
+        private void ShowScore(PlayerPlay play) {
+            if (play == null || _scoreDetailView == null) {
+                return;
+            }
+
+            _searchKeyboard?.Hide(false);
+            _downloadModal?.Hide(false);
+            _profileDetailView?.Hide(false);
+            bool canReplay = _playsService.ReplaySource(play, _targetPlayerId) != PlayReplaySource.None;
+            _scoreDetailView.Show();
+            _scoreDetailView.SetScoreInfo(
+                play.Score,
+                play.Leaderboard.Status == LeaderboardStatus.Ranked,
+                play.Score.Accuracy * 100d,
+                canReplay ? () => WatchReplayFromModal(play) : (Action)null,
+                _actionInProgress);
+        }
+
+        private void WatchReplayFromModal(PlayerPlay play) {
+            _scoreDetailView?.Hide(false);
+            StartReplay(play).RunTask();
         }
 
         private async Task StartReplay(PlayerPlay play) {
@@ -453,7 +520,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
 
                 if (map == null) {
                     if (_playsService.CanDownload(play.Leaderboard)) {
-                        PromptDownload(play, forReplay: true);
+                        PromptDownload(play);
                     } else {
                         SetNotice($"Install {play.Leaderboard.SongName} to watch this replay");
                     }
@@ -477,19 +544,20 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             }
         }
 
-        private void PromptDownload(PlayerPlay play, bool forReplay) {
+        private void PromptDownload(PlayerPlay play) {
             CancelDownload();
             _pendingDownloadPlay = play;
-            _pendingDownloadForReplay = forReplay;
             _downloadStatus = string.Empty;
             _downloadInProgress = false;
             _downloadCoverBinding?.Load(play.Leaderboard.CoverImage);
             NotifyDownloadChanged();
             _searchKeyboard?.Hide(false);
+            _scoreDetailView?.Hide(false);
+            _profileDetailView?.Hide(false);
             UIElements.ShowModal(_downloadModal);
         }
 
-        private async Task DownloadAndOpen(PlayerPlay play, bool forReplay) {
+        private async Task DownloadAndStartReplay(PlayerPlay play) {
             CancelDownload();
             _downloadCancellation = new CancellationTokenSource();
             CancellationToken cancellationToken = _downloadCancellation.Token;
@@ -528,11 +596,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                 }
 
                 SetNotice(null);
-                if (forReplay) {
-                    StartReplay(play).RunTask();
-                } else {
-                    MapSelected?.Invoke(map.Value.Level, map.Value.Key);
-                }
+                StartReplay(play).RunTask();
             } catch (Exception) when (cancellationToken.IsCancellationRequested) {
             } catch (OperationCanceledException) {
             } catch (Exception ex) {
@@ -559,9 +623,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             NotifyPropertyChanged(nameof(SearchQuery));
             NotifyPropertyChanged(nameof(HasSearch));
             NotifyPropertyChanged(nameof(SearchButtonText));
-            if (_searchButton != null) {
-                _searchButton.Background.DefaultColor = HasSearch ? LeaderboardStyle.Primary : LeaderboardStyle.Control;
-            }
+            SegmentedTabs.UpdateSearch(_searchButton, _clearSearchButton, HasSearch);
         }
 
         private void NotifyDownloadChanged() {
@@ -593,8 +655,11 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         }
 
         private void ApplyTab() {
-            foreach (FilterPill<PlayerPlaysTab> pill in _tabPills) {
-                pill.SetSelected(pill.Key == _tab);
+            if (_tabSegments != null) {
+                int index = Array.IndexOf(Tabs, _tab);
+                if (index >= 0 && index < _tabSegments.cells.Count) {
+                    _tabSegments.SelectCellWithNumber(index);
+                }
             }
 
             SetNotice(null);

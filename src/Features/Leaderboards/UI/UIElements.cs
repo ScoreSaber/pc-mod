@@ -13,11 +13,23 @@ using UnityEngine.UI;
 namespace ScoreSaber.Features.Leaderboards.UI {
     internal static class UIElements {
         internal const float DigitBaselineOffset = -0.088f;
+        internal const float DefaultSkew = 0.18f;
         private const float BlockerWidth = 860f;
         private const float BlockerHeight = 600f;
 
         private static readonly FieldAccessor<ModalView, GameObject>.Accessor ModalBlocker =
             FieldAccessor<ModalView, GameObject>.GetAccessor("_blockerGO");
+        private static readonly FieldAccessor<ImageView, float>.Accessor ImageSkew =
+            FieldAccessor<ImageView, float>.GetAccessor("_skew");
+
+        internal static void Skew(ImageView image, float skew = DefaultSkew) {
+            if (image == null) {
+                return;
+            }
+
+            ImageSkew(ref image) = skew;
+            image.SetVerticesDirty();
+        }
 
         internal static RectTransform CreateRect(RectTransform parent, string name, Vector2 position, Vector2 size) {
             var rectTransform = new GameObject(name, typeof(RectTransform)) { layer = 5 }.GetComponent<RectTransform>();
@@ -130,6 +142,8 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             ImageView border = AddBackgroundLayer(host, "PillBorder", 0f);
             materials.ConfigureRoundedRect(border, ScoreSaberUIMaterials.CapsuleRadius(height));
             materials.ConfigureRoundedRect(fill, ScoreSaberUIMaterials.CapsuleRadius(height - borderWidth * 2f));
+            Skew(border);
+            Skew(fill);
             border.color = LeaderboardStyle.WithAlpha(accent, 0.55f);
             fill.color = LeaderboardStyle.WithAlpha(Color.Lerp(LeaderboardStyle.Background, accent, 0.14f), 0.95f);
         }
@@ -147,12 +161,14 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             image.preserveAspect = true;
             image.color = LeaderboardStyle.Muted;
             image.raycastTarget = true;
+            Skew(image);
             BeatSaberUI.DiContainer.InstantiateComponent<HoverHint>(image.gameObject);
             return image;
         }
 
         internal static ImageView CreateAvatar(RectTransform parent, Vector2 position, float size) {
             ImageView avatar = CreateImage(parent, "Avatar", position, new Vector2(size, size));
+            Skew(avatar);
             Outline outline = avatar.gameObject.AddComponent<Outline>();
             outline.effectColor = LeaderboardStyle.WithAlpha(LeaderboardStyle.Border, 0.8f);
             outline.effectDistance = new Vector2(0.08f, -0.08f);
@@ -190,30 +206,22 @@ namespace ScoreSaber.Features.Leaderboards.UI {
     }
 
     internal sealed class StatChip {
-        private const float HorizontalPadding = 1.4f;
+        private const float HorizontalPadding = 0.7f;
 
         private readonly RectTransform _root;
-        private readonly ImageView _border;
-        private readonly ImageView _background;
         private readonly CurvedTextMeshPro _text;
         private readonly LayoutElement _layout;
         private readonly float? _fixedWidth;
 
-        internal StatChip(RectTransform parent, string name, float height, float fontSize, ScoreSaberUIMaterials materials, float? width = null) {
+        internal StatChip(RectTransform parent, string name, float height, float fontSize, float? width = null, TextAlignmentOptions alignment = TextAlignmentOptions.Center) {
             _fixedWidth = width;
             var size = new Vector2(width ?? height, height);
             _root = UIElements.CreateRect(parent, name, Vector2.zero, size);
             _layout = _root.gameObject.AddComponent<LayoutElement>();
-            _border = UIElements.CreateImage(_root, "Border", Vector2.zero, size);
-            _background = UIElements.CreateImage(_root, "Background", Vector2.zero, size);
-            UIElements.Stretch(_border.rectTransform);
-            UIElements.Stretch(_background.rectTransform, 0.24f);
-            materials.ConfigureRoundedRect(_border);
-            materials.ConfigureRoundedRect(_background, 0.66f);
-            _text = UIElements.CreateText(_root, "Text", Vector2.zero, size, fontSize, TextAlignmentOptions.Center);
+            _text = UIElements.CreateText(_root, "Text", Vector2.zero, size, fontSize, alignment);
             UIElements.Stretch(_text.rectTransform);
             _text.rectTransform.anchoredPosition = new Vector2(0f, fontSize * UIElements.DigitBaselineOffset);
-            _text.fontStyle = FontStyles.Bold;
+            _text.fontStyle = FontStyles.Bold | FontStyles.Italic;
             SetSize(size);
         }
 
@@ -221,16 +229,21 @@ namespace ScoreSaber.Features.Leaderboards.UI {
 
         internal RectTransform Root => _root;
 
-        internal void SetLabelled(string label, string value, Color accent) =>
-            Set($"<color={LeaderboardStyle.MutedHex}>{label}</color>  {value}", accent, LeaderboardStyle.Foreground);
+        internal void SetLabelled(string label, string value, Color accent) {
+            if (accent == LeaderboardStyle.Border) {
+                Set($"<color={LeaderboardStyle.MutedHex}>{label}</color>  {value}", LeaderboardStyle.Foreground);
+                return;
+            }
+
+            string valueColor = "#" + ColorUtility.ToHtmlStringRGB(accent);
+            Set($"<color={LeaderboardStyle.MutedHex}>{label}</color>  <color={valueColor}>{value}</color>", accent, LeaderboardStyle.Foreground);
+        }
 
         internal void SetPosition(Vector2 position) => _root.anchoredPosition = position;
 
         internal void Set(string text, Color accent, Color? textColor = null) {
             _text.text = text;
             _text.color = textColor ?? accent;
-            _border.color = LeaderboardStyle.WithAlpha(accent, 0.82f);
-            _background.color = LeaderboardStyle.WithAlpha(Color.Lerp(LeaderboardStyle.Background, accent, 0.13f), 0.94f);
             if (_fixedWidth == null) {
                 SetSize(new Vector2(_text.GetPreferredValues(text).x + HorizontalPadding * 2f, _root.sizeDelta.y));
             }

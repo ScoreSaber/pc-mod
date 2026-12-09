@@ -127,6 +127,10 @@ namespace ScoreSaber.Features.Players.Profile {
             _nameFont = _nameText.fontSharedMaterial;
             _crownImage = null;
             _statCardRoots = AllStatCards.Select(card => card.Card).ToArray();
+            UIElements.Skew(_statusTag?.GetComponent<ImageView>());
+            foreach (UnityEngine.Component cardRoot in _statCardRoots) {
+                UIElements.Skew(cardRoot?.GetComponent<ImageView>());
+            }
             ConfigureImages();
         }
 

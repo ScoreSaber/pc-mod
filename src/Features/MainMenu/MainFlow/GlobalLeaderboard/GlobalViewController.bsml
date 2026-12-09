@@ -1,15 +1,13 @@
 ﻿<ss-col pref-width='122' pref-height='78' spacing='0.8' child-align='UpperCenter' horizontal-fit='PreferredSize' vertical-fit='PreferredSize' xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
   <macro.ss-palette />
   <ss-row pref-width='120' pref-height='6.2' child-align='MiddleCenter' spacing='1.4'>
-    <image src='ScoreSaber.Resources.logo.png' preserve-aspect='true' pref-width='5.5' pref-height='5.5' />
-    <text text='Rankings' font-size='5.6' bold='true' color='~foreground' align='CaplineLeft' />
+    <image src='ScoreSaber.Resources.logo.png' ss-skew='true' preserve-aspect='true' pref-width='5.5' pref-height='5.5' />
+    <text text='Rankings' font-size='5.6' bold='true' italics='true' color='~foreground' align='CaplineLeft' />
     <ss-realm-switcher />
     <ss-button on-click='show-faq-click' hover-hint='What is PP?' text='?' font-size='3' pref-width='5' pref-height='5' />
   </ss-row>
 
-  <macro.ss-filter-bar hosts='scope-pills' searchable='true' search-hint='Search players' />
-
-  <stack id='column-header' pref-width='120' pref-height='3' />
+  <macro.ss-filter-bar segments-width='74' searchable='true' search-hint='Search players' />
 
   <macro.ss-paged-list id='rankings-list' visible-cells='8' cell-size='6.6' />
 
