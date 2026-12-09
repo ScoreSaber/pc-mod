@@ -37,10 +37,12 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         private LeaderboardDeviceIconService _deviceIcons;
         private RemoteImageBinding _coverBinding;
         private Action<PlayerPlay> _selected;
+        private Action<PlayerPlay> _mapSelected;
         private PlayerPlay _play;
 
-        internal void Initialize(RemoteImageService remoteImageService, ScoreSaberUIMaterials materials, LeaderboardDeviceIconService deviceIcons, Action<PlayerPlay> selected, UIAnimator animator) {
+        internal void Initialize(RemoteImageService remoteImageService, ScoreSaberUIMaterials materials, LeaderboardDeviceIconService deviceIcons, Action<PlayerPlay> selected, Action<PlayerPlay> mapSelected, UIAnimator animator) {
             _selected = selected;
+            _mapSelected = mapSelected;
             _deviceIcons = deviceIcons;
 
             RectTransform root = InitializeContent(animator);
@@ -63,6 +65,12 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             _songText = UIElements.CreateText(root, "Song", Vector2.zero, Vector2.zero, 3.2f, TextAlignmentOptions.CaplineLeft);
             _songText.fontStyle = FontStyles.Bold | FontStyles.Italic;
             _songText.overflowMode = TextOverflowModes.Ellipsis;
+            _songText.raycastTarget = true;
+            PointerTarget songTarget = _songText.gameObject.AddComponent<PointerTarget>();
+            songTarget.Clicked = SongClicked;
+            songTarget.Hovered = hovered => _songText.fontStyle = hovered && _play != null
+                ? (FontStyles.Bold | FontStyles.Italic | FontStyles.Underline)
+                : (FontStyles.Bold | FontStyles.Italic);
             _detailText = UIElements.CreateText(root, "Detail", Vector2.zero, Vector2.zero, 2.3f, TextAlignmentOptions.CaplineLeft);
             _detailText.fontStyle = FontStyles.Italic;
             _detailText.color = LeaderboardStyle.Muted;
@@ -76,6 +84,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         internal void Bind(PlayerPlay play) {
             _play = play;
             ResetBackground(Color.clear);
+            _songText.fontStyle = FontStyles.Bold | FontStyles.Italic;
             LeaderboardScore score = play.Score;
             LeaderboardDetails leaderboard = play.Leaderboard;
 
@@ -117,7 +126,9 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             }
 
             float textWidth = x - 1f - TextLeft;
-            PlaceText(_songText, textWidth, 1.4f);
+            float preferredSongWidth = _songText.GetPreferredValues(_songText.text).x;
+            float songWidth = preferredSongWidth > 0f ? Mathf.Min(preferredSongWidth + 0.8f, textWidth) : textWidth;
+            PlaceText(_songText, songWidth, 1.4f);
             PlaceText(_detailText, textWidth, -1.8f);
         }
 
@@ -125,6 +136,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             base.Clear();
             _play = null;
             ResetBackground(Color.clear);
+            _songText.fontStyle = FontStyles.Bold | FontStyles.Italic;
             _coverBinding.Clear();
         }
 
@@ -135,6 +147,15 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
 
             UIElements.PlayClickSound();
             _selected?.Invoke(_play);
+        }
+
+        private void SongClicked() {
+            if (_play == null) {
+                return;
+            }
+
+            UIElements.PlayClickSound();
+            _mapSelected?.Invoke(_play);
         }
 
         public void OnPointerEnter(PointerEventData eventData) {

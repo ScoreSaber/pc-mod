@@ -15,12 +15,15 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using TMPro;
 using UnityEngine;
 using Zenject;
 
 namespace ScoreSaber.Features.Players.Profile {
     internal class ProfileDetailView : MonoBehaviour, INotifyPropertyChanged {
         private const int BadgeSlotCount = 6;
+        private const float NameMaxWidth = 25f;
+        private const float NameHeight = 5.6f;
 
         public event PropertyChangedEventHandler PropertyChanged;
         internal event Action<string> ScoresSelected;
@@ -127,6 +130,11 @@ namespace ScoreSaber.Features.Players.Profile {
             _nameFont = _nameText.fontSharedMaterial;
             _crownImage = null;
             _statCardRoots = AllStatCards.Select(card => card.Card).ToArray();
+            PointerTarget nameTarget = _nameText.gameObject.GetComponent<PointerTarget>() ?? _nameText.gameObject.AddComponent<PointerTarget>();
+            nameTarget.Clicked = OnNameClicked;
+            nameTarget.Hovered = hovered => _nameText.fontStyle = hovered && _player != null
+                ? (FontStyles.Bold | FontStyles.Italic | FontStyles.Underline)
+                : (FontStyles.Bold | FontStyles.Italic);
             UIElements.Skew(_statusTag?.GetComponent<ImageView>());
             foreach (UnityEngine.Component cardRoot in _statCardRoots) {
                 UIElements.Skew(cardRoot?.GetComponent<ImageView>());
@@ -138,12 +146,24 @@ namespace ScoreSaber.Features.Players.Profile {
 
         internal void Hide(bool animated = true) {
             CancelLoad();
+            if (_nameText != null) {
+                _nameText.fontStyle = FontStyles.Bold | FontStyles.Italic;
+            }
             profileModalRoot?.Hide(animated);
         }
 
         internal void UseHotReload(IDisposable hotReload) {
             _hotReload?.Dispose();
             _hotReload = hotReload;
+        }
+
+        private void OnNameClicked() {
+            if (_player == null) {
+                return;
+            }
+
+            UIElements.PlayClickSound();
+            OpenScores();
         }
 
         [UIAction("open-scores")]
@@ -254,7 +274,11 @@ namespace ScoreSaber.Features.Players.Profile {
             _countryRankBinding.Load(flag);
             ApplyCrown(player.Id, cancellationToken);
 
+            _nameText.fontStyle = FontStyles.Bold | FontStyles.Italic;
+            _nameText.raycastTarget = true;
             _nameText.text = player.Name;
+            float preferred = _nameText.GetPreferredValues(player.Name).x;
+            UIElements.FixTextSize(_nameText, preferred > 0f ? Mathf.Min(preferred + 0.4f, NameMaxWidth) : NameMaxWidth, NameHeight);
             _nameText.color = LeaderboardStyle.PlayerName(player);
             string status = player.Banned ? "BANNED" : player.Inactive ? "INACTIVE" : null;
             _statusTag.gameObject.SetActive(status != null);

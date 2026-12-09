@@ -17,6 +17,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         private string _playerId;
         private bool _pendingProfileLoad;
 
+        internal event Action<BeatmapLevel, BeatmapKey> MapSelected;
         internal event Action RankingsSelected;
 
         FlowCoordinator IScoreSaberFlowCoordinator.FlowCoordinator => this;
@@ -30,6 +31,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             _scoresViewController = scoresViewController;
             _playerProfileService = playerProfileService;
             _gameSessionService = gameSessionService;
+            _scoresViewController.MapSelected += OnMapSelected;
             _scoresViewController.RankingsSelected += OnRankingsSelected;
             _scoresViewController.PlayerScoresSelected += OnPlayerScoresSelected;
         }
@@ -101,6 +103,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             _profileCancellation = null;
         }
 
+        private void OnMapSelected(BeatmapLevel level, BeatmapKey key) => MapSelected?.Invoke(level, key);
+
         private void OnRankingsSelected() => RankingsSelected?.Invoke();
 
         private void OnPlayerScoresSelected(string playerId) => Prepare(playerId, PlayerPlaysTab.Top);
@@ -108,6 +112,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         private void OnDestroy() {
             CancelProfileLoad();
             if (_scoresViewController != null) {
+                _scoresViewController.MapSelected -= OnMapSelected;
                 _scoresViewController.RankingsSelected -= OnRankingsSelected;
                 _scoresViewController.PlayerScoresSelected -= OnPlayerScoresSelected;
             }

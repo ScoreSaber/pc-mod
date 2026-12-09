@@ -8,7 +8,7 @@
         <ss-row pref-width='41.8' pref-height='5' child-align='MiddleLeft' spacing='0.8'>
           <image id='flag-image' ss-skew='true' preserve-aspect='true' pref-width='3.4' pref-height='3.4' />
           <image id='prefix-image' ss-skew='true' preserve-aspect='true' hover-hint='' pref-width='4' pref-height='4' />
-          <text id='name-text' text='' font-size='4.4' bold='true' italics='true' align='CaplineLeft' overflow-mode='Ellipsis' word-wrapping='false' ss-pref-width='25' ss-pref-height='5.6' ss-auto-size='true' ss-font-min='2.8' ss-font-max='4.4' />
+          <text id='name-text' text='' font-size='4.4' bold='true' italics='true' align='CaplineLeft' overflow-mode='Ellipsis' word-wrapping='false' ss-pref-width='25' ss-pref-height='5.6' ss-auto-size='true' ss-font-min='2.8' ss-font-max='4.4' hover-hint='View player scores' />
         </ss-row>
 
         <ss-row pref-width='41.8' pref-height='4' child-align='MiddleLeft' spacing='1.2'>

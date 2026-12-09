@@ -81,11 +81,13 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         private string _searchQuery = string.Empty;
         private string _notice;
         private PlayerPlay _pendingDownloadPlay;
+        private bool _pendingDownloadForReplay;
         private string _downloadStatus = string.Empty;
         private bool _downloadInProgress;
         private bool _actionInProgress;
         private bool _pendingRefresh;
 
+        internal event Action<BeatmapLevel, BeatmapKey> MapSelected;
         internal event Action RankingsSelected;
         internal event Action<string> PlayerScoresSelected;
 
@@ -164,7 +166,9 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         }
 
         [UIValue("download-prompt")]
-        private string DownloadPrompt => "You don't have this map installed. Download it from BeatSaver to watch this replay?";
+        private string DownloadPrompt => _pendingDownloadForReplay
+            ? "You don't have this map installed. Download it from BeatSaver to watch this replay?"
+            : "You don't have this map installed. Download it from BeatSaver?";
 
         [UIValue("download-status")]
         private string DownloadStatus => _downloadStatus ?? string.Empty;
@@ -263,7 +267,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             SegmentedTabs.AttachSearch(_tabSegments, _searchButton, _clearSearchButton);
 
             InitializeList(PlayRowView.RowHeight,
-                row => row.Initialize(_remoteImageService, _materials, _deviceIcons, ShowScore, Animator),
+                row => row.Initialize(_remoteImageService, _materials, _deviceIcons, ShowScore, play => OpenMap(play).RunTask(), Animator),
                 (row, play) => row.Bind(play));
             ApplyTab();
             UpdateSearchUi();
@@ -344,7 +348,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                 return;
             }
 
-            DownloadAndStartReplay(_pendingDownloadPlay).RunTask();
+            DownloadAndOpen(_pendingDownloadPlay, _pendingDownloadForReplay).RunTask();
         }
 
         [UIAction("cancel-download")]
@@ -498,6 +502,44 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                 _actionInProgress);
         }
 
+        private async Task OpenMap(PlayerPlay play) {
+            if (_actionInProgress) {
+                return;
+            }
+
+            CancelAction();
+            _actionCancellation = new CancellationTokenSource();
+            CancellationToken cancellationToken = _actionCancellation.Token;
+            _actionInProgress = true;
+            try {
+                (BeatmapLevel Level, BeatmapKey Key)? map = await _playsService.ResolveMap(play.Leaderboard, cancellationToken);
+                if (cancellationToken.IsCancellationRequested || !isActiveAndEnabled) {
+                    return;
+                }
+
+                if (map == null) {
+                    if (_playsService.CanDownload(play.Leaderboard)) {
+                        PromptDownload(play, forReplay: false);
+                    } else {
+                        SetNotice($"Install {play.Leaderboard.SongName} to play this map");
+                    }
+                    return;
+                }
+
+                SetNotice(null);
+                MapSelected?.Invoke(map.Value.Level, map.Value.Key);
+            } catch (Exception) when (cancellationToken.IsCancellationRequested) {
+            } catch (OperationCanceledException) {
+            } catch (Exception ex) {
+                Plugin.Log.Error($"Failed to open map {play.Leaderboard.SongName}: {ex}");
+                if (!cancellationToken.IsCancellationRequested && isActiveAndEnabled) {
+                    SetNotice("Couldn't open this map, error written to log");
+                }
+            } finally {
+                _actionInProgress = false;
+            }
+        }
+
         private void WatchReplayFromModal(PlayerPlay play) {
             _scoreDetailView?.Hide(false);
             StartReplay(play).RunTask();
@@ -520,7 +562,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
 
                 if (map == null) {
                     if (_playsService.CanDownload(play.Leaderboard)) {
-                        PromptDownload(play);
+                        PromptDownload(play, forReplay: true);
                     } else {
                         SetNotice($"Install {play.Leaderboard.SongName} to watch this replay");
                     }
@@ -544,9 +586,10 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             }
         }
 
-        private void PromptDownload(PlayerPlay play) {
+        private void PromptDownload(PlayerPlay play, bool forReplay) {
             CancelDownload();
             _pendingDownloadPlay = play;
+            _pendingDownloadForReplay = forReplay;
             _downloadStatus = string.Empty;
             _downloadInProgress = false;
             _downloadCoverBinding?.Load(play.Leaderboard.CoverImage);
@@ -557,7 +600,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             UIElements.ShowModal(_downloadModal);
         }
 
-        private async Task DownloadAndStartReplay(PlayerPlay play) {
+        private async Task DownloadAndOpen(PlayerPlay play, bool forReplay) {
             CancelDownload();
             _downloadCancellation = new CancellationTokenSource();
             CancellationToken cancellationToken = _downloadCancellation.Token;
@@ -596,7 +639,11 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                 }
 
                 SetNotice(null);
-                StartReplay(play).RunTask();
+                if (forReplay) {
+                    StartReplay(play).RunTask();
+                } else {
+                    MapSelected?.Invoke(map.Value.Level, map.Value.Key);
+                }
             } catch (Exception) when (cancellationToken.IsCancellationRequested) {
             } catch (OperationCanceledException) {
             } catch (Exception ex) {
