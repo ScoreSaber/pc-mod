@@ -374,9 +374,11 @@ namespace ScoreSaber.Core.Api.Generated
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <param name="realmId">Realm ID (defaults to the active realm)</param>
+        /// <param name="x_session_id">Game session ID from auth.</param>
+        /// <param name="x_session_key">Game session key from auth.</param>
         /// <returns>Leaderboard by hash and difficulty</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<LeaderboardResponse> GetLeaderboardAsync(string hash, string mode, int difficulty, int? realmId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<LeaderboardResponse> GetLeaderboardAsync(string hash, string mode, int difficulty, int? realmId = null, string x_session_id = null, string x_session_key = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (hash == null)
                 throw new System.ArgumentNullException("hash");
@@ -393,6 +395,12 @@ namespace ScoreSaber.Core.Api.Generated
             {
                 using (var request_ = new System.Net.Http.HttpRequestMessage())
                 {
+
+                    if (x_session_id != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-id", ConvertToString(x_session_id, System.Globalization.CultureInfo.InvariantCulture));
+
+                    if (x_session_key != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-key", ConvertToString(x_session_key, System.Globalization.CultureInfo.InvariantCulture));
                     request_.Method = new System.Net.Http.HttpMethod("GET");
                     request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
 
@@ -612,9 +620,11 @@ namespace ScoreSaber.Core.Api.Generated
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <param name="realmId">Realm ID (defaults to the active realm)</param>
+        /// <param name="x_session_id">Game session ID from auth.</param>
+        /// <param name="x_session_key">Game session key from auth.</param>
         /// <returns>Map details with rank request</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<MapDetailsResponse> GetMapByIdAsync(int id, int? realmId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<MapDetailsResponse> GetMapByIdAsync(int id, int? realmId = null, string x_session_id = null, string x_session_key = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (id == null)
                 throw new System.ArgumentNullException("id");
@@ -625,6 +635,12 @@ namespace ScoreSaber.Core.Api.Generated
             {
                 using (var request_ = new System.Net.Http.HttpRequestMessage())
                 {
+
+                    if (x_session_id != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-id", ConvertToString(x_session_id, System.Globalization.CultureInfo.InvariantCulture));
+
+                    if (x_session_key != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-key", ConvertToString(x_session_key, System.Globalization.CultureInfo.InvariantCulture));
                     request_.Method = new System.Net.Http.HttpMethod("GET");
                     request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
 
@@ -694,9 +710,11 @@ namespace ScoreSaber.Core.Api.Generated
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <param name="realmId">Realm ID (defaults to the active realm)</param>
+        /// <param name="x_session_id">Game session ID from auth.</param>
+        /// <param name="x_session_key">Game session key from auth.</param>
         /// <returns>Map details by hash</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<MapDetailsResponse> GetMapByHashAsync(string hash, int? realmId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<MapDetailsResponse> GetMapByHashAsync(string hash, int? realmId = null, string x_session_id = null, string x_session_key = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (hash == null)
                 throw new System.ArgumentNullException("hash");
@@ -707,6 +725,12 @@ namespace ScoreSaber.Core.Api.Generated
             {
                 using (var request_ = new System.Net.Http.HttpRequestMessage())
                 {
+
+                    if (x_session_id != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-id", ConvertToString(x_session_id, System.Globalization.CultureInfo.InvariantCulture));
+
+                    if (x_session_key != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-key", ConvertToString(x_session_key, System.Globalization.CultureInfo.InvariantCulture));
                     request_.Method = new System.Net.Http.HttpMethod("GET");
                     request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
 
@@ -912,9 +936,11 @@ namespace ScoreSaber.Core.Api.Generated
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <param name="realmId">Realm ID (defaults to the active realm)</param>
+        /// <param name="x_session_id">Game session ID from auth.</param>
+        /// <param name="x_session_key">Game session key from auth.</param>
         /// <returns>Player profile</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<PlayerProfileResponse> GetPlayerAsync(string id, int? realmId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<PlayerProfileResponse> GetPlayerAsync(string id, int? realmId = null, string x_session_id = null, string x_session_key = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (id == null)
                 throw new System.ArgumentNullException("id");
@@ -925,6 +951,12 @@ namespace ScoreSaber.Core.Api.Generated
             {
                 using (var request_ = new System.Net.Http.HttpRequestMessage())
                 {
+
+                    if (x_session_id != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-id", ConvertToString(x_session_id, System.Globalization.CultureInfo.InvariantCulture));
+
+                    if (x_session_key != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-key", ConvertToString(x_session_key, System.Globalization.CultureInfo.InvariantCulture));
                     request_.Method = new System.Net.Http.HttpMethod("GET");
                     request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
 
@@ -994,9 +1026,11 @@ namespace ScoreSaber.Core.Api.Generated
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <param name="realmId">Realm ID (defaults to the active realm)</param>
+        /// <param name="x_session_id">Game session ID from auth.</param>
+        /// <param name="x_session_key">Game session key from auth.</param>
         /// <returns>Basic player info</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<PlayerBasicProfileResponse> GetPlayerBasicAsync(string id, int? realmId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<PlayerBasicProfileResponse> GetPlayerBasicAsync(string id, int? realmId = null, string x_session_id = null, string x_session_key = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (id == null)
                 throw new System.ArgumentNullException("id");
@@ -1007,6 +1041,12 @@ namespace ScoreSaber.Core.Api.Generated
             {
                 using (var request_ = new System.Net.Http.HttpRequestMessage())
                 {
+
+                    if (x_session_id != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-id", ConvertToString(x_session_id, System.Globalization.CultureInfo.InvariantCulture));
+
+                    if (x_session_key != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-key", ConvertToString(x_session_key, System.Globalization.CultureInfo.InvariantCulture));
                     request_.Method = new System.Net.Http.HttpMethod("GET");
                     request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
 
@@ -1076,165 +1116,6 @@ namespace ScoreSaber.Core.Api.Generated
         }
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
-        /// <param name="realmId">Realm ID (defaults to the active realm)</param>
-        /// <returns>Player realm history over time</returns>
-        /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<System.Collections.Generic.List<PlayerHistoryEntry>> GetPlayerHistoryAsync(string id, int? realmId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
-        {
-            if (id == null)
-                throw new System.ArgumentNullException("id");
-
-            var client_ = _httpClient;
-            var disposeClient_ = false;
-            try
-            {
-                using (var request_ = new System.Net.Http.HttpRequestMessage())
-                {
-                    request_.Method = new System.Net.Http.HttpMethod("GET");
-                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
-
-                    var urlBuilder_ = new System.Text.StringBuilder();
-                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
-                    // Operation Path: "api/v2/players/{id}/history"
-                    urlBuilder_.Append("api/v2/players/");
-                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
-                    urlBuilder_.Append("/history");
-                    urlBuilder_.Append('?');
-                    if (realmId != null)
-                    {
-                        urlBuilder_.Append(System.Uri.EscapeDataString("realmId")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(realmId, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
-                    }
-                    urlBuilder_.Length--;
-
-                    PrepareRequest(client_, request_, urlBuilder_);
-
-                    var url_ = urlBuilder_.ToString();
-                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
-
-                    PrepareRequest(client_, request_, url_);
-
-                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-                    var disposeResponse_ = true;
-                    try
-                    {
-                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
-                        foreach (var item_ in response_.Headers)
-                            headers_[item_.Key] = item_.Value;
-                        if (response_.Content != null && response_.Content.Headers != null)
-                        {
-                            foreach (var item_ in response_.Content.Headers)
-                                headers_[item_.Key] = item_.Value;
-                        }
-
-                        ProcessResponse(client_, response_);
-
-                        var status_ = (int)response_.StatusCode;
-                        if (status_ == 200)
-                        {
-                            var objectResponse_ = await ReadObjectResponseAsync<System.Collections.Generic.List<PlayerHistoryEntry>>(response_, headers_, cancellationToken).ConfigureAwait(false);
-                            if (objectResponse_.Object == null)
-                            {
-                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
-                            }
-                            return objectResponse_.Object;
-                        }
-                        else
-                        {
-                            var responseData_ = response_.Content == null ? null : await response_.Content.ReadAsStringAsync().ConfigureAwait(false);
-                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
-                        }
-                    }
-                    finally
-                    {
-                        if (disposeResponse_)
-                            response_.Dispose();
-                    }
-                }
-            }
-            finally
-            {
-                if (disposeClient_)
-                    client_.Dispose();
-            }
-        }
-
-        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
-        /// <returns>Player global history over time</returns>
-        /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<System.Collections.Generic.List<GlobalPlayerHistoryEntry>> GetGlobalPlayerHistoryAsync(string id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
-        {
-            if (id == null)
-                throw new System.ArgumentNullException("id");
-
-            var client_ = _httpClient;
-            var disposeClient_ = false;
-            try
-            {
-                using (var request_ = new System.Net.Http.HttpRequestMessage())
-                {
-                    request_.Method = new System.Net.Http.HttpMethod("GET");
-                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
-
-                    var urlBuilder_ = new System.Text.StringBuilder();
-                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
-                    // Operation Path: "api/v2/players/{id}/global-history"
-                    urlBuilder_.Append("api/v2/players/");
-                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
-                    urlBuilder_.Append("/global-history");
-
-                    PrepareRequest(client_, request_, urlBuilder_);
-
-                    var url_ = urlBuilder_.ToString();
-                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
-
-                    PrepareRequest(client_, request_, url_);
-
-                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-                    var disposeResponse_ = true;
-                    try
-                    {
-                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
-                        foreach (var item_ in response_.Headers)
-                            headers_[item_.Key] = item_.Value;
-                        if (response_.Content != null && response_.Content.Headers != null)
-                        {
-                            foreach (var item_ in response_.Content.Headers)
-                                headers_[item_.Key] = item_.Value;
-                        }
-
-                        ProcessResponse(client_, response_);
-
-                        var status_ = (int)response_.StatusCode;
-                        if (status_ == 200)
-                        {
-                            var objectResponse_ = await ReadObjectResponseAsync<System.Collections.Generic.List<GlobalPlayerHistoryEntry>>(response_, headers_, cancellationToken).ConfigureAwait(false);
-                            if (objectResponse_.Object == null)
-                            {
-                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
-                            }
-                            return objectResponse_.Object;
-                        }
-                        else
-                        {
-                            var responseData_ = response_.Content == null ? null : await response_.Content.ReadAsStringAsync().ConfigureAwait(false);
-                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
-                        }
-                    }
-                    finally
-                    {
-                        if (disposeResponse_)
-                            response_.Dispose();
-                    }
-                }
-            }
-            finally
-            {
-                if (disposeClient_)
-                    client_.Dispose();
-            }
-        }
-
-        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <param name="page">Page number</param>
         /// <param name="limit">Items per page (max: 100)</param>
         /// <param name="sort">Sort order</param>
@@ -1246,9 +1127,11 @@ namespace ScoreSaber.Core.Api.Generated
         /// <param name="to">Newest score timestamp</param>
         /// <param name="hasReplay">Replay availability filter</param>
         /// <param name="realmId">Realm ID (defaults to the active realm)</param>
+        /// <param name="x_session_id">Game session ID from auth.</param>
+        /// <param name="x_session_key">Game session key from auth.</param>
         /// <returns>Paginated player scores</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<PlayerScoresResponse> GetPlayerScoresAsync(string id, int? page = null, int? limit = null, Sort3? sort = null, string search = null, string personalBest = null, int? leaderboardId = null, int? mapId = null, string from = null, string to = null, string hasReplay = null, int? realmId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<PlayerScoresResponse> GetPlayerScoresAsync(string id, int? page = null, int? limit = null, Sort3? sort = null, string search = null, string personalBest = null, int? leaderboardId = null, int? mapId = null, string from = null, string to = null, string hasReplay = null, int? realmId = null, string x_session_id = null, string x_session_key = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (id == null)
                 throw new System.ArgumentNullException("id");
@@ -1259,6 +1142,12 @@ namespace ScoreSaber.Core.Api.Generated
             {
                 using (var request_ = new System.Net.Http.HttpRequestMessage())
                 {
+
+                    if (x_session_id != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-id", ConvertToString(x_session_id, System.Globalization.CultureInfo.InvariantCulture));
+
+                    if (x_session_key != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-key", ConvertToString(x_session_key, System.Globalization.CultureInfo.InvariantCulture));
                     request_.Method = new System.Net.Http.HttpMethod("GET");
                     request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
 
@@ -1368,9 +1257,11 @@ namespace ScoreSaber.Core.Api.Generated
         }
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <param name="x_session_id">Game session ID from auth.</param>
+        /// <param name="x_session_key">Game session key from auth.</param>
         /// <returns>All realms</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<System.Collections.Generic.List<RealmSummary>> GetRealmsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<System.Collections.Generic.List<RealmSummary>> GetRealmsAsync(string x_session_id = null, string x_session_key = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             var client_ = _httpClient;
             var disposeClient_ = false;
@@ -1378,6 +1269,12 @@ namespace ScoreSaber.Core.Api.Generated
             {
                 using (var request_ = new System.Net.Http.HttpRequestMessage())
                 {
+
+                    if (x_session_id != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-id", ConvertToString(x_session_id, System.Globalization.CultureInfo.InvariantCulture));
+
+                    if (x_session_key != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-key", ConvertToString(x_session_key, System.Globalization.CultureInfo.InvariantCulture));
                     request_.Method = new System.Net.Http.HttpMethod("GET");
                     request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
 
@@ -1439,9 +1336,11 @@ namespace ScoreSaber.Core.Api.Generated
         }
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <param name="x_session_id">Game session ID from auth.</param>
+        /// <param name="x_session_key">Game session key from auth.</param>
         /// <returns>Realm details</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<RealmDetailsResponse> GetRealmAsync(int id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<RealmDetailsResponse> GetRealmAsync(int id, string x_session_id = null, string x_session_key = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (id == null)
                 throw new System.ArgumentNullException("id");
@@ -1452,6 +1351,12 @@ namespace ScoreSaber.Core.Api.Generated
             {
                 using (var request_ = new System.Net.Http.HttpRequestMessage())
                 {
+
+                    if (x_session_id != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-id", ConvertToString(x_session_id, System.Globalization.CultureInfo.InvariantCulture));
+
+                    if (x_session_key != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-key", ConvertToString(x_session_key, System.Globalization.CultureInfo.InvariantCulture));
                     request_.Method = new System.Net.Http.HttpMethod("GET");
                     request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
 
@@ -4183,94 +4088,6 @@ namespace ScoreSaber.Core.Api.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class PlayerHistoryEntry
-    {
-        [Newtonsoft.Json.JsonProperty("rank", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double Rank { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalPP", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double TotalPP { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string TotalScore { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalRankedScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string TotalRankedScore { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalPlayedLeaderboards", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double TotalPlayedLeaderboards { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalPlayedRankedLeaderboards", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double TotalPlayedRankedLeaderboards { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalSubmittedPlays", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double TotalSubmittedPlays { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalReplayViews", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double TotalReplayViews { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("averageAccuracy", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double AverageAccuracy { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("weightedAverageAccuracy", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double WeightedAverageAccuracy { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("completionAccuracy", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double CompletionAccuracy { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("estimated", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public bool Estimated { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string CreatedAt { get; set; }
-
-    }
-
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class GlobalPlayerHistoryEntry
-    {
-        [Newtonsoft.Json.JsonProperty("rank", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double Rank { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalPP", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double TotalPP { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string TotalScore { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalRankedScore", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string TotalRankedScore { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalPlayedLeaderboards", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double TotalPlayedLeaderboards { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalPlayedRankedLeaderboards", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double TotalPlayedRankedLeaderboards { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalSubmittedPlays", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double TotalSubmittedPlays { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("totalReplayViews", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double TotalReplayViews { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("averageAccuracy", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double AverageAccuracy { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("weightedAverageAccuracy", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double WeightedAverageAccuracy { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("completionAccuracy", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double CompletionAccuracy { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("estimated", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public bool Estimated { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string CreatedAt { get; set; }
-
-    }
-
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class PlayerScoresResponseDataItemScorePlayer
     {
         [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -4835,15 +4652,6 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("playerId", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string PlayerId { get; set; }
 
-        [Newtonsoft.Json.JsonProperty("player", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public LivePlayerRoomDetailsMembersItemPlayer Player { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("teamId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public double? TeamId { get; set; }
-
-        [Newtonsoft.Json.JsonProperty("teamName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public string TeamName { get; set; }
-
         [Newtonsoft.Json.JsonProperty("connected", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public bool Connected { get; set; }
 
@@ -4870,6 +4678,15 @@ namespace ScoreSaber.Core.Api.Generated
 
         [Newtonsoft.Json.JsonProperty("lastSeenAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string LastSeenAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("player", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public LivePlayerRoomDetailsMembersItemPlayer Player { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("teamId", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double? TeamId { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("teamName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string TeamName { get; set; }
 
     }
 
@@ -4899,14 +4716,14 @@ namespace ScoreSaber.Core.Api.Generated
         [Newtonsoft.Json.JsonProperty("selectedSong", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public LivePlayerRoomDetailsSelectedSong SelectedSong { get; set; }
 
-        [Newtonsoft.Json.JsonProperty("members", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.Collections.Generic.List<LivePlayerRoomDetailsMembersItem> Members { get; set; } = new System.Collections.Generic.List<LivePlayerRoomDetailsMembersItem>();
-
         [Newtonsoft.Json.JsonProperty("createdAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string CreatedAt { get; set; }
 
         [Newtonsoft.Json.JsonProperty("updatedAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string UpdatedAt { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("members", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.List<LivePlayerRoomDetailsMembersItem> Members { get; set; } = new System.Collections.Generic.List<LivePlayerRoomDetailsMembersItem>();
 
     }
 

@@ -227,6 +227,7 @@ namespace ScoreSaber.Features.Leaderboards.Services {
                 merged.Add(new ScoreMap(score, infoMap, maxScore, _replayStorageService, accuracyPercent, record, isPlayerPlayHistory: true, hasLocalPlayReplay: hasReplay));
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             var snapshot = new PlayerPlaysSnapshot(beatmapKey, playerId, infoMap, merged.ToArray());
             _cachedPlayerPlays = snapshot;
             return BuildPlayerPlaysState(snapshot, page, options);

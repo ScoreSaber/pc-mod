@@ -305,6 +305,7 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             InitializeRow(_personalBestView);
 
             _container.Inject(_profileDetailView);
+            _container.Inject(_realmSwitcher);
             _modalFlow.Bind(_profileDetailView, _realmSwitcher, transform);
             SelectScopeIcon();
             ApplyState(_state);

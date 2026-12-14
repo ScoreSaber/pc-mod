@@ -27,8 +27,10 @@ namespace ScoreSaber.Features.Leaderboards.Services {
         public async Task<LeaderboardMap> GetLeaderboardData(int maxMultipliedScore, BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, LeaderboardScreenScope scope, int page, bool filterAroundCountry, CancellationToken cancellationToken) {
 
             LeaderboardQuery query = GetLeaderboardQuery(beatmapKey, scope, page, filterAroundCountry);
-            LeaderboardSnapshot snapshot = await _apiClient.GetLeaderboard(query, _gameSessionService.GameSession, cancellationToken);
-            _playerScoreCache.Remember(query, GetPlayerId(), snapshot.PlayerScore);
+            string playerId = GetPlayerId();
+            LeaderboardSnapshot snapshot = await _apiClient.GetLeaderboard(query, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            _playerScoreCache.Remember(query, playerId, snapshot.PlayerScore);
 
             Plugin.Log.Debug($"Current leaderboard set to: {beatmapKey.levelId}:{beatmapLevel.songName}");
             return new LeaderboardMap(snapshot, beatmapLevel, beatmapKey, maxMultipliedScore, _replayStorageService);

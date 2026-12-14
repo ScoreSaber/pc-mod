@@ -5,6 +5,7 @@ using ScoreSaber.Features.Leaderboards;
 using ScoreSaber.Features.Live;
 using ScoreSaber.Features.MainMenu;
 using ScoreSaber.Features.Players;
+using ScoreSaber.Features.Realms;
 using ScoreSaber.Features.Replays;
 using ScoreSaber.Features.ScoreSubmission;
 using ScoreSaber.Features.Multiplayer;
@@ -16,6 +17,7 @@ namespace ScoreSaber.Core {
         public override void InstallBindings() {
             Container.BindInstance(new object()).WithId("ScoreSaberUIBindings").AsCached();
             Container.BindInterfacesTo<ScoreSaberApiClient>().AsSingle();
+            Container.BindInterfacesAndSelfTo<RealmSelection>().AsSingle();
             Container.Bind<BeatSaverService>().AsSingle();
             Container.BindInterfacesAndSelfTo<RemoteImageService>().AsSingle();
             Container.BindInterfacesAndSelfTo<UIAnimator>().AsSingle();

@@ -1,7 +1,9 @@
 using HMUI;
 using ScoreSaber.Core;
+using ScoreSaber.Core.Api;
 using ScoreSaber.Features.Players.Domain;
 using ScoreSaber.Features.Players.Services;
+using ScoreSaber.Features.Realms;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,8 +13,9 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
     internal sealed class PlayerProfileFlowCoordinator : FlowCoordinator, IScoreSaberFlowCoordinator {
         private FlowCoordinator _lastFlowCoordinator;
         private PlayerScoresViewController _scoresViewController;
-        private PlayerProfileService _playerProfileService;
+        private IScoreSaberApiClient _apiClient;
         private GameSessionService _gameSessionService;
+        private RealmSelection _realms;
         private CancellationTokenSource _profileCancellation;
         private string _playerId;
         private bool _pendingProfileLoad;
@@ -25,15 +28,28 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         [Inject]
         private void Construct(
             PlayerScoresViewController scoresViewController,
-            PlayerProfileService playerProfileService,
+            IScoreSaberApiClient apiClient,
+            RealmSelection realms,
             GameSessionService gameSessionService) {
 
             _scoresViewController = scoresViewController;
-            _playerProfileService = playerProfileService;
+            _apiClient = apiClient;
             _gameSessionService = gameSessionService;
+            _realms = realms;
+            _realms.Changed += RealmChanged;
             _scoresViewController.MapSelected += OnMapSelected;
             _scoresViewController.RankingsSelected += OnRankingsSelected;
             _scoresViewController.PlayerScoresSelected += OnPlayerScoresSelected;
+        }
+
+        private void RealmChanged() {
+            CancelProfileLoad();
+            _scoresViewController.RealmChanged();
+            if (isActivated) {
+                LoadProfile().RunTask();
+            } else {
+                _pendingProfileLoad = true;
+            }
         }
 
         internal void Prepare(string playerId, PlayerPlaysTab initialTab = PlayerPlaysTab.Top) {
@@ -84,7 +100,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             CancellationToken cancellationToken = _profileCancellation.Token;
 
             try {
-                Players.Domain.PlayerProfile profile = await _playerProfileService.GetPlayerProfileWithHistory(targetId, cancellationToken);
+                Players.Domain.PlayerProfile profile = await _apiClient.GetPlayerProfile(targetId, cancellationToken);
                 if (cancellationToken.IsCancellationRequested || this == null) {
                     return;
                 }
@@ -110,6 +126,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         private void OnPlayerScoresSelected(string playerId) => Prepare(playerId, PlayerPlaysTab.Top);
 
         private void OnDestroy() {
+            _realms.Changed -= RealmChanged;
             CancelProfileLoad();
             if (_scoresViewController != null) {
                 _scoresViewController.MapSelected -= OnMapSelected;

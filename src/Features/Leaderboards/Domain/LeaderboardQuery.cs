@@ -17,6 +17,5 @@ namespace ScoreSaber.Features.Leaderboards.Domain {
         internal LeaderboardQueryScope Scope { get; set; } = LeaderboardQueryScope.Global;
         internal string Countries { get; set; } = string.Empty;
         internal bool HideNoArrows { get; set; }
-        internal int? RealmId { get; set; }
     }
 }

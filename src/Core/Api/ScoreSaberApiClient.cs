@@ -6,6 +6,7 @@ using ScoreSaber.Core.Api.Paging;
 using ScoreSaber.Core.Timing;
 using ScoreSaber.Features.Players.Domain;
 using ScoreSaber.Features.Leaderboards.Domain;
+using ScoreSaber.Features.Realms;
 using ScoreSaber.Features.ScoreSubmission.Domain;
 using SiraUtil.Web;
 using System;
@@ -26,8 +27,10 @@ namespace ScoreSaber.Core.Api {
         private readonly Http _http;
         private readonly UploadTrustClient _uploadTrustClient;
         private readonly ScoreSaberClock _clock;
+        private readonly RealmSelection _realms;
 
-        public ScoreSaberApiClient(IHttpService httpService, Http http, ScoreSaberRuntimeInfo runtimeInfo, ScoreSaberClock clock) {
+        public ScoreSaberApiClient(IHttpService httpService, Http http, ScoreSaberRuntimeInfo runtimeInfo, ScoreSaberClock clock, RealmSelection realms) {
+            _realms = realms;
             _httpClient = new HttpClient(new SiraUtilHttpMessageHandler(httpService));
             _client = new ScoreSaberApiGeneratedClient(ScoreSaberEndpoints.ApiBaseUrl + "/", _httpClient);
             _http = http;
@@ -145,9 +148,34 @@ namespace ScoreSaber.Core.Api {
             }
         }
 
-        public async Task<LeaderboardSnapshot> GetLeaderboard(LeaderboardQuery query, GameSession session, CancellationToken cancellationToken) {
+        public Task<List<RealmSummary>> GetRealms(GameSession session, CancellationToken cancellationToken) =>
+            _client.GetRealmsAsync(session.SessionId, session.SessionKey, cancellationToken);
+
+        private async Task<T> ReadRealm<T>(Func<int?, GameSession, Task<T>> read, CancellationToken token, bool includeViewer = false) {
+            while (true) {
+                token.ThrowIfCancellationRequested();
+                int revision = _realms.Revision;
+                int? id = _realms.Id;
+                GameSession session = id.HasValue || includeViewer ? _realms.Session : null;
+                try {
+                    T result = await read(id, session);
+                    token.ThrowIfCancellationRequested();
+                    if (_realms.Revision == revision) {
+                        return result;
+                    }
+                } catch (GeneratedApiException ex) when (id.HasValue && (ex.StatusCode == 401 || ex.StatusCode == 403
+                    || (ex.StatusCode == 404 && ex.Response?.IndexOf("Realm not found", StringComparison.OrdinalIgnoreCase) >= 0))) {
+                    token.ThrowIfCancellationRequested();
+                    if (_realms.Revision == revision && _realms.Session == session) {
+                        _realms.Revoke(sessionExpired: ex.StatusCode == 401);
+                    }
+                }
+            }
+        }
+
+        public async Task<LeaderboardSnapshot> GetLeaderboard(LeaderboardQuery query, CancellationToken cancellationToken) {
             Task<LeaderboardDetails> leaderboardTask = GetLeaderboardDetails(query, cancellationToken);
-            Task<LeaderboardScoresSnapshot> scoresTask = GetLeaderboardScoresOrEmpty(query, session, cancellationToken);
+            Task<LeaderboardScoresSnapshot> scoresTask = GetLeaderboardScoresOrEmpty(query, cancellationToken);
 
             await Task.WhenAll(leaderboardTask, scoresTask);
 
@@ -159,9 +187,9 @@ namespace ScoreSaber.Core.Api {
             };
         }
 
-        private async Task<LeaderboardScoresSnapshot> GetLeaderboardScoresOrEmpty(LeaderboardQuery query, GameSession session, CancellationToken cancellationToken) {
+        private async Task<LeaderboardScoresSnapshot> GetLeaderboardScoresOrEmpty(LeaderboardQuery query, CancellationToken cancellationToken) {
             try {
-                return await GetLeaderboardScores(query, session, cancellationToken);
+                return await GetLeaderboardScores(query, cancellationToken);
             } catch (GeneratedApiException ex) when (IsNoPlayerScoreResponse(query, ex)) {
                 return new LeaderboardScoresSnapshot();
             }
@@ -189,32 +217,34 @@ namespace ScoreSaber.Core.Api {
         }
 
         public async Task<LeaderboardDetails> GetLeaderboardDetails(LeaderboardQuery query, CancellationToken cancellationToken) {
-            LeaderboardResponse response = await _client.GetLeaderboardAsync(
+            LeaderboardResponse response = await ReadRealm((id, session) => _client.GetLeaderboardAsync(
                 query.SongHash,
                 query.GameMode,
                 query.Difficulty,
-                query.RealmId,
-                cancellationToken);
+                id,
+                session?.SessionId,
+                session?.SessionKey,
+                cancellationToken), cancellationToken);
 
             return GeneratedModelMapper.ToDomain(response);
         }
 
         public Task<MapDetailsResponse> GetMapById(int mapId, CancellationToken cancellationToken) {
-            return _client.GetMapByIdAsync(mapId, null, cancellationToken);
+            return ReadRealm((id, session) => _client.GetMapByIdAsync(mapId, id, session?.SessionId, session?.SessionKey, cancellationToken), cancellationToken);
         }
 
         public Task<MapDetailsResponse> GetMapByHash(string hash, CancellationToken cancellationToken) {
-            return _client.GetMapByHashAsync(hash, null, cancellationToken);
+            return ReadRealm((id, session) => _client.GetMapByHashAsync(hash, id, session?.SessionId, session?.SessionKey, cancellationToken), cancellationToken);
         }
 
-        public async Task<PagedResult<PlayerSummary>> GetPlayers(PlayerListQuery query, GameSession session, CancellationToken cancellationToken) {
-            PlayerListResponse response = await _client.GetPlayersAsync(
+        public async Task<PagedResult<PlayerSummary>> GetPlayers(PlayerListQuery query, CancellationToken cancellationToken) {
+            PlayerListResponse response = await ReadRealm((id, session) => _client.GetPlayersAsync(
                 query.Page,
                 query.Limit,
                 GetCountries(query),
                 GetPlayerScope(query.Scope),
                 string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(),
-                query.RealmId,
+                id,
                 includeInactive: null,
                 live: null,
                 sort: null,
@@ -222,7 +252,7 @@ namespace ScoreSaber.Core.Api {
                 pivot: GetPlayerPivot(query.Scope),
                 x_session_id: GetSessionId(session),
                 x_session_key: GetSessionKey(session),
-                cancellationToken: cancellationToken);
+                cancellationToken: cancellationToken), cancellationToken, includeViewer: true);
 
             return new PagedResult<PlayerSummary> {
                 Items = response.Data.Select(player => GeneratedModelMapper.ToDomain(player)).ToList(),
@@ -230,30 +260,30 @@ namespace ScoreSaber.Core.Api {
             };
         }
 
-        public async Task<PlayerProfile> GetPlayerProfile(string playerId, bool full, int? realmId, CancellationToken cancellationToken) {
+        public async Task<PlayerProfile> GetPlayerProfile(string playerId, CancellationToken cancellationToken, bool full = true) {
             if (full) {
-                PlayerProfileResponse response = await _client.GetPlayerAsync(playerId, realmId, cancellationToken);
+                PlayerProfileResponse response = await ReadRealm((id, session) =>
+                    _client.GetPlayerAsync(playerId, id, session?.SessionId, session?.SessionKey, cancellationToken), cancellationToken);
                 return GeneratedModelMapper.ToDomain(response);
             }
 
-            PlayerBasicProfileResponse basicResponse = await _client.GetPlayerBasicAsync(playerId, realmId, cancellationToken);
+            PlayerBasicProfileResponse basicResponse = await ReadRealm((id, session) =>
+                _client.GetPlayerBasicAsync(playerId, id, session?.SessionId, session?.SessionKey, cancellationToken), cancellationToken);
             return GeneratedModelMapper.ToDomain(basicResponse);
         }
 
-        public async Task<List<PlayerHistoryPoint>> GetGlobalPlayerHistory(string playerId, CancellationToken cancellationToken) {
-            List<GlobalPlayerHistoryEntry> response = await _client.GetGlobalPlayerHistoryAsync(playerId, cancellationToken);
-            return response.Select(point => GeneratedModelMapper.ToDomain(point)).ToList();
-        }
-
         public async Task<PagedResult<PlayerPlay>> GetPlayerPlays(string playerId, PlayerPlaysTab tab, int page, int limit, CancellationToken cancellationToken, string search = null) {
-            PlayerScoresResponse response = await _client.GetPlayerScoresAsync(
+            PlayerScoresResponse response = await ReadRealm((id, session) => _client.GetPlayerScoresAsync(
                 playerId,
                 page,
                 limit,
                 tab == PlayerPlaysTab.Top ? Sort3.Top : Sort3.Recent,
                 search: string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
                 personalBest: tab == PlayerPlaysTab.All ? "all" : "true",
-                cancellationToken: cancellationToken);
+                realmId: id,
+                x_session_id: session?.SessionId,
+                x_session_key: session?.SessionKey,
+                cancellationToken: cancellationToken), cancellationToken);
 
             return new PagedResult<PlayerPlay> {
                 Items = response.Data.Select(play => GeneratedModelMapper.ToDomain(play)).ToList(),
@@ -262,14 +292,17 @@ namespace ScoreSaber.Core.Api {
         }
 
         public async Task<PagedResult<PlayerPlay>> GetPlayerLeaderboardPlays(string playerId, int leaderboardId, int page, int limit, CancellationToken cancellationToken) {
-            PlayerScoresResponse response = await _client.GetPlayerScoresAsync(
+            PlayerScoresResponse response = await ReadRealm((id, session) => _client.GetPlayerScoresAsync(
                 playerId,
                 page,
                 limit,
                 Sort3.Recent,
                 personalBest: "all",
                 leaderboardId: leaderboardId,
-                cancellationToken: cancellationToken);
+                realmId: id,
+                x_session_id: session?.SessionId,
+                x_session_key: session?.SessionKey,
+                cancellationToken: cancellationToken), cancellationToken);
 
             return new PagedResult<PlayerPlay> {
                 Items = response.Data.Select(play => GeneratedModelMapper.ToDomain(play)).ToList(),
@@ -308,8 +341,8 @@ namespace ScoreSaber.Core.Api {
             _httpClient.Dispose();
         }
 
-        private async Task<LeaderboardScoresSnapshot> GetLeaderboardScores(LeaderboardQuery query, GameSession session, CancellationToken cancellationToken) {
-            LeaderboardScoresResponse response = await _client.GetLeaderboardScoresAsync(
+        private async Task<LeaderboardScoresSnapshot> GetLeaderboardScores(LeaderboardQuery query, CancellationToken cancellationToken) {
+            LeaderboardScoresResponse response = await ReadRealm((id, session) => _client.GetLeaderboardScoresAsync(
                 query.SongHash,
                 query.GameMode,
                 query.Difficulty,
@@ -321,11 +354,11 @@ namespace ScoreSaber.Core.Api {
                 null,
                 null,
                 null,
-                query.RealmId,
+                id,
                 GetIncludePlayerScore(session),
                 GetSessionId(session),
                 GetSessionKey(session),
-                cancellationToken);
+                cancellationToken), cancellationToken, includeViewer: true);
 
             return new LeaderboardScoresSnapshot {
                 Scores = new PagedResult<LeaderboardScore> {

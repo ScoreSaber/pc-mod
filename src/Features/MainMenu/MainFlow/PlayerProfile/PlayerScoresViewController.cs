@@ -225,6 +225,18 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             }
         }
 
+        internal void RealmChanged() {
+            _profileDetailView?.Hide(false);
+            _scoreDetailView?.Hide(false);
+            ApplyProfile(null);
+            Page = 1;
+            if (isActivated) {
+                Refresh(RevealFromBelow).RunTask();
+            } else {
+                _pendingRefresh = true;
+            }
+        }
+
         internal void ApplyProfile(Players.Domain.PlayerProfile profile) {
             _profile = profile;
             NotifyHeaderChanged();

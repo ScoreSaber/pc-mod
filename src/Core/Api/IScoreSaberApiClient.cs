@@ -12,13 +12,13 @@ namespace ScoreSaber.Core.Api {
     internal interface IScoreSaberApiClient {
         Task<GameAuthenticationResult> AuthenticateGame(GameAuthenticationRequest request, CancellationToken cancellationToken);
         Task<ScoreUploadResult> UploadScore(GameSession session, string uploadData, string uploadVersionHash, byte[] replay, CancellationToken cancellationToken);
-        Task<LeaderboardSnapshot> GetLeaderboard(LeaderboardQuery query, GameSession session, CancellationToken cancellationToken);
+        Task<List<RealmSummary>> GetRealms(GameSession session, CancellationToken cancellationToken);
+        Task<LeaderboardSnapshot> GetLeaderboard(LeaderboardQuery query, CancellationToken cancellationToken);
         Task<LeaderboardDetails> GetLeaderboardDetails(LeaderboardQuery query, CancellationToken cancellationToken);
         Task<MapDetailsResponse> GetMapById(int mapId, CancellationToken cancellationToken);
         Task<MapDetailsResponse> GetMapByHash(string hash, CancellationToken cancellationToken);
-        Task<PagedResult<PlayerSummary>> GetPlayers(PlayerListQuery query, GameSession session, CancellationToken cancellationToken);
-        Task<PlayerProfile> GetPlayerProfile(string playerId, bool full, int? realmId, CancellationToken cancellationToken);
-        Task<List<PlayerHistoryPoint>> GetGlobalPlayerHistory(string playerId, CancellationToken cancellationToken);
+        Task<PagedResult<PlayerSummary>> GetPlayers(PlayerListQuery query, CancellationToken cancellationToken);
+        Task<PlayerProfile> GetPlayerProfile(string playerId, CancellationToken cancellationToken, bool full = true);
         Task<byte[]> DownloadReplay(int scoreId, CancellationToken cancellationToken);
         Task<ScoreStatsResponse> GetScoreStats(int scoreId, CancellationToken cancellationToken);
         Task<PagedResult<PlayerPlay>> GetPlayerPlays(string playerId, PlayerPlaysTab tab, int page, int limit, CancellationToken cancellationToken, string search = null);

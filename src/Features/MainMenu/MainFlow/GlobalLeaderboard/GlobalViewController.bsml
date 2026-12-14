@@ -3,7 +3,7 @@
   <ss-row pref-width='120' pref-height='6.2' child-align='MiddleCenter' spacing='1.4'>
     <image src='ScoreSaber.Resources.logo.png' ss-skew='true' preserve-aspect='true' pref-width='5.5' pref-height='5.5' />
     <text text='Rankings' font-size='5.6' bold='true' italics='true' color='~foreground' align='CaplineLeft' />
-    <ss-realm-switcher />
+    <ss-realm-switcher id='realm-switcher' />
     <ss-button on-click='show-faq-click' hover-hint='What is PP?' text='?' font-size='3' pref-width='5' pref-height='5' />
   </ss-row>
 

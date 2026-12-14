@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace ScoreSaber.Features.Players.Domain {
     internal class PlayerSummary {
         internal string Id { get; set; } = string.Empty;
@@ -12,7 +9,6 @@ namespace ScoreSaber.Features.Players.Domain {
         internal bool Banned { get; set; }
         internal bool Inactive { get; set; }
         internal PlayerStats Stats { get; set; } = new PlayerStats();
-        internal List<PlayerHistoryPoint> GlobalHistory { get; set; } = new List<PlayerHistoryPoint>();
     }
 
     internal class PlayerStats {
@@ -20,6 +16,7 @@ namespace ScoreSaber.Features.Players.Domain {
         internal string RealmName { get; set; } = string.Empty;
         internal int Rank { get; set; }
         internal int CountryRank { get; set; }
+        internal int RankChange { get; set; }
         internal double TotalPP { get; set; }
         internal long TotalScore { get; set; }
         internal long TotalRankedScore { get; set; }
@@ -37,14 +34,5 @@ namespace ScoreSaber.Features.Players.Domain {
         internal string HMD { get; set; } = string.Empty;
         internal string ControllerLeft { get; set; } = string.Empty;
         internal string ControllerRight { get; set; } = string.Empty;
-    }
-
-    internal class PlayerHistoryPoint {
-        internal int Rank { get; set; }
-        internal double TotalPP { get; set; }
-        internal long TotalScore { get; set; }
-        internal long TotalRankedScore { get; set; }
-        internal bool Estimated { get; set; }
-        internal DateTimeOffset CreatedAt { get; set; }
     }
 }

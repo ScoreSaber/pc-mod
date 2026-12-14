@@ -10,11 +10,9 @@ namespace ScoreSaber.Features.Players.Services {
         internal const int PageSize = 8;
 
         private readonly IScoreSaberApiClient _apiClient;
-        private readonly GameSessionService _gameSessionService;
 
-        public GlobalPlayerQueryService(IScoreSaberApiClient apiClient, GameSessionService gameSessionService) {
+        public GlobalPlayerQueryService(IScoreSaberApiClient apiClient) {
             _apiClient = apiClient;
-            _gameSessionService = gameSessionService;
             Plugin.Log.Debug("GlobalPlayerQueryService Setup");
         }
 
@@ -31,7 +29,7 @@ namespace ScoreSaber.Features.Players.Services {
                 },
                 Search = search ?? string.Empty
             };
-            PagedResult<PlayerSummary> players = await _apiClient.GetPlayers(query, _gameSessionService.GameSession, cancellationToken);
+            PagedResult<PlayerSummary> players = await _apiClient.GetPlayers(query, cancellationToken);
             return new GlobalPlayerPage {
                 Scope = scope,
                 Page = page,

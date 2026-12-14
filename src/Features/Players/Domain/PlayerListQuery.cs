@@ -14,7 +14,6 @@ namespace ScoreSaber.Features.Players.Domain {
         internal PlayerQueryScope Scope { get; set; } = PlayerQueryScope.Global;
         internal string Countries { get; set; } = string.Empty;
         internal string Search { get; set; } = string.Empty;
-        internal int? RealmId { get; set; }
     }
 
     internal class GlobalPlayerPage {

@@ -7,7 +7,6 @@ namespace ScoreSaber.Features.Players {
         public override void InstallBindings() {
             Container.BindInterfacesAndSelfTo<GamePlatformAdapter>().AsSingle();
             Container.Bind<GameSessionService>().AsSingle();
-            Container.Bind<PlayerProfileService>().AsSingle();
             Container.BindInterfacesAndSelfTo<LocalPlayerPanelSession>().AsSingle().NonLazy();
             Container.Bind<GlobalPlayerQueryService>().AsSingle();
             Container.Bind<PlayerPlaysService>().AsSingle();

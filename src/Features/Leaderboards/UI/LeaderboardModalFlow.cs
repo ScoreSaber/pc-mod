@@ -34,6 +34,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         private readonly LeaderboardMenu _leaderboardMenu;
         private readonly PlayerPlaysFilterModal _playerPlaysFilterModal;
         private readonly ScoreDetailView _scoreDetailView;
+        private readonly RealmSelection _realms;
 
         private ProfileDetailView _profileDetailView;
         private RealmSwitcher _realmSwitcher;
@@ -48,6 +49,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             ReplayQueryService replayQueryService,
             LocalPlayStore localPlayStore,
             GameSessionService gameSessionService,
+            RealmSelection realms,
             RemoteImageService remoteImageService,
             ScoreSaberUIMaterials materials,
             LeaderboardDeviceIconService deviceIcons,
@@ -68,6 +70,8 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             _playerPlaysFilterModal = playerPlaysFilterModal;
             _scoreDetailView = new ScoreDetailView(remoteImageService, materials, deviceIcons, apiClient, animator);
             _scoreDetailView.showProfile += ShowProfile;
+            _realms = realms;
+            _realms.Changed += HideDetails;
         }
 
         internal void Bind(ProfileDetailView profileDetailView, RealmSwitcher realmSwitcher, Transform modalParent) {
@@ -165,6 +169,11 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             _playerPlaysFilterModal.Show(_modalParent);
         }
 
+        private void HideDetails() {
+            _scoreDetailView.Hide(false);
+            _profileDetailView?.Hide(false);
+        }
+
         internal void CloseModals() {
             _scoreDetailView.Hide();
             _profileDetailView?.Hide(true);
@@ -196,6 +205,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         }
 
         public void Dispose() {
+            _realms.Changed -= HideDetails;
             if (_profileDetailView != null) {
                 _profileDetailView.ScoresSelected -= OnPlayerScoresSelected;
             }

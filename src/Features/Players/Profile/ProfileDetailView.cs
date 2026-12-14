@@ -1,12 +1,12 @@
-﻿using BeatSaberMarkupLanguage;
+using BeatSaberMarkupLanguage;
 using BeatSaberMarkupLanguage.Attributes;
 using BeatSaberMarkupLanguage.Components;
 using HMUI;
 using ScoreSaber.Core;
+using ScoreSaber.Core.Api;
 using ScoreSaber.Core.Presentation;
 using ScoreSaber.Features.Leaderboards.UI;
 using ScoreSaber.Features.Players.Domain;
-using ScoreSaber.Features.Players.Services;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -81,7 +81,7 @@ namespace ScoreSaber.Features.Players.Profile {
         private List<object> _badgeSlotHosts;
         private UnityEngine.Component[] _statCardRoots;
 
-        private PlayerProfileService _playerProfileService;
+        private IScoreSaberApiClient _apiClient;
         private ScoreSaberUIMaterials _materials;
         private RemoteImageService _remoteImageService;
         private LeaderboardDeviceIconService _deviceIcons;
@@ -99,9 +99,9 @@ namespace ScoreSaber.Features.Players.Profile {
         private string _crownImage;
 
         [Inject]
-        private void Construct(PlayerProfileService playerProfileService, ScoreSaberUIMaterials materials, RemoteImageService remoteImageService, LeaderboardDeviceIconService deviceIcons, UIAnimator animator) {
+        private void Construct(IScoreSaberApiClient apiClient, ScoreSaberUIMaterials materials, RemoteImageService remoteImageService, LeaderboardDeviceIconService deviceIcons, UIAnimator animator) {
             _animator = animator;
-            _playerProfileService = playerProfileService;
+            _apiClient = apiClient;
             _materials = materials;
             _remoteImageService = remoteImageService;
             _deviceIcons = deviceIcons;
@@ -191,7 +191,7 @@ namespace ScoreSaber.Features.Players.Profile {
             SetLoadingState(true);
 
             try {
-                PlayerProfile player = await _playerProfileService.GetPlayerProfileWithHistory(playerId, cancellationToken);
+                PlayerProfile player = await _apiClient.GetPlayerProfile(playerId, cancellationToken);
                 if (cancellationToken.IsCancellationRequested) {
                     return;
                 }
@@ -291,7 +291,7 @@ namespace ScoreSaber.Features.Players.Profile {
 
             _globalRankText.text = "#" + LeaderboardFormatting.Number(stats.Rank);
             _countryRankText.text = "#" + LeaderboardFormatting.Number(stats.CountryRank);
-            ApplyRanksClimbed(RanksClimbedThisWeek(player));
+            ApplyRanksClimbed(stats.RankChange);
 
             _deviceIcons.ShowHeadset(_headsetImage, stats.Device.HMD);
             _deviceIcons.ShowController(_leftControllerImage, stats.Device.ControllerLeft, stats.Device.HMD, true);
@@ -334,15 +334,6 @@ namespace ScoreSaber.Features.Players.Profile {
             } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
                 Plugin.Log.Warn($"Failed to load crown image {image}: {ex.Message}");
             }
-        }
-
-        private static int RanksClimbedThisWeek(PlayerProfile player) {
-            DateTimeOffset weekAgo = DateTimeOffset.UtcNow.AddDays(-7);
-            PlayerHistoryPoint then = player.GlobalHistory
-                .Where(point => point.CreatedAt <= weekAgo && point.Rank > 0)
-                .OrderByDescending(point => point.CreatedAt)
-                .FirstOrDefault();
-            return then == null || player.Stats.Rank == 0 ? 0 : then.Rank - player.Stats.Rank;
         }
 
         private void ApplyRanksClimbed(int ranksClimbed) {

@@ -8,6 +8,7 @@ namespace ScoreSaber.Core.Configuration {
         public bool pinDesktopReplayUI { get; set; } = false;
 
         public int fileVersion { get; set; }
+        public HashSet<string> ppv3Players { get; } = new HashSet<string>();
         public bool disableScoreSaber { get; set; }
         public bool showLocalPlayerRank { get; set; }
         [JsonProperty(ItemConverterType = typeof(StringEnumConverter))]

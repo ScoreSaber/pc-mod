@@ -333,7 +333,7 @@ namespace ScoreSaber.Features.Live.Ludus.Services {
         private async Task ResolvePlayerName(string playerId) {
             PlayerProfile player = null;
             try {
-                player = await _apiClient.GetPlayerProfile(playerId, false, null, CancellationToken.None).ConfigureAwait(false);
+                player = await _apiClient.GetPlayerProfile(playerId, CancellationToken.None, full: false).ConfigureAwait(false);
             } catch (Exception ex) {
                 Plugin.Log.Warn($"Failed to resolve live chat player {playerId}: {ex.Message}");
             }

@@ -1,4 +1,6 @@
+using ScoreSaber.Core.Api;
 using ScoreSaber.Features.Players.Domain;
+using ScoreSaber.Features.Realms;
 using ScoreSaber.Core;
 using System;
 using System.Threading;
@@ -14,7 +16,8 @@ namespace ScoreSaber.Features.Players.Services {
         internal event Action<string> RefreshFailed;
 
         private readonly GameSessionService _gameSessionService;
-        private readonly PlayerProfileService _playerProfileService;
+        private readonly IScoreSaberApiClient _apiClient;
+        private readonly RealmSelection _realms;
 
         private CancellationTokenSource _refreshLoopCancellation;
         private CancellationTokenSource _refreshCancellation;
@@ -22,9 +25,10 @@ namespace ScoreSaber.Features.Players.Services {
 
         internal LocalPlayerPanelState CurrentState { get; private set; } = LocalPlayerPanelState.Loading;
 
-        public LocalPlayerPanelSession(GameSessionService gameSessionService, PlayerProfileService playerProfileService) {
+        public LocalPlayerPanelSession(GameSessionService gameSessionService, IScoreSaberApiClient apiClient, RealmSelection realms) {
+            _realms = realms;
             _gameSessionService = gameSessionService;
-            _playerProfileService = playerProfileService;
+            _apiClient = apiClient;
         }
 
         public void Initialize() {
@@ -33,10 +37,13 @@ namespace ScoreSaber.Features.Players.Services {
             }
 
             _gameSessionService.LoginStatusChanged += GameSessionServiceLoginStatusChanged;
+            _realms.Changed += RealmChanged;
             if (_gameSessionService.Status == GameSessionService.LoginStatus.Success) {
                 StartRefreshLoop();
             }
         }
+
+        private void RealmChanged() => Refresh(_refreshLoopCancellation?.Token ?? CancellationToken.None, clearPlayer: true).RunTask();
 
         internal Task Refresh() {
             if (_disposed) {
@@ -87,7 +94,7 @@ namespace ScoreSaber.Features.Players.Services {
             }
         }
 
-        private async Task Refresh(CancellationToken cancellationToken) {
+        private async Task Refresh(CancellationToken cancellationToken, bool clearPlayer = false) {
             if (_disposed || cancellationToken.IsCancellationRequested) {
                 return;
             }
@@ -97,7 +104,7 @@ namespace ScoreSaber.Features.Players.Services {
             _refreshCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             CancellationToken refreshToken = _refreshCancellation.Token;
 
-            if (CurrentState.Player == null) {
+            if (clearPlayer || CurrentState.Player == null) {
                 Publish(LocalPlayerPanelState.Loading);
             }
 
@@ -130,7 +137,7 @@ namespace ScoreSaber.Features.Players.Services {
             }
 
             string playerId = _gameSessionService.LocalPlayerInfo.playerId;
-            return await _playerProfileService.GetPlayerProfile(playerId, cancellationToken);
+            return await _apiClient.GetPlayerProfile(playerId, cancellationToken);
         }
 
         private void Publish(LocalPlayerPanelState state) {
@@ -149,6 +156,7 @@ namespace ScoreSaber.Features.Players.Services {
 
             _disposed = true;
             _gameSessionService.LoginStatusChanged -= GameSessionServiceLoginStatusChanged;
+            _realms.Changed -= RealmChanged;
             _refreshLoopCancellation?.Cancel();
             _refreshLoopCancellation?.Dispose();
             _refreshLoopCancellation = null;

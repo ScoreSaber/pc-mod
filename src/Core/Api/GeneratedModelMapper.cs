@@ -189,17 +189,6 @@ namespace ScoreSaber.Core.Api {
             };
         }
 
-        internal static PlayerHistoryPoint ToDomain(GlobalPlayerHistoryEntry source) {
-            return new PlayerHistoryPoint {
-                Rank = ToInt(source.Rank),
-                TotalPP = source.TotalPP,
-                TotalScore = ToLong(source.TotalScore),
-                TotalRankedScore = ToLong(source.TotalRankedScore),
-                Estimated = source.Estimated,
-                CreatedAt = ParseOffset(source.CreatedAt)
-            };
-        }
-
         internal static PageMetadata ToDomain(LeaderboardScoresResponseMetadata source) =>
             MapPageMetadata(source.Page, source.ItemsPerPage, source.TotalItems, source.TotalPages);
 
@@ -211,21 +200,21 @@ namespace ScoreSaber.Core.Api {
 
         private static PlayerStats ToDomain(PlayerListResponseDataItemStats source) =>
             source == null ? new PlayerStats() : MapPlayerStats(
-                source.RealmId, source.RealmName, source.Rank, source.CountryRank, source.TotalPP,
+                source.RealmId, source.RealmName, source.Rank, source.CountryRank, source.RankChange, source.TotalPP,
                 source.TotalScore, source.TotalRankedScore, source.TotalPlayedLeaderboards, source.TotalPlayedRankedLeaderboards,
                 source.TotalSubmittedPlays, source.TotalReplayViews, source.AverageAccuracy, source.WeightedAverageAccuracy,
                 source.CompletionAccuracy, ToDomain(source.Device));
 
         private static PlayerStats ToDomain(PlayerProfileResponseStats source) =>
             source == null ? new PlayerStats() : MapPlayerStats(
-                source.RealmId, source.RealmName, source.Rank, source.CountryRank, source.TotalPP,
+                source.RealmId, source.RealmName, source.Rank, source.CountryRank, source.RankChange, source.TotalPP,
                 source.TotalScore, source.TotalRankedScore, source.TotalPlayedLeaderboards, source.TotalPlayedRankedLeaderboards,
                 source.TotalSubmittedPlays, source.TotalReplayViews, source.AverageAccuracy, source.WeightedAverageAccuracy,
                 source.CompletionAccuracy, ToDomain(source.Device));
 
         private static PlayerStats ToDomain(PlayerBasicProfileResponseStats source) =>
             source == null ? new PlayerStats() : MapPlayerStats(
-                source.RealmId, source.RealmName, source.Rank, source.CountryRank, source.TotalPP,
+                source.RealmId, source.RealmName, source.Rank, source.CountryRank, source.RankChange, source.TotalPP,
                 source.TotalScore, source.TotalRankedScore, source.TotalPlayedLeaderboards, source.TotalPlayedRankedLeaderboards,
                 source.TotalSubmittedPlays, source.TotalReplayViews, source.AverageAccuracy, source.WeightedAverageAccuracy,
                 source.CompletionAccuracy, ToDomain(source.Device));
@@ -383,6 +372,7 @@ namespace ScoreSaber.Core.Api {
             string realmName,
             double rank,
             double countryRank,
+            double? rankChange,
             double totalPP,
             string totalScore,
             string totalRankedScore,
@@ -399,6 +389,7 @@ namespace ScoreSaber.Core.Api {
                 RealmName = realmName ?? string.Empty,
                 Rank = ToInt(rank),
                 CountryRank = ToInt(countryRank),
+                RankChange = ToInt(rankChange ?? 0),
                 TotalPP = totalPP,
                 TotalScore = ToLong(totalScore),
                 TotalRankedScore = ToLong(totalRankedScore),

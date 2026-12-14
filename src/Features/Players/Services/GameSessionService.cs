@@ -2,6 +2,7 @@
 using ScoreSaber.Core.Platform;
 using ScoreSaber.Core.Api.UploadTrust;
 using ScoreSaber.Features.Players.Domain;
+using ScoreSaber.Features.Realms;
 using ScoreSaber.Core.Presentation;
 using ScoreSaber.Core;
 using System;
@@ -21,6 +22,7 @@ namespace ScoreSaber.Features.Players.Services {
         internal bool CanUseUploadProtocolV2 => _buildMetadata.IsOfficial || _buildMetadata.IsDevelopment;
         public event Action<LoginStatus, string> LoginStatusChanged;
         private readonly IScoreSaberApiClient _apiClient;
+        private readonly RealmSelection _realms;
         private readonly IPlatformUserProvider _platformUser;
         private readonly IPlatformAuthenticationProvider _platformAuthentication;
         private readonly IPlatformFriendsProvider _platformFriends;
@@ -36,10 +38,12 @@ namespace ScoreSaber.Features.Players.Services {
 
         public GameSessionService(
             IScoreSaberApiClient apiClient,
+            RealmSelection realms,
             IPlatformUserProvider platformUser,
             IPlatformAuthenticationProvider platformAuthentication,
             IPlatformFriendsProvider platformFriends) {
             _apiClient = apiClient;
+            _realms = realms;
             _platformUser = platformUser;
             _platformAuthentication = platformAuthentication;
             _platformFriends = platformFriends;
@@ -52,12 +56,23 @@ namespace ScoreSaber.Features.Players.Services {
         private void ChangeLoginStatus(LoginStatus loginStatus, string status, bool notify) {
             Status = loginStatus;
             StatusText = status;
+            if (loginStatus == LoginStatus.Error || loginStatus == LoginStatus.None) {
+                _realms.Revoke();
+            }
             if (notify) {
                 LoginStatusChanged?.Invoke(Status, StatusText);
             }
         }
 
         public void EnsureAuthenticated() => EnsureAuthenticated(false, CancellationToken.None).RunTask();
+
+        internal void RefreshRealms() {
+            if (_realms.Session == null) {
+                EnsureAuthenticated(true, CancellationToken.None).RunTask();
+            } else {
+                _realms.Refresh(_apiClient, GameSession).RunTask();
+            }
+        }
 
         internal Task<bool> EnsureAuthenticated(bool forceRefresh, CancellationToken cancellationToken) => EnsureAuthenticated(forceRefresh, cancellationToken, true);
 
@@ -109,7 +124,6 @@ namespace ScoreSaber.Features.Players.Services {
                 var authenticated = await AuthenticateWithScoreSaber(playerInfo);
 
                 if (authenticated) {
-                    LocalPlayerInfo = playerInfo;
                     string successText = PlayerPresentation.GetLoginSuccessText(LocalPlayerInfo.playerId);
                     if (updateLoginStatus) {
                         ChangeLoginStatus(LoginStatus.Success, successText, notifyStatus);
@@ -199,8 +213,10 @@ namespace ScoreSaber.Features.Players.Services {
                     }
 
                     GameSession = authResult.Session;
+                    LocalPlayerInfo = playerInfo;
                     LastAuthenticatedAtUtc = DateTime.UtcNow;
                     playerInfo.playerKey = authResult.Session.SessionKey;
+                    _realms.Refresh(_apiClient, GameSession).RunTask();
                     return true;
                 }
             } catch (OperationCanceledException) {

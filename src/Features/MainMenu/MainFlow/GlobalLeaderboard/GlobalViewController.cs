@@ -9,6 +9,7 @@ using ScoreSaber.Features.Leaderboards.UI;
 using ScoreSaber.Features.Players.Domain;
 using ScoreSaber.Features.Players.Profile;
 using ScoreSaber.Features.Players.Services;
+using ScoreSaber.Features.Realms;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -30,6 +31,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
 
         [UIComponent("profile-modal")]
         private readonly ProfileDetailView _profileDetailView = null;
+        [UIComponent("realm-switcher")]
+        private readonly RealmSwitcher _realmSwitcher = null;
         [UIComponent("faq-modal")]
         private readonly ModalView _faqModal = null;
         [UIComponent("search-keyboard")]
@@ -48,6 +51,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
         private DiContainer _container;
         private GlobalPlayerQueryService _globalPlayerQueryService;
         private GameSessionService _gameSessionService;
+        private RealmSelection _realms;
         private SettingsService _settings;
         private ScoreSaberUIMaterials _materials;
         private RemoteImageService _remoteImageService;
@@ -67,6 +71,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
             DiContainer container,
             GlobalPlayerQueryService globalPlayerQueryService,
             GameSessionService gameSessionService,
+            RealmSelection realms,
             SettingsService settings,
             ScoreSaberUIMaterials materials,
             RemoteImageService remoteImageService,
@@ -76,6 +81,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
             Animator = animator;
             _globalPlayerQueryService = globalPlayerQueryService;
             _gameSessionService = gameSessionService;
+            _realms = realms;
+            _realms.Changed += RealmChanged;
             _settings = settings;
             _materials = materials;
             _remoteImageService = remoteImageService;
@@ -112,12 +119,23 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
                 (row, ranked) => row.Bind(ranked.Player, ranked.Rank, ranked.Player.Id == _gameSessionService.LocalPlayerInfo?.playerId));
 
             _container.Inject(_profileDetailView);
+            _container.Inject(_realmSwitcher);
             _profileDetailView.ScoresSelected -= OnPlayerScoresSelected;
             _profileDetailView.ScoresSelected += OnPlayerScoresSelected;
             _pendingRefresh = false;
             ApplyScope();
             UpdateSearchUi();
             Refresh(RevealFromBelow).RunTask();
+        }
+
+        private void RealmChanged() {
+            Page = 1;
+            _profileDetailView?.Hide(false);
+            if (TableSource != null && isActivated) {
+                Refresh(RevealFromBelow).RunTask();
+            } else {
+                _pendingRefresh = true;
+            }
         }
 
         internal void Prepare(GlobalPlayerScope scope, int page = 1) {
@@ -194,6 +212,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
         protected override bool CanMove(int delta) => _scope != GlobalPlayerScope.AroundPlayer && base.CanMove(delta);
 
         protected override async Task<(IReadOnlyList<RankedPlayer> Items, int TotalPages)> FetchPage(CancellationToken cancellationToken) {
+            await _gameSessionService.EnsureAuthenticated(false, CancellationToken.None);
+            cancellationToken.ThrowIfCancellationRequested();
             GlobalPlayerPage page = await _globalPlayerQueryService.GetPlayerPage(_scope, Page, cancellationToken, _searchQuery);
             RankedPlayer[] items = page.Players
                 .Select((player, index) => new RankedPlayer(player, FormatRank(page, index, player.Stats.Rank)))
@@ -231,6 +251,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
         private void OnPlayerScoresSelected(string playerId) => PlayerScoresSelected?.Invoke(playerId);
 
         protected override void OnDestroy() {
+            _realms.Changed -= RealmChanged;
             if (_profileDetailView != null) {
                 _profileDetailView.ScoresSelected -= OnPlayerScoresSelected;
             }
