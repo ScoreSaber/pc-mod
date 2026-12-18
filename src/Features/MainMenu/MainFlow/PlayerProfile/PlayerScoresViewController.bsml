@@ -6,16 +6,16 @@
     <image id='prefix-image' ss-skew='true' active='false' preserve-aspect='true' hover-hint='' pref-width='3.6' pref-height='3.6' />
     <text id='name-text' text='~header-title' font-size='4.8' bold='true' italics='true' color='~foreground' align='CaplineLeft' word-wrapping='false' overflow-mode='Ellipsis' hover-hint='View profile' />
     <ss-pill active='~profile-loaded'>
-      <text text='~pp-text' font-size='2.6' bold='true' italics='true' color='~primary' align='Capline' word-wrapping='false' />
+      <text text='~pp-text' font-size='2.95' bold='true' italics='true' color='~primary' align='Capline' word-wrapping='false' />
     </ss-pill>
-    <text active='~profile-loaded' text='~rank-summary' font-size='2.4' italics='true' color='~muted' align='CaplineLeft' word-wrapping='false' />
-    <ss-button on-click='open-rankings' hover-hint='Global rankings' icon='#GlobalIcon' text='Rankings' pref-width='14.4' pref-height='4.6' />
+    <text active='~profile-loaded' text='~rank-summary' font-size='2.8' italics='true' color='~muted' align='CaplineLeft' word-wrapping='false' />
+    <ss-button on-click='open-rankings' hover-hint='Global rankings' icon='#GlobalIcon' text='Rankings' pref-width='15.6' pref-height='4.6' />
   </ss-row>
 
   <macro.ss-filter-bar segments-width='64' searchable='true' search-hint='Search scores' />
 
-  <ss-row pref-width='120' pref-height='2.2' child-align='MiddleCenter'>
-    <text text='~notice-text' font-size='2.3' color='~foreground' align='Capline' />
+  <ss-row pref-width='120' pref-height='2.5' child-align='MiddleCenter'>
+    <text text='~notice-text' font-size='2.7' color='~foreground' align='Capline' />
   </ss-row>
 
   <macro.ss-paged-list id='plays-list' visible-cells='6' cell-size='8.8' />
@@ -30,13 +30,13 @@
         <image id='download-cover' ss-skew='true' preserve-aspect='true' pref-width='12.5' pref-height='12.5' ss-shape='round-edge' />
         <ss-col pref-width='55.5' pref-height='15' child-control-width='false' child-align='MiddleLeft' spacing='0.6'>
           <text text='~download-title' font-size='3.8' bold='true' color='~foreground' align='Left' word-wrapping='true' size-delta-x='55.5' />
-          <text text='~download-subtitle' font-size='2.5' color='~muted' align='Left' word-wrapping='true' size-delta-x='55.5' />
-          <text text='~download-prompt' font-size='2.4' color='~foreground' align='Left' word-wrapping='true' size-delta-x='55.5' />
+          <text text='~download-subtitle' font-size='2.85' color='~muted' align='Left' word-wrapping='true' size-delta-x='55.5' />
+          <text text='~download-prompt' font-size='2.8' color='~foreground' align='Left' word-wrapping='true' size-delta-x='55.5' />
         </ss-col>
       </ss-row>
       <ss-row pref-width='70' pref-height='4' child-align='MiddleLeft' spacing='1.2'>
         <loading-indicator active='~download-in-progress' preserve-aspect='true' pref-width='3.4' pref-height='3.4' />
-        <text text='~download-status' font-size='2.4' color='~muted' align='CaplineLeft' word-wrapping='false' overflow-mode='Ellipsis' />
+        <text text='~download-status' font-size='2.75' color='~muted' align='CaplineLeft' word-wrapping='false' overflow-mode='Ellipsis' />
       </ss-row>
       <ss-row pref-width='70' pref-height='5.4' child-align='MiddleRight' spacing='1.4'>
         <ss-button on-click='cancel-download' text='Cancel' pref-width='15' pref-height='5' />

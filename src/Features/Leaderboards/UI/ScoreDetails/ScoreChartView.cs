@@ -12,10 +12,10 @@ using UnityEngine;
 namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
     internal sealed class ScoreChartView {
         private const int MaxPoints = 160;
-        private const float PlotLeft = -32.5f;
-        private const float PlotRight = 39.5f;
-        private const float PlotBottom = -4.7f;
-        private const float PlotTop = 7f;
+        private const float PlotLeft = -31.2f;
+        private const float PlotRight = 41.0f;
+        private const float PlotBottom = -4.6f;
+        private const float PlotTop = 7.2f;
         private const int GridLines = 3;
 
         private readonly LineChartGraphic _graphic;
@@ -35,13 +35,13 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             _valueLabels = new CurvedTextMeshPro[GridLines];
             for (int i = 0; i < GridLines; i++) {
                 float y = PlotBottom + plotHeight * i / (GridLines - 1);
-                _valueLabels[i] = UIElements.CreateNumber(root, "ValueLabel", new Vector2(PlotLeft - 4.2f, y), new Vector2(7.6f, 2.6f), 1.9f, TextAlignmentOptions.Right);
+                _valueLabels[i] = UIElements.CreateNumber(root, "ValueLabel", new Vector2(PlotLeft - 5.1f, y), new Vector2(9.2f, 3f), 2.4f, TextAlignmentOptions.Right);
                 _valueLabels[i].color = LeaderboardStyle.Muted;
             }
 
             _graphic = UIElements.CreateRect(root, "Line", plotCentre, new Vector2(plotWidth, plotHeight)).gameObject.AddComponent<LineChartGraphic>();
-            _startLabel = UIElements.CreateNumber(root, "Start", new Vector2(PlotLeft + 3.8f, PlotBottom - 2f), new Vector2(7.6f, 2.4f), 1.9f, TextAlignmentOptions.Left);
-            _endLabel = UIElements.CreateNumber(root, "End", new Vector2(PlotRight - 3.8f, PlotBottom - 2f), new Vector2(7.6f, 2.4f), 1.9f, TextAlignmentOptions.Right);
+            _startLabel = UIElements.CreateNumber(root, "Start", new Vector2(PlotLeft + 4.6f, PlotBottom - 2.3f), new Vector2(9.2f, 2.8f), 2.4f, TextAlignmentOptions.Left);
+            _endLabel = UIElements.CreateNumber(root, "End", new Vector2(PlotRight - 4.6f, PlotBottom - 2.3f), new Vector2(9.2f, 2.8f), 2.4f, TextAlignmentOptions.Right);
             _startLabel.color = LeaderboardStyle.Muted;
             _endLabel.color = LeaderboardStyle.Muted;
         }

@@ -1,57 +1,57 @@
 <bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
   <macro.ss-palette />
-  <ss-row pref-height='15' horizontal-fit='PreferredSize' anchor-pos-x='1.25' anchor-pos-y='-1.4' child-align='MiddleCenter' spacing='4'>
+  <ss-row id='panel-bar' pref-height='15' horizontal-fit='PreferredSize' anchor-pos-x='0.6' anchor-pos-y='0.2' child-align='MiddleCenter' spacing='4'>
     <stack pref-width='62' pref-height='15' flexible-width='0' flexible-height='0'>
       <ss-row id='player-root' active='~player-active' pref-width='62' pref-height='15' child-align='MiddleLeft' spacing='2.6'>
-        <ss-col pref-width='13' pref-height='15' child-align='MiddleCenter' spacing='0.5'>
-          <image id='avatar-image' ss-skew='true' ss-outline-color='~avatar-ring' preserve-aspect='true' pref-width='12' pref-height='12' />
-          <text active='~followers-active' text='~followers-text' font-size='1.6' italics='true' color='~muted' align='Center' />
+        <ss-col pref-width='13' pref-height='15' child-align='MiddleCenter'>
+          <image id='avatar-image' ss-skew='true' ss-outline-color='~avatar-ring' preserve-aspect='true' pref-width='11.2' pref-height='11.2' />
         </ss-col>
 
-        <ss-col pref-width='46.4' pref-height='15' child-align='MiddleLeft' spacing='1.4'>
+        <ss-col pref-width='46.4' pref-height='15' child-align='MiddleLeft' spacing='1.2'>
           <ss-row pref-width='46.4' pref-height='4.6' child-align='MiddleLeft' spacing='1'>
             <image id='country-image' ss-skew='true' preserve-aspect='true' pref-width='3.4' pref-height='3.4' />
             <clickable-text id='player-name' text='~player-name-text' on-click='clicked-profile' hover-hint='View profile' font-size='3.8' bold='true' italics='true' highlight-color='~primary' align='CaplineLeft' word-wrapping='false' overflow-mode='Overflow' />
             <ss-pill>
-              <clickable-text text='~pp-text' on-click='clicked-profile' hover-hint='Performance points' font-size='2.8' bold='true' italics='true' default-color='~primary' highlight-color='~primary-hover' align='Capline' />
+              <clickable-text text='~pp-text' on-click='clicked-profile' hover-hint='Performance points' font-size='3.1' bold='true' italics='true' default-color='~primary' highlight-color='~primary-hover' align='Capline' />
             </ss-pill>
           </ss-row>
 
-          <ss-row pref-width='46.4' pref-height='6' child-align='MiddleLeft' spacing='1.2'>
-            <stack active='~ranks-active' pref-width='11.4' pref-height='6' flexible-width='0' flexible-height='0'>
-              <clickable-image id='global-rank-card' ss-shape='rank-card' default-color='~primary' highlight-color='~primary-hover' on-click='clicked-global-rank' hover-hint='Global ranking around you' pref-width='11.4' pref-height='6' />
-              <ss-row id='global-rank-content' pref-width='11.4' pref-height='6' child-align='MiddleLeft' spacing='0.7' pad-left='1'>
-                <image src='#GlobalIcon' ss-skew='true' image-color='~muted' preserve-aspect='true' pref-width='2' pref-height='2' />
-                <ss-col pref-width='7.4' pref-height='5' child-align='MiddleLeft' spacing='0.1'>
-                  <text text='~global-rank-text' color='~primary' bold='true' italics='true' font-size='2.5' align='Left' word-wrapping='false' overflow-mode='Overflow' />
-                  <text text='GLOBAL' color='~muted' italics='true' font-size='1.4' align='Left' />
+          <ss-row pref-height='6.4' horizontal-fit='PreferredSize' child-align='MiddleLeft' spacing='1.6'>
+            <ss-row id='global-rank-root' active='~ranks-active' pref-height='6.4' horizontal-fit='PreferredSize' child-align='MiddleLeft'>
+              <clickable-image id='global-rank-card' ss-shape='rank-card' default-color='~primary' highlight-color='~primary-hover' on-click='clicked-global-rank' hover-hint='Global ranking around you' />
+              <ss-row id='global-rank-content' pref-height='6.4' horizontal-fit='PreferredSize' child-align='MiddleLeft' spacing='1.4' pad-left='2' pad-right='2'>
+                <image src='#GlobalIcon' ss-skew='true' image-color='~muted' preserve-aspect='true' pref-width='2.3' pref-height='2.3' />
+                <ss-col pref-height='5.4' horizontal-fit='PreferredSize' child-align='MiddleLeft' spacing='0.15'>
+                  <ss-row pref-height='3.2' horizontal-fit='PreferredSize' child-align='MiddleLeft' spacing='0.65'>
+                    <text text='~global-rank-text' color='~primary' bold='true' italics='true' font-size='2.9' align='CaplineLeft' word-wrapping='false' overflow-mode='Overflow' />
+                    <ss-row id='global-rank-change' active='false' pref-height='3.2' horizontal-fit='PreferredSize' child-align='MiddleLeft' spacing='0.3'>
+                      <image id='global-rank-change-icon' ss-skew='true' preserve-aspect='true' pref-width='1.55' pref-height='1.55' />
+                      <text id='global-rank-change-text' text='' bold='true' italics='true' font-size='2.55' align='CaplineLeft' word-wrapping='false' overflow-mode='Overflow' />
+                    </ss-row>
+                  </ss-row>
+                  <text text='GLOBAL' color='~muted' italics='true' font-size='1.75' align='Left' word-wrapping='false' overflow-mode='Overflow' />
                 </ss-col>
               </ss-row>
-            </stack>
-            <stack active='~ranks-active' pref-width='9.8' pref-height='6' flexible-width='0' flexible-height='0'>
-              <clickable-image id='country-rank-card' ss-shape='rank-card' default-color='~primary' highlight-color='~primary-hover' on-click='clicked-country-rank' hover-hint='Country ranking around you' pref-width='9.8' pref-height='6' />
-              <ss-row id='country-rank-content' pref-width='9.8' pref-height='6' child-align='MiddleLeft' spacing='0.7' pad-left='1'>
-                <image id='country-rank-image' ss-skew='true' preserve-aspect='true' pref-width='2.4' pref-height='2.4' />
-                <ss-col pref-width='5.4' pref-height='5' child-align='MiddleLeft' spacing='0.1'>
-                  <text text='~country-rank-text' color='~primary' bold='true' italics='true' font-size='2.5' align='Left' word-wrapping='false' overflow-mode='Overflow' />
-                  <text text='COUNTRY' color='~muted' italics='true' font-size='1.35' align='Left' />
+            </ss-row>
+
+            <ss-row id='country-rank-root' active='~ranks-active' pref-height='6.4' horizontal-fit='PreferredSize' child-align='MiddleLeft'>
+              <clickable-image id='country-rank-card' ss-shape='rank-card' default-color='~primary' highlight-color='~primary-hover' on-click='clicked-country-rank' hover-hint='Country ranking around you' />
+              <ss-row id='country-rank-content' pref-height='6.4' horizontal-fit='PreferredSize' child-align='MiddleLeft' spacing='1.4' pad-left='2' pad-right='2'>
+                <image id='country-rank-image' ss-skew='true' preserve-aspect='true' pref-width='2.6' pref-height='2.6' />
+                <ss-col pref-height='5.4' horizontal-fit='PreferredSize' child-align='MiddleLeft' spacing='0.15'>
+                  <text text='~country-rank-text' color='~primary' bold='true' italics='true' font-size='2.9' align='CaplineLeft' word-wrapping='false' overflow-mode='Overflow' />
+                  <text text='COUNTRY' color='~muted' italics='true' font-size='1.75' align='Left' word-wrapping='false' overflow-mode='Overflow' />
                 </ss-col>
               </ss-row>
-            </stack>
+            </ss-row>
+
             <ss-col active='~devices-active' pref-width='9' pref-height='6' child-align='MiddleCenter' spacing='0.3'>
               <image id='headset-image' ss-skew='true' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='4.8' pref-height='2.4' />
-              <ss-row pref-width='9' pref-height='2.2' child-align='MiddleCenter' spacing='1.4'>
+              <ss-row pref-width='9' pref-height='2.2' child-align='MiddleCenter' spacing='1.4' pad-right='1'>
                 <image id='left-controller-image' ss-skew='true' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3' pref-height='2.2' />
                 <image id='right-controller-image' ss-skew='true' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3' pref-height='2.2' />
               </ss-row>
             </ss-col>
-          </ss-row>
-
-          <ss-row active='~badges-active' pref-width='46.4' pref-height='2.8' child-align='MiddleLeft' spacing='0.8'>
-            <image id='badge-one' ss-skew='true' preserve-aspect='true' hover-hint='' pref-width='8.6' pref-height='2.8' />
-            <image id='badge-two' ss-skew='true' preserve-aspect='true' hover-hint='' pref-width='8.6' pref-height='2.8' />
-            <image id='badge-three' ss-skew='true' preserve-aspect='true' hover-hint='' pref-width='8.6' pref-height='2.8' />
-            <image id='badge-four' ss-skew='true' preserve-aspect='true' hover-hint='' pref-width='8.6' pref-height='2.8' />
           </ss-row>
         </ss-col>
       </ss-row>
@@ -71,25 +71,30 @@
         </ss-row>
 
         <ss-col active='~message-active' pref-width='62' pref-height='15' child-control-width='false' child-align='MiddleCenter'>
-          <text text='~message-text' color='~muted' font-size='3' align='Center' word-wrapping='true' size-delta-x='58' />
+          <text text='~message-text' color='~muted' font-size='3.2' align='Center' word-wrapping='true' size-delta-x='58' />
         </ss-col>
       </stack>
     </stack>
 
-    <ss-col pref-width='21' pref-height='15' child-align='MiddleRight' pad-top='2'>
-      <ss-button id='menu-button' on-click='clicked-menu' hover-hint='Menu' icon='ScoreSaber.Resources.icons.menu.png' icon-size='3.4' pref-width='6.4' pref-height='6.4' />
+    <ss-col pref-width='19.5' pref-height='15' child-align='MiddleRight' pad-right='4'>
+      <stack pref-width='6.4' pref-height='6.4' flexible-width='0' flexible-height='0'>
+        <clickable-image id='menu-button' on-click='clicked-menu' hover-hint='Menu' pref-width='6.4' pref-height='6.4' />
+        <ss-row id='menu-button-content' pref-width='6.4' pref-height='6.4' child-align='MiddleCenter'>
+          <image id='menu-button-icon' src='ScoreSaber.Resources.icons.menu.png' ss-skew='true' preserve-aspect='true' image-color='#DCE6F2E0' pref-width='2.6' pref-height='2.6' />
+        </ss-row>
+      </stack>
     </ss-col>
   </ss-row>
 
-  <ss-row id='prompt-root' active='~prompt-active' pref-height='5' horizontal-fit='PreferredSize' anchor-pos-x='1.25' anchor-pos-y='9.5' bg='round-rect-panel' bg-color='~overlay' child-align='MiddleCenter' spacing='0.8' pad-left='2' pad-right='2'>
-    <text text='~prompt-text' font-size='2.6' align='Center' word-wrapping='false' />
+  <ss-row id='prompt-root' active='~prompt-active' pref-height='5' horizontal-fit='PreferredSize' anchor-pos-x='0.6' anchor-pos-y='11.2' bg='round-rect-panel' bg-color='~overlay' child-align='MiddleCenter' spacing='0.8' pad-left='2' pad-right='2'>
+    <text text='~prompt-text' font-size='2.9' align='Center' word-wrapping='false' />
     <ss-col active='~prompt-loader-active' pref-width='4' pref-height='4' child-align='MiddleCenter'>
       <loading-indicator preserve-aspect='true' pref-width='3.5' pref-height='3.5' />
     </ss-col>
   </ss-row>
 
-  <ss-row id='update-root' active='~update-active' pref-height='5.2' horizontal-fit='PreferredSize' anchor-pos-x='1.25' anchor-pos-y='9.5' child-align='MiddleCenter' spacing='1.4' pad-left='2' pad-right='1'>
-    <text text='~update-text' color='~foreground' font-size='2.4' align='Center' word-wrapping='false' />
+  <ss-row id='update-root' active='~update-active' pref-height='5.2' horizontal-fit='PreferredSize' anchor-pos-x='0.6' anchor-pos-y='11.2' child-align='MiddleCenter' spacing='1.4' pad-left='2' pad-right='1'>
+    <text text='~update-text' color='~foreground' font-size='2.8' align='Center' word-wrapping='false' />
     <ss-button id='update-dismiss-button' on-click='dismiss-update' hover-hint='Dismiss' icon='ScoreSaber.Resources.icons.close.png' icon-size='1.7' radius='1.7' pref-width='3.4' pref-height='3.4' />
   </ss-row>
 </bg>

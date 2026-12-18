@@ -1,19 +1,27 @@
+using BeatSaberMarkupLanguage;
 using HMUI;
+using IPA.Utilities;
 using ScoreSaber.Core;
 using ScoreSaber.Core.Configuration;
 using ScoreSaber.Core.Gameplay;
 using ScoreSaber.Core.Presentation;
 using ScoreSaber.Features.Leaderboards.Domain;
+using ScoreSaber.Features.Leaderboards.UI.ScoreDetails;
 using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace ScoreSaber.Features.Leaderboards.UI {
     internal sealed class LeaderboardScoreRowView : RecycledRowView, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler {
-        private const float ChipHeight = 4.4f;
-        private const float ChipFontSize = 2.9f;
-        private const float ChipGap = 1f;
+        private static readonly FieldAccessor<ImageView, ImageView.GradientDirection>.Accessor ImageGradientDirection =
+            FieldAccessor<ImageView, ImageView.GradientDirection>.GetAccessor("_gradientDirection");
+
+        private const float ChipHeight = 4.8f;
+        private const float ChipFontSize = 3.25f;
+        private const float SecondaryChipFontSize = 2.95f;
+        private const float ChipGap = 1.5f;
         private const float RankRight = -36.2f;
         private const float ContentRight = 42.6f;
         private const float FlagSize = 3.2f;
@@ -30,6 +38,8 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         private ImageView _headsetImage;
         private ImageView _leftControllerImage;
         private ImageView _rightControllerImage;
+        private StatChip _modifiersChip;
+        private StatChip _ageChip;
         private StatChip _scoreChip;
         private StatChip _accuracyChip;
         private StatChip _ppChip;
@@ -41,6 +51,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         private Action<string> _playerSelected;
         private ScoreMap _score;
         private bool _highlighted;
+        private Color _restingBackgroundColor = Color.clear;
 
         internal void Initialize(
             SettingsService settings,
@@ -49,7 +60,8 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             LeaderboardDeviceIconService deviceIcons,
             Action<ScoreMap> selected,
             Action<string> playerSelected,
-            UIAnimator animator) {
+            UIAnimator animator,
+            Image separatorTemplate = null) {
 
             _settings = settings;
             _deviceIcons = deviceIcons;
@@ -59,8 +71,8 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             RectTransform root = InitializeContent(animator);
             InitializeHoverBackground(materials, 0.9f);
 
-            _separator = UIElements.CreateImage(root, "Separator", new Vector2(0f, -3.2f), new Vector2(85.5f, 0.15f));
-            _separator.color = LeaderboardStyle.WithAlpha(Color.white, 0.08f);
+            _separator = UIElements.CreateImage(root, "Separator", new Vector2(0f, -3.25f), new Vector2(86f, 0.15f));
+            ApplySeparatorStyle(_separator, separatorTemplate);
 
             _rankText = UIElements.CreateNumber(root, "Rank", new Vector2(RankRight - 4.2f, 0f), new Vector2(8.4f, 5.8f), 3.4f, TextAlignmentOptions.Right);
             _rankText.fontStyle = FontStyles.Bold | FontStyles.Italic;
@@ -88,18 +100,25 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             _leftControllerImage = UIElements.CreateDeviceImage(root, "LeftController", new Vector2(2.6f, 2f));
             _rightControllerImage = UIElements.CreateDeviceImage(root, "RightController", new Vector2(2.6f, 2f));
 
-            _scoreChip = new StatChip(root, "Score", ChipHeight, ChipFontSize, 9.4f, TextAlignmentOptions.Right);
-            _accuracyChip = new StatChip(root, "Accuracy", ChipHeight, ChipFontSize, 7.4f, TextAlignmentOptions.Right);
-            _ppChip = new StatChip(root, "PP", ChipHeight, ChipFontSize, 9.4f, TextAlignmentOptions.Right);
-            _comboChip = new StatChip(root, "Combo", ChipHeight, ChipFontSize, 4.4f, TextAlignmentOptions.Center);
+            _modifiersChip = new StatChip(root, "Modifiers", ChipHeight, SecondaryChipFontSize, alignment: TextAlignmentOptions.Center, maxWidth: 10.8f);
+            _ageChip = new StatChip(root, "ScoreAge", ChipHeight, SecondaryChipFontSize, 4.6f, TextAlignmentOptions.Left);
+            _scoreChip = new StatChip(root, "Score", ChipHeight, ChipFontSize, 10.6f, TextAlignmentOptions.Right);
+            _accuracyChip = new StatChip(root, "Accuracy", ChipHeight, ChipFontSize, 8.6f, TextAlignmentOptions.Right);
+            _ppChip = new StatChip(root, "PP", ChipHeight, ChipFontSize, 10.0f, TextAlignmentOptions.Right);
+            _comboChip = new StatChip(root, "Combo", ChipHeight, ChipFontSize, 4.6f, TextAlignmentOptions.Center);
         }
 
-        internal void Bind(ScoreMap score, bool ranked, bool highlighted, bool showSeparator = true, int? rankOverride = null) {
+        internal void Bind(ScoreMap score, bool ranked, bool highlighted, bool showSeparator = true, int? rankOverride = null, bool showBackground = false) {
             LeaderboardScore value = score.Score;
             Settings settings = _settings.Current;
             _score = score;
             _highlighted = highlighted;
-            ResetBackground(Color.clear);
+            _restingBackgroundColor = highlighted
+                ? LeaderboardStyle.WithAlpha(LeaderboardStyle.Primary, 0.1f)
+                : showBackground
+                    ? LeaderboardStyle.Surface
+                    : Color.clear;
+            ResetBackground(_restingBackgroundColor);
             _separator.gameObject.SetActive(showSeparator);
             _nameText.fontStyle = FontStyles.Italic;
             _nameText.raycastTarget = !string.IsNullOrEmpty(value.Player?.Id);
@@ -120,6 +139,18 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             _flagBinding.Load(showFlag ? ScoreSaberEndpoints.Flag(value.Player?.Country) : null);
             _avatarBinding.Load(showAvatar ? value.Player?.Avatar : null);
             _deviceIcons.ShowDevices(_headsetImage, _leftControllerImage, _rightControllerImage, value, showDevices);
+
+            bool hasModifiers = settings.Shows(LeaderboardElement.Modifiers) && value.Mods != null && value.Mods.Count > 0;
+            _modifiersChip.SetActive(hasModifiers);
+            if (hasModifiers) {
+                _modifiersChip.Set(string.Join(",", value.Mods), LeaderboardStyle.Qualified);
+            }
+
+            bool hasAge = settings.Shows(LeaderboardElement.ScoreAge);
+            _ageChip.SetActive(hasAge);
+            if (hasAge) {
+                _ageChip.Set(ScoreAgeFormatter.FormatCompactAge(value.CreatedAt), LeaderboardStyle.Muted);
+            }
 
             bool hasScore = settings.Shows(LeaderboardElement.Score);
             _scoreChip.SetActive(hasScore);
@@ -152,7 +183,36 @@ namespace ScoreSaber.Features.Leaderboards.UI {
                 }
             }
 
-            LayOut(showFlag, showAvatar, showDevices, hasScore, hasAccuracy, hasPP, hasCombo);
+            LayOut(showFlag, showAvatar, showDevices, hasModifiers, hasAge, hasScore, hasAccuracy, hasPP, hasCombo);
+        }
+
+        private static void ApplySeparatorStyle(ImageView target, Image template) {
+            if (template != null) {
+                target.sprite = template.sprite != null ? template.sprite : Utilities.ImageResources.WhitePixel;
+                target.material = template.material != null ? template.material : Utilities.ImageResources.NoGlowMat;
+                target.type = template.type;
+                target.pixelsPerUnitMultiplier = template.pixelsPerUnitMultiplier;
+                target.fillCenter = template.fillCenter;
+                target.color = template.color;
+                if (template is ImageView templateView) {
+                    target.gradient = templateView.gradient;
+                    target.color0 = templateView.color0;
+                    target.color1 = templateView.color1;
+                    ImageGradientDirection(ref target) = ImageGradientDirection(ref templateView);
+                }
+
+                float height = template.rectTransform != null ? template.rectTransform.rect.height : 0f;
+                if (height <= 0f && template.rectTransform != null) {
+                    height = template.rectTransform.sizeDelta.y;
+                }
+                if (height > 0.05f && height <= 1.5f) {
+                    target.rectTransform.sizeDelta = new Vector2(target.rectTransform.sizeDelta.x, height);
+                }
+                target.SetVerticesDirty();
+            } else {
+                target.sprite = Utilities.ImageResources.WhitePixel;
+                target.color = LeaderboardStyle.WithAlpha(Color.white, 0.10f);
+            }
         }
 
         private static string FormatNameWithOutcome(string playerName, LeaderboardScore value) {
@@ -177,7 +237,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             return string.IsNullOrEmpty(playerName) ? suffix : $"{playerName}  {suffix}";
         }
 
-        private void LayOut(bool showFlag, bool showAvatar, bool showDevices, bool hasScore, bool hasAccuracy, bool hasPP, bool hasCombo) {
+        private void LayOut(bool showFlag, bool showAvatar, bool showDevices, bool hasModifiers, bool hasAge, bool hasScore, bool hasAccuracy, bool hasPP, bool hasCombo) {
             float x = RankRight;
             if (showAvatar) {
                 x += 1.2f;
@@ -193,10 +253,12 @@ namespace ScoreSaber.Features.Leaderboards.UI {
 
             float nameLeft = x + 1.1f;
             float chipsLeft = ContentRight;
+            PlaceChip(_ageChip, hasAge, ref chipsLeft);
             PlaceChip(_comboChip, hasCombo, ref chipsLeft);
             PlaceChip(_ppChip, hasPP, ref chipsLeft);
             PlaceChip(_accuracyChip, hasAccuracy, ref chipsLeft);
             PlaceChip(_scoreChip, hasScore, ref chipsLeft);
+            PlaceChip(_modifiersChip, hasModifiers, ref chipsLeft);
 
             float rowWidth = showDevices ? LeaderboardDeviceIconService.MeasureRow(_headsetImage, _leftControllerImage, _rightControllerImage, DeviceSpacing) : 0f;
             float devicesWidth = rowWidth > 0f ? DeviceGap + rowWidth : 0f;
@@ -223,6 +285,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
 
         public override void Clear() {
             base.Clear();
+            _restingBackgroundColor = Color.clear;
             ResetBackground(Color.clear);
             _nameText.fontStyle = FontStyles.Italic;
             _score = null;
@@ -256,7 +319,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
 
         public void OnPointerExit(PointerEventData eventData) {
             if (_score != null) {
-                Animator.FadeColor(Background, LeaderboardStyle.WithAlpha(Background.color, 0f), UIAnimator.Standard);
+                Animator.FadeColor(Background, _restingBackgroundColor, UIAnimator.Standard);
             }
         }
 

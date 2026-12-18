@@ -1,5 +1,6 @@
 ﻿using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -11,8 +12,10 @@ namespace ScoreSaber.Core.Configuration {
         public HashSet<string> ppv3Players { get; } = new HashSet<string>();
         public bool disableScoreSaber { get; set; }
         public bool showLocalPlayerRank { get; set; }
-        [JsonProperty(ItemConverterType = typeof(StringEnumConverter))]
+        [JsonConverter(typeof(LeaderboardElementSetConverter))]
         public HashSet<LeaderboardElement> hiddenLeaderboardElements { get; set; }
+        [JsonConverter(typeof(StringEnumConverter))]
+        public PersonalBestRowMode personalBestRowMode { get; set; } = PersonalBestRowMode.Always;
         private bool? _legacyShowScorePP;
         [JsonProperty("showScorePP")]
         private bool? legacyShowScorePP { set => _legacyShowScorePP = value; }
@@ -59,6 +62,7 @@ namespace ScoreSaber.Core.Configuration {
             disableScoreSaber = false;
             showLocalPlayerRank = true;
             hiddenLeaderboardElements = DefaultHiddenLeaderboardElements();
+            personalBestRowMode = PersonalBestRowMode.Always;
             showStatusText = true;
             dismissedUpdateVersion = null;
             saveLocalReplays = true;
@@ -102,6 +106,7 @@ namespace ScoreSaber.Core.Configuration {
             bool migrated = false;
             if (hiddenLeaderboardElements == null) {
                 hiddenLeaderboardElements = DefaultHiddenLeaderboardElements();
+                personalBestRowMode = PersonalBestRowMode.Always;
                 if (_legacyShowScorePP == false) {
                     hiddenLeaderboardElements.Add(LeaderboardElement.PP);
                 }
@@ -120,7 +125,11 @@ namespace ScoreSaber.Core.Configuration {
         internal bool Shows(LeaderboardElement element) => !hiddenLeaderboardElements.Contains(element);
 
         private static HashSet<LeaderboardElement> DefaultHiddenLeaderboardElements() =>
-            new HashSet<LeaderboardElement> { LeaderboardElement.Score, LeaderboardElement.ProfileFollowers, LeaderboardElement.ProfileBadges };
+            new HashSet<LeaderboardElement> {
+                LeaderboardElement.Score,
+                LeaderboardElement.Modifiers,
+                LeaderboardElement.ScoreAge
+            };
 
         public void SetDefaultSpectatorPositions() {
 
@@ -164,6 +173,12 @@ namespace ScoreSaber.Core.Configuration {
         }
     }
 
+    internal enum PersonalBestRowMode {
+        Always,
+        HideWhenListed,
+        Hidden
+    }
+
     internal enum LeaderboardElement {
         Flags,
         Avatars,
@@ -173,10 +188,44 @@ namespace ScoreSaber.Core.Configuration {
         Combo,
         PersonalBest,
         StatusChip,
-        ProfileFollowers,
         ProfileRanks,
         ProfileDevices,
-        ProfileBadges,
-        Score
+        Score,
+        Modifiers,
+        ScoreAge
+    }
+
+    internal sealed class LeaderboardElementSetConverter : JsonConverter<HashSet<LeaderboardElement>> {
+        public override HashSet<LeaderboardElement> ReadJson(JsonReader reader, Type objectType, HashSet<LeaderboardElement> existingValue, bool hasExistingValue, JsonSerializer serializer) {
+            if (reader.TokenType == JsonToken.Null) {
+                return null;
+            }
+
+            var result = new HashSet<LeaderboardElement>();
+            if (reader.TokenType == JsonToken.StartArray) {
+                while (reader.Read() && reader.TokenType != JsonToken.EndArray) {
+                    if (reader.TokenType == JsonToken.String && Enum.TryParse((string)reader.Value, ignoreCase: true, out LeaderboardElement element)) {
+                        result.Add(element);
+                    } else if (reader.TokenType == JsonToken.Integer) {
+                        int raw = Convert.ToInt32(reader.Value);
+                        if (Enum.IsDefined(typeof(LeaderboardElement), raw)) {
+                            result.Add((LeaderboardElement)raw);
+                        }
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        public override void WriteJson(JsonWriter writer, HashSet<LeaderboardElement> value, JsonSerializer serializer) {
+            writer.WriteStartArray();
+            if (value != null) {
+                foreach (LeaderboardElement element in value) {
+                    writer.WriteValue(element.ToString());
+                }
+            }
+            writer.WriteEndArray();
+        }
     }
 }

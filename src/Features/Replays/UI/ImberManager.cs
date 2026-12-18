@@ -47,10 +47,10 @@ namespace ScoreSaber.Features.Replays.UI {
         }
 
         private void SwapHand() {
-            bool leftHanded = !_settings.Current.leftHandedReplayUI;
-            _settings.Current.leftHandedReplayUI = leftHanded;
+            XRNode nextHand = _imberUIPositionController.TrackingHand == XRNode.LeftHand ? XRNode.RightHand : XRNode.LeftHand;
+            _settings.Current.leftHandedReplayUI = nextHand == XRNode.RightHand;
             _settings.Save();
-            _imberUIPositionController.UpdateTrackingHand(leftHanded ? XRNode.RightHand : XRNode.LeftHand);
+            _imberUIPositionController.UpdateTrackingHand(nextHand);
         }
 
         private void ChooseView(string view) {
@@ -95,7 +95,7 @@ namespace ScoreSaber.Features.Replays.UI {
             ((RectTransform)canvas.transform).sizeDelta = new Vector2(100f, 50f);
             CurvedCanvasSettings curvedCanvasSettings = _watermark.AddComponent<CurvedCanvasSettings>();
             curvedCanvasSettings.SetRadius(0f);
-            CurvedTextMeshPro text = CurvedTextFactory.Create((RectTransform)canvas.transform, "Double click the trigger to open the replay controls", new Vector2(0f, 0f));
+            CurvedTextMeshPro text = CurvedTextFactory.Create((RectTransform)canvas.transform, "Double click either trigger to open the replay controls", new Vector2(0f, 0f));
             text.alignment = TMPro.TextAlignmentOptions.Center;
             text.color = new Color(0.95f, 0.95f, 0.95f);
         }

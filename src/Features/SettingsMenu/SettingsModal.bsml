@@ -1,9 +1,9 @@
 <bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
 	<macro.ss-palette />
-	<modal id='settings-modal' size-delta-x='108' size-delta-y='74'>
+	<modal id='settings-modal' size-delta-x='108' size-delta-y='76'>
 		<bg>
 			<tab-selector tab-tag='tabs'/>
-			<horizontal preferred-width='100' preferred-height='58' pad-top='8'>
+			<horizontal preferred-width='100' preferred-height='60' pad-top='7'>
 				<tab tab-name='Leaderboard' tags='tabs'>
 					<modifier-container child-expand-width='true' horizontal-fit='PreferredSize'>
 						<toggle-setting text='Show Local Player Rank' value='showLocalPlayerRank' apply-on-change='true' />
@@ -14,17 +14,23 @@
 				</tab>
 				<tab tab-name='Display' tags='tabs'>
 					<ss-row pref-width='100' child-align='UpperCenter' spacing='4'>
-						<vertical pref-width='46' child-expand-height='false' child-align='UpperCenter' spacing='0.5'>
-							<text text='Score rows' font-size='3.2' color='~muted' align='Left' />
+						<vertical pref-width='46' child-expand-height='false' child-align='UpperCenter' spacing='0'>
+							<text text='Score rows' font-size='3.5' color='~muted' align='Left' />
 							<macro.for-each hosts='row-element-toggles'>
-								<toggle-setting text='~label' value='shown' apply-on-change='true' />
+								<toggle-setting text='~label' value='shown' apply-on-change='true' preferred-height='5.4' />
 							</macro.for-each>
 						</vertical>
-						<vertical pref-width='46' child-expand-height='false' child-align='UpperCenter' spacing='0.5'>
-							<text text='Header' font-size='3.2' color='~muted' align='Left' />
+						<vertical pref-width='46' child-expand-height='false' child-align='UpperCenter' spacing='0'>
+							<text text='Header' font-size='3.5' color='~muted' align='Left' />
 							<macro.for-each hosts='header-element-toggles'>
-								<toggle-setting text='~label' value='shown' apply-on-change='true' />
+								<toggle-setting text='~label' value='shown' apply-on-change='true' preferred-height='5.4' />
 							</macro.for-each>
+							<vertical pref-width='46' pref-height='2' />
+							<ss-col pref-width='46' child-align='UpperLeft' spacing='1.2'>
+								<text text='Your score row' font-size='3.5' color='~muted' align='Left' />
+								<text-segments id='personal-best-mode-segments' select-cell='personal-best-mode-selected' pref-width='46' pref-height='5' flexible-width='0' flexible-height='0' />
+								<text text='~personalBestModeDescription' font-size='2.6' color='~muted' align='Left' word-wrapping='true' ss-pref-width='46' />
+							</ss-col>
 						</vertical>
 					</ss-row>
 				</tab>
@@ -58,7 +64,7 @@
 				</tab>
 			</horizontal>
 			<ss-row anchor-min-x='0.5' anchor-max-x='0.5' anchor-min-y='0' anchor-max-y='0' anchor-pos-y='5' size-delta-x='100' size-delta-y='6' child-align='MiddleRight'>
-				<ss-button on-click='close' text='Done' font-size='2.6' pref-width='14' pref-height='5' />
+				<ss-button on-click='close' text='Done' font-size='2.9' pref-width='14' pref-height='5' />
 			</ss-row>
 		</bg>
 	</modal>

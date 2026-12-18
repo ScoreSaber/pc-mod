@@ -35,8 +35,12 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         internal static readonly Color Negative = Hex("#EF4444");
         internal static readonly Color Quit = Hex("#F59E0B");
         internal static readonly Color Restart = Hex("#0EA5E9");
+        internal static readonly Color Ranked = Hex("#10B981");
+        internal static readonly Color RankedText = Hex("#4CE8A8");
         internal static readonly Color Qualified = Hex("#3EACE3");
+        internal static readonly Color QualifiedText = Hex("#7DD3FC");
         internal static readonly Color Loved = Hex("#8F48DB");
+        internal static readonly Color LovedText = Hex("#C4B5FD");
         internal static readonly Color LeftHand = Hex("#EF4444");
         internal static readonly Color RightHand = Hex("#3B82F6");
         internal static readonly Color PrimaryHover = Hex("#FFE666");
@@ -119,7 +123,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
 
         internal static string PP(double value) => value.ToString("N2", CultureInfo.InvariantCulture) + "pp";
 
-        internal static string PPPill(double value) => value.ToString("N2", CultureInfo.InvariantCulture) + "<size=62%><alpha=#B3> PP</size>";
+        internal static string PPPill(double value) => value.ToString("N2", CultureInfo.InvariantCulture) + "<size=68%><alpha=#B3> PP</size>";
 
         internal static string Percent(double value) => value.ToString("0.00", CultureInfo.InvariantCulture) + "%";
 

@@ -22,7 +22,7 @@ using Zenject;
 namespace ScoreSaber.Features.Players.Profile {
     internal class ProfileDetailView : MonoBehaviour, INotifyPropertyChanged {
         private const int BadgeSlotCount = 6;
-        private const float NameMaxWidth = 25f;
+        private const float NameMaxWidth = 18f;
         private const float NameHeight = 5.6f;
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -48,10 +48,6 @@ namespace ScoreSaber.Features.Players.Profile {
         private readonly CurvedTextMeshPro _followersText = null;
         [UIComponent("global-rank-text")]
         private readonly CurvedTextMeshPro _globalRankText = null;
-        [UIComponent("rank-change-icon")]
-        private readonly ImageView _rankChangeIcon = null;
-        [UIComponent("rank-change-text")]
-        private readonly CurvedTextMeshPro _rankChangeText = null;
         [UIComponent("country-rank-image")]
         private readonly ImageView _countryRankImage = null;
         [UIComponent("country-rank-text")]
@@ -93,8 +89,6 @@ namespace ScoreSaber.Features.Players.Profile {
         private CancellationTokenSource _loadCancellation;
         private IDisposable _hotReload;
         private bool _loading;
-        private Sprite _caretUp;
-        private Sprite _caretDown;
         private Material _nameFont;
         private string _crownImage;
 
@@ -225,8 +219,6 @@ namespace ScoreSaber.Features.Players.Profile {
             CancelLoad();
             _hotReload?.Dispose();
             DisposeBindings();
-            SpriteFactory.Destroy(_caretUp);
-            SpriteFactory.Destroy(_caretDown);
         }
 
         private void CancelLoad() {
@@ -243,10 +235,6 @@ namespace ScoreSaber.Features.Players.Profile {
             }
 
             DisposeBindings();
-            if (_caretUp == null) {
-                _caretUp = SpriteFactory.Create(EmbeddedResources.Read(Assembly.GetExecutingAssembly(), "ScoreSaber.Resources.icons.caret-up.png"));
-                _caretDown = SpriteFactory.Create(EmbeddedResources.Read(Assembly.GetExecutingAssembly(), "ScoreSaber.Resources.icons.caret-down.png"));
-            }
             _avatarBinding = new RemoteImageBinding(_avatarImage, _remoteImageService, Utilities.ImageResources.BlankSprite, circular: true);
             _flagBinding = new RemoteImageBinding(_flagImage, _remoteImageService);
             _countryRankBinding = new RemoteImageBinding(_countryRankImage, _remoteImageService);
@@ -291,7 +279,6 @@ namespace ScoreSaber.Features.Players.Profile {
 
             _globalRankText.text = "#" + LeaderboardFormatting.Number(stats.Rank);
             _countryRankText.text = "#" + LeaderboardFormatting.Number(stats.CountryRank);
-            ApplyRanksClimbed(stats.RankChange);
 
             _deviceIcons.ShowHeadset(_headsetImage, stats.Device.HMD);
             _deviceIcons.ShowController(_leftControllerImage, stats.Device.ControllerLeft, stats.Device.HMD, true);
@@ -334,21 +321,6 @@ namespace ScoreSaber.Features.Players.Profile {
             } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
                 Plugin.Log.Warn($"Failed to load crown image {image}: {ex.Message}");
             }
-        }
-
-        private void ApplyRanksClimbed(int ranksClimbed) {
-            bool visible = ranksClimbed != 0;
-            _rankChangeIcon.gameObject.SetActive(visible);
-            _rankChangeText.gameObject.SetActive(visible);
-            if (!visible) {
-                return;
-            }
-
-            Color color = ranksClimbed > 0 ? LeaderboardStyle.Positive : LeaderboardStyle.Negative;
-            _rankChangeIcon.sprite = ranksClimbed > 0 ? _caretUp : _caretDown;
-            _rankChangeIcon.color = color;
-            _rankChangeText.color = color;
-            _rankChangeText.text = LeaderboardFormatting.Number(Math.Abs(ranksClimbed));
         }
 
         private static string Percent(double value) => value.ToString("0.00", CultureInfo.InvariantCulture) + "%";

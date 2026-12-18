@@ -52,8 +52,16 @@ namespace ScoreSaber.Features.Replays.UI {
         private readonly CurvedTextMeshPro _beatText = null;
         [UIComponent("more-button")]
         private readonly ScoreSaberButton _moreButton = null;
+        [UIComponent("close-button")]
+        private readonly ScoreSaberButton _closeButton = null;
+        [UIComponent("exit-button")]
+        private readonly ScoreSaberButton _exitButton = null;
         [UIComponent("play-button")]
         private readonly ScoreSaberButton _playButton = null;
+        [UIComponent("back-button")]
+        private readonly ScoreSaberButton _backButton = null;
+        [UIComponent("forward-button")]
+        private readonly ScoreSaberButton _forwardButton = null;
         [UIComponent("speed-button")]
         private readonly ScoreSaberButton _speedButton = null;
         [UIComponent("view-button")]
@@ -77,6 +85,12 @@ namespace ScoreSaber.Features.Replays.UI {
         private RectTransform _morePopover;
         private RectTransform _speedPopover;
         private RectTransform _viewPopover;
+        private RectTransform _tooltip;
+        private ImageView _tooltipFill;
+        private ImageView _tooltipBorder;
+        private CurvedTextMeshPro _tooltipText;
+        private RectTransform _tooltipTarget;
+        private Func<string> _tooltipProvider;
         private PopoverOption _loopOption;
         private CurvedTextMeshPro _fpsText;
         private CurvedTextMeshPro _leftSpeedText;
@@ -134,6 +148,7 @@ namespace ScoreSaber.Features.Replays.UI {
                 _visible = value;
                 if (!value) {
                     ClosePopovers();
+                    HideTooltip();
                     ResetButtonHighlights();
                     EventSystem.current?.SetSelectedGameObject(null);
                 } else {
@@ -173,13 +188,23 @@ namespace ScoreSaber.Features.Replays.UI {
             ConfigureDropdownButton(_viewButton);
             UpdateViewButtonLabel();
 
-            _timelineView = new TimelineView(_timelineHost, 10.8f, 0.14f, Radius, _timeline, _sprites, _materials, _animator);
+            _timelineView = new TimelineView(_timelineHost, 10.4f, 0.14f, Radius, _timeline, _sprites, _materials, _animator);
             _timelineView.Root.gameObject.AddComponent<TimelinePointer>().Bind(new TimelineScrub(_timelineView, _timeSync, _timeline, _loop), _timelineView.Root);
 
             _titleText.text = $"<b>{_replayState.CurrentPlayerName}</b>  <color={LeaderboardStyle.MutedHex}>{_replayState.CurrentBeatmapLevel.songName}</color>";
 
             _buttons = GetComponentsInChildren<ScoreSaberButton>(true);
-            BuildPopovers((RectTransform)transform);
+            var root = (RectTransform)transform;
+            BuildPopovers(root);
+            BuildTooltip(root);
+            AttachTooltip(_moreButton, () => "More controls");
+            AttachTooltip(_closeButton, () => "Hide panel (double-click trigger)");
+            AttachTooltip(_exitButton, () => "Exit replay");
+            AttachTooltip(_playButton, () => _timeSync.IsPlaying ? "Pause" : "Play");
+            AttachTooltip(_backButton, () => "Back 5 seconds");
+            AttachTooltip(_forwardButton, () => "Forward 5 seconds");
+            AttachTooltip(_speedButton, () => "Playback speed");
+            AttachTooltip(_viewButton, () => "Camera view");
             ClosePopovers();
         }
 
@@ -225,6 +250,7 @@ namespace ScoreSaber.Features.Replays.UI {
             if (_playButton.Icon.sprite != playIcon) {
                 _playButton.Icon.sprite = playIcon;
                 _animator.Pop(_playButton.Icon.transform, 0.7f);
+                RefreshTooltipText();
             }
 
             if (_openPopover == PopoverKind.More) {
@@ -294,6 +320,7 @@ namespace ScoreSaber.Features.Replays.UI {
 
         private void ClosePopovers() {
             _openPopover = PopoverKind.None;
+            HideTooltip();
             if (_popoverBackdrop != null) {
                 _popoverBackdrop.SetActive(false);
             }
@@ -434,11 +461,11 @@ namespace ScoreSaber.Features.Replays.UI {
             y -= 0.2f + PopoverItemGap * 0.6f + statsHeight * 0.5f;
 
             float colWidth = itemWidth / 3f;
-            _fpsText = UIElements.CreateText(_morePopover, "Fps", new Vector2(-colWidth, y), new Vector2(colWidth, statsHeight), 2.1f, TextAlignmentOptions.Capline);
+            _fpsText = UIElements.CreateText(_morePopover, "Fps", new Vector2(-colWidth, y), new Vector2(colWidth, statsHeight), 2.4f, TextAlignmentOptions.Capline);
             _fpsText.fontStyle = FontStyles.Bold;
-            _leftSpeedText = UIElements.CreateText(_morePopover, "Left", new Vector2(0f, y), new Vector2(colWidth, statsHeight), 2.1f, TextAlignmentOptions.Capline);
+            _leftSpeedText = UIElements.CreateText(_morePopover, "Left", new Vector2(0f, y), new Vector2(colWidth, statsHeight), 2.4f, TextAlignmentOptions.Capline);
             _leftSpeedText.fontStyle = FontStyles.Bold;
-            _rightSpeedText = UIElements.CreateText(_morePopover, "Right", new Vector2(colWidth, y), new Vector2(colWidth, statsHeight), 2.1f, TextAlignmentOptions.Capline);
+            _rightSpeedText = UIElements.CreateText(_morePopover, "Right", new Vector2(colWidth, y), new Vector2(colWidth, statsHeight), 2.4f, TextAlignmentOptions.Capline);
             _rightSpeedText.fontStyle = FontStyles.Bold;
         }
 
@@ -480,11 +507,11 @@ namespace ScoreSaber.Features.Replays.UI {
             sep.color = LeaderboardStyle.Separator;
             y -= 0.2f + PopoverItemGap * 0.6f + stepperHeight * 0.5f;
 
-            CreateStepperButton(_speedPopover, new Vector2(-itemWidth * 0.5f + 2.4f, y), new Vector2(4.8f, stepperHeight), "−", () => _timeSync.StepSpeed(-ReplayTimeSyncController.SpeedStep));
+            CreateStepperButton(_speedPopover, new Vector2(-itemWidth * 0.5f + 2.4f, y), new Vector2(4.8f, stepperHeight), "−", "Decrease speed", () => _timeSync.StepSpeed(-ReplayTimeSyncController.SpeedStep));
             ImageView resetHit = UIElements.CreateImage(_speedPopover, "ResetSpeed", new Vector2(0f, y), new Vector2(itemWidth - 10.2f, stepperHeight));
             resetHit.color = Color.clear;
             resetHit.raycastTarget = true;
-            _stepperSpeedText = UIElements.CreateText(resetHit.rectTransform, "Label", Vector2.zero, new Vector2(itemWidth - 10.2f, stepperHeight), 2.15f, TextAlignmentOptions.Capline);
+            _stepperSpeedText = UIElements.CreateText(resetHit.rectTransform, "Label", Vector2.zero, new Vector2(itemWidth - 10.2f, stepperHeight), 2.45f, TextAlignmentOptions.Capline);
             _stepperSpeedText.fontStyle = FontStyles.Bold;
             _stepperSpeedText.color = LeaderboardStyle.Foreground;
             PointerTarget resetTarget = resetHit.gameObject.AddComponent<PointerTarget>();
@@ -492,8 +519,15 @@ namespace ScoreSaber.Features.Replays.UI {
                 UIElements.PlayClickSound();
                 _timeSync.ResetSpeed();
             };
-            resetTarget.Hovered = hovered => _stepperSpeedText.color = hovered ? LeaderboardStyle.Primary : LeaderboardStyle.Foreground;
-            CreateStepperButton(_speedPopover, new Vector2(itemWidth * 0.5f - 2.4f, y), new Vector2(4.8f, stepperHeight), "+", () => _timeSync.StepSpeed(ReplayTimeSyncController.SpeedStep));
+            resetTarget.Hovered = hovered => {
+                _stepperSpeedText.color = hovered ? LeaderboardStyle.Primary : LeaderboardStyle.Foreground;
+                if (hovered) {
+                    ShowTooltip(resetHit.rectTransform, () => "Reset to 100%");
+                } else {
+                    HideTooltip(resetHit.rectTransform);
+                }
+            };
+            CreateStepperButton(_speedPopover, new Vector2(itemWidth * 0.5f - 2.4f, y), new Vector2(4.8f, stepperHeight), "+", "Increase speed", () => _timeSync.StepSpeed(ReplayTimeSyncController.SpeedStep));
         }
 
         private PopoverOption CreateSpeedGridOption(RectTransform parent, float x, float y, float width, string label, float ratio) {
@@ -502,7 +536,7 @@ namespace ScoreSaber.Features.Replays.UI {
             bg.color = Color.clear;
             bg.raycastTarget = true;
 
-            CurvedTextMeshPro text = UIElements.CreateText(bg.rectTransform, "Label", Vector2.zero, new Vector2(width, PopoverItemHeight), 2.15f, TextAlignmentOptions.Capline);
+            CurvedTextMeshPro text = UIElements.CreateText(bg.rectTransform, "Label", Vector2.zero, new Vector2(width, PopoverItemHeight), 2.45f, TextAlignmentOptions.Capline);
             text.fontStyle = FontStyles.Bold;
             text.SetWordWrapping(false);
             text.text = label;
@@ -570,7 +604,7 @@ namespace ScoreSaber.Features.Replays.UI {
             bg.color = Color.clear;
             bg.raycastTarget = true;
 
-            CurvedTextMeshPro text = UIElements.CreateText(bg.rectTransform, "Label", new Vector2(1.1f, 0f), new Vector2(width - 2.2f, PopoverItemHeight), 2.2f, TextAlignmentOptions.CaplineLeft);
+            CurvedTextMeshPro text = UIElements.CreateText(bg.rectTransform, "Label", new Vector2(1.1f, 0f), new Vector2(width - 2.2f, PopoverItemHeight), 2.5f, TextAlignmentOptions.CaplineLeft);
             text.fontStyle = FontStyles.Bold;
             text.SetWordWrapping(false);
             text.text = label;
@@ -578,7 +612,7 @@ namespace ScoreSaber.Features.Replays.UI {
 
             CurvedTextMeshPro suffixText = null;
             if (suffix != null) {
-                suffixText = UIElements.CreateText(bg.rectTransform, "Suffix", new Vector2(-1.1f, 0f), new Vector2(width - 2.2f, PopoverItemHeight), 2.0f, TextAlignmentOptions.CaplineRight);
+                suffixText = UIElements.CreateText(bg.rectTransform, "Suffix", new Vector2(-1.1f, 0f), new Vector2(width - 2.2f, PopoverItemHeight), 2.3f, TextAlignmentOptions.CaplineRight);
                 suffixText.SetWordWrapping(false);
                 suffixText.text = suffix;
                 suffixText.color = LeaderboardStyle.Muted;
@@ -597,7 +631,7 @@ namespace ScoreSaber.Features.Replays.UI {
             return option;
         }
 
-        private void CreateStepperButton(RectTransform parent, Vector2 position, Vector2 size, string label, Action onClick) {
+        private void CreateStepperButton(RectTransform parent, Vector2 position, Vector2 size, string label, string tooltip, Action onClick) {
             ImageView bg = UIElements.CreateImage(parent, "Stepper", position, size);
             _materials.ConfigureOutlinedRect(bg, 0.7f);
             bg.color = LeaderboardStyle.Control;
@@ -613,7 +647,118 @@ namespace ScoreSaber.Features.Replays.UI {
                 UIElements.PlayClickSound();
                 onClick();
             };
-            target.Hovered = hovered => bg.color = hovered ? LeaderboardStyle.Primary : LeaderboardStyle.Control;
+            target.Hovered = hovered => {
+                bg.color = hovered ? LeaderboardStyle.Primary : LeaderboardStyle.Control;
+                if (hovered) {
+                    ShowTooltip(bg.rectTransform, () => tooltip);
+                } else {
+                    HideTooltip(bg.rectTransform);
+                }
+            };
+        }
+
+        private void BuildTooltip(RectTransform root) {
+            var initialSize = new Vector2(16f, 3.6f);
+            _tooltip = UIElements.CreateRect(root, "Tooltip", Vector2.zero, initialSize);
+            _tooltipFill = UIElements.CreateImage(_tooltip, "Fill", Vector2.zero, initialSize);
+            _materials.ConfigureRoundedRect(_tooltipFill, 0.85f);
+            _tooltipFill.color = PopoverFill;
+            _tooltipBorder = UIElements.CreateImage(_tooltip, "Border", Vector2.zero, initialSize);
+            _materials.ConfigureOutlinedRect(_tooltipBorder, 0.85f);
+            _tooltipBorder.color = LeaderboardStyle.WithAlpha(LeaderboardStyle.Muted, 0.55f);
+            _tooltipText = UIElements.CreateText(_tooltip, "Text", Vector2.zero, new Vector2(14f, 3f), 2.2f, TextAlignmentOptions.Capline);
+            _tooltipText.fontStyle = FontStyles.Bold;
+            _tooltipText.color = LeaderboardStyle.Foreground;
+            _tooltip.gameObject.SetActive(false);
+        }
+
+        private void AttachTooltip(ScoreSaberButton button, Func<string> provider) {
+            if (button == null) {
+                return;
+            }
+
+            RectTransform targetRect = (RectTransform)button.transform;
+            HoverListener listener = button.gameObject.AddComponent<HoverListener>();
+            listener.Hovered = hovered => {
+                if (hovered) {
+                    ShowTooltip(targetRect, provider);
+                } else {
+                    HideTooltip(targetRect);
+                }
+            };
+        }
+
+        private void ShowTooltip(RectTransform target, Func<string> provider) {
+            if (_tooltip == null || target == null || provider == null) {
+                return;
+            }
+
+            _tooltipTarget = target;
+            _tooltipProvider = provider;
+            RefreshTooltipText();
+        }
+
+        private void RefreshTooltipText() {
+            if (_tooltip == null || _tooltipTarget == null || _tooltipProvider == null) {
+                return;
+            }
+
+            string text = _tooltipProvider();
+            if (string.IsNullOrEmpty(text)) {
+                HideTooltip();
+                return;
+            }
+
+            bool newlyShown = !_tooltip.gameObject.activeSelf;
+            if (newlyShown) {
+                _tooltip.gameObject.SetActive(true);
+                _animator.Fade(_tooltip, 0f, 1f, UIAnimator.Quick);
+            }
+
+            _tooltip.SetAsLastSibling();
+            _tooltipText.text = text;
+            float width = Mathf.Max(8f, _tooltipText.GetPreferredValues(text).x + 2.6f);
+            var size = new Vector2(width, 3.6f);
+            _tooltip.sizeDelta = size;
+            _tooltipFill.rectTransform.sizeDelta = size;
+            _tooltipBorder.rectTransform.sizeDelta = size;
+            _tooltipText.rectTransform.sizeDelta = new Vector2(width - 1.6f, 3f);
+
+            var root = (RectTransform)transform;
+            Vector3 topCenter = _tooltipTarget.TransformPoint(new Vector3(0f, _tooltipTarget.rect.yMax, 0f));
+            Vector3 bottomCenter = _tooltipTarget.TransformPoint(new Vector3(0f, _tooltipTarget.rect.yMin, 0f));
+            Vector3 localTop = root.InverseTransformPoint(topCenter);
+            Vector3 localBottom = root.InverseTransformPoint(bottomCenter);
+            float halfWidth = width * 0.5f;
+            float maxX = PanelWidth * 0.5f - halfWidth - 1f;
+            float clampedX = maxX > 0f ? Mathf.Clamp(localTop.x, -maxX, maxX) : 0f;
+            bool placeBelow = localTop.y + size.y + 1.1f > PanelHeight * 0.5f - 0.8f;
+            float y = placeBelow
+                ? localBottom.y - size.y * 0.5f - 0.9f
+                : localTop.y + size.y * 0.5f + 0.9f;
+            _tooltip.localPosition = new Vector3(clampedX, y, -0.1f);
+        }
+
+        private void HideTooltip(RectTransform target = null) {
+            if (target != null && _tooltipTarget != target) {
+                return;
+            }
+
+            _tooltipTarget = null;
+            _tooltipProvider = null;
+            if (_tooltip != null) {
+                _tooltip.gameObject.SetActive(false);
+            }
+        }
+
+        private sealed class HoverListener : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler {
+            internal Action<bool> Hovered { get; set; }
+
+            public void OnPointerEnter(PointerEventData eventData) => Hovered?.Invoke(true);
+
+            public void OnPointerExit(PointerEventData eventData) => Hovered?.Invoke(false);
+
+            private void OnDisable() => Hovered?.Invoke(false);
         }
 
         private static string FormatSpeedMultiplier(float ratio) => ratio.ToString("0.##", CultureInfo.InvariantCulture) + "×";

@@ -50,5 +50,65 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
 
             return parts.Count == 1 ? $"{parts[0]} ago" : $"{parts[0]} and {parts[1]} ago";
         }
+
+        internal static string FormatShortAgo(DateTime createdAt) {
+            if (createdAt == default) {
+                return "–";
+            }
+
+            DateTime utcCreatedAt = createdAt.Kind == DateTimeKind.Local ? createdAt.ToUniversalTime() : createdAt;
+            TimeSpan age = DateTime.UtcNow - utcCreatedAt;
+            if (age.TotalMinutes < 1) {
+                return "just now";
+            }
+
+            if (age.TotalHours < 1) {
+                return $"{(int)age.TotalMinutes}m ago";
+            }
+
+            if (age.TotalDays < 1) {
+                return $"{(int)age.TotalHours}h ago";
+            }
+
+            if (age.TotalDays < 30) {
+                return $"{(int)age.TotalDays}d ago";
+            }
+
+            if (age.TotalDays < 365) {
+                return $"{(int)(age.TotalDays / 30)}mo ago";
+            }
+
+            return $"{(int)(age.TotalDays / 365)}y ago";
+        }
+
+        internal static string FormatCompactAge(DateTime createdAt) {
+            if (createdAt == default) {
+                return "–";
+            }
+
+            DateTime utcCreatedAt = createdAt.Kind == DateTimeKind.Local ? createdAt.ToUniversalTime() : createdAt;
+            TimeSpan age = DateTime.UtcNow - utcCreatedAt;
+            if (age.TotalMinutes < 1) {
+                return "now";
+            }
+
+            if (age.TotalHours < 1) {
+                return $"{(int)age.TotalMinutes}m";
+            }
+
+            if (age.TotalDays < 1) {
+                return $"{(int)age.TotalHours}h";
+            }
+
+            if (age.TotalDays < 30) {
+                return $"{(int)age.TotalDays}d";
+            }
+
+            if (age.TotalDays < 365) {
+                return $"{(int)(age.TotalDays / 30)}mo";
+            }
+
+            return $"{(int)(age.TotalDays / 365)}y";
+        }
     }
 }

@@ -17,14 +17,14 @@
 
   <modal-keyboard id='search-keyboard' click-off-closes='true' value='search-query' on-enter='search-entered' clear-on-open='false' />
 
-  <modal id='faq-modal' click-off-closes='true' size-delta-x='82' size-delta-y='56'>
-    <ss-col pref-width='82' pref-height='56' pad='3' spacing='1.2' child-align='UpperLeft'>
+  <modal id='faq-modal' click-off-closes='true' size-delta-x='82' size-delta-y='62'>
+    <ss-col pref-width='82' pref-height='62' pad='3' spacing='1.2' child-align='UpperLeft'>
       <!-- bsml text has no LayoutElement, so paragraphs only wrap at size-delta-x when width isn't controlled -->
-      <ss-col pref-width='76' pref-height='42' child-control-width='false' child-align='UpperLeft' spacing='1.2'>
+      <ss-col pref-width='76' pref-height='48' child-control-width='false' child-align='UpperLeft' spacing='1.2'>
       <text text='What is &lt;color=#6772E5&gt;PP&lt;/color&gt;?' font-size='4.2' bold='true' align='Left' size-delta-x='76' />
-      <text text='Performance Points (&lt;color=#6772E5&gt;PP&lt;/color&gt;) are earned by playing ranked maps. Harder maps and higher scores earn more &lt;color=#6772E5&gt;PP&lt;/color&gt;, and your total decides your rank on the ScoreSaber rankings.' font-size='2.6' color='~foreground' word-wrapping='true' size-delta-x='76' />
+      <text text='Performance Points (&lt;color=#6772E5&gt;PP&lt;/color&gt;) are earned by playing ranked maps. Harder maps and higher scores earn more &lt;color=#6772E5&gt;PP&lt;/color&gt;, and your total decides your rank on the ScoreSaber rankings.' font-size='3' color='~foreground' word-wrapping='true' size-delta-x='76' />
       <text text='How does ranking work?' font-size='4.2' bold='true' align='Left' size-delta-x='76' />
-      <text text='Ranked maps pass a review that checks they are objectively fair. The Ranking Team votes against the Ranking Criteria, the rules a map must follow to be ranked. The Quality Assurance Team can speed up or slow down maps in the queue based on quality, but can&apos;t block a map that meets the criteria.' font-size='2.6' color='~foreground' word-wrapping='true' size-delta-x='76' />
+      <text text='Ranked maps pass a review that checks they are objectively fair. The Ranking Team votes against the Ranking Criteria, the rules a map must follow to be ranked. The Quality Assurance Team can speed up or slow down maps in the queue based on quality, but can&apos;t block a map that meets the criteria.' font-size='3' color='~foreground' word-wrapping='true' size-delta-x='76' />
       </ss-col>
       <ss-row pref-width='76' pref-height='6' child-align='MiddleRight' spacing='1.4'>
         <ss-button on-click='more-info-click' hover-hint='Opens in your browser' icon='ScoreSaber.Resources.icons.external-link.png' text='More info' pref-width='18' pref-height='5' />

@@ -13,7 +13,7 @@
 				</vertical>
 			</ss-col>
 			<ss-row anchor-min-x='0.5' anchor-max-x='0.5' anchor-min-y='0' anchor-max-y='0' anchor-pos-y='5' size-delta-x='50' size-delta-y='6' child-align='MiddleRight'>
-				<ss-button on-click='close' text='Done' font-size='2.6' pref-width='14' pref-height='5' />
+				<ss-button on-click='close' text='Done' font-size='2.9' pref-width='14' pref-height='5' />
 			</ss-row>
 		</bg>
 	</modal>

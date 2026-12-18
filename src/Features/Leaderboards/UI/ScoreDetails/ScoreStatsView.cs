@@ -14,10 +14,10 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
     internal sealed class ScoreStatsView {
         private const int GridColumns = 4;
         private const int GridRows = 3;
-        private const float ChipHeight = 3.8f;
-        private const float ChipFontSize = 2.3f;
+        private const float ChipHeight = 4.2f;
+        private const float ChipFontSize = 2.75f;
         private const float ChipGap = 0.8f;
-        private const float DefaultChipAreaWidth = 81f;
+        private const float DefaultChipAreaWidth = 84f;
 
         private readonly HandAccuracyView _left;
         private readonly HandAccuracyView _right;
@@ -30,11 +30,11 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
         internal ScoreStatsView(RectTransform hands, RectTransform chips, Sprite ring, ScoreSaberUIMaterials materials, UIAnimator animator) {
             _animator = animator;
             RectTransform handsRoot = UIElements.CreateFreeRect(hands, "Hands");
-            _left = new HandAccuracyView(handsRoot, "Left hand", -25f, LeaderboardStyle.LeftHand, ring, outerSide: -1f, animator);
-            _right = new HandAccuracyView(handsRoot, "Right hand", 25f, LeaderboardStyle.RightHand, ring, outerSide: 1f, animator);
+            _left = new HandAccuracyView(handsRoot, "Left hand", -26.2f, LeaderboardStyle.LeftHand, ring, outerSide: -1f, animator);
+            _right = new HandAccuracyView(handsRoot, "Right hand", 26.2f, LeaderboardStyle.RightHand, ring, outerSide: 1f, animator);
 
-            const float cellWidth = 5.9f;
-            const float cellHeight = 3.7f;
+            const float cellWidth = 6.3f;
+            const float cellHeight = 4.1f;
             const float cellGap = 0.45f;
             _cells = new (ImageView, CurvedTextMeshPro)[GridColumns * GridRows];
             _cellBackgrounds = new ImageView[_cells.Length];
@@ -47,7 +47,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
                 ImageView background = UIElements.CreateImage(handsRoot, "Cell", position, new Vector2(cellWidth, cellHeight));
                 materials.ConfigureRoundedRect(background, 0.45f);
                 UIElements.Skew(background);
-                CurvedTextMeshPro text = UIElements.CreateNumber(background.rectTransform, "CellScore", Vector2.zero, new Vector2(cellWidth, cellHeight), 2.15f, TextAlignmentOptions.Center);
+                CurvedTextMeshPro text = UIElements.CreateNumber(background.rectTransform, "CellScore", Vector2.zero, new Vector2(cellWidth, cellHeight), 2.55f, TextAlignmentOptions.Center);
                 text.fontStyle = FontStyles.Bold | FontStyles.Italic;
                 _cells[i] = (background, text);
                 _cellBackgrounds[i] = background;
@@ -208,20 +208,28 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
         }
 
         private sealed class HandAccuracyView {
-            private const float RingSize = 13.4f;
-            private const float RingY = 2.6f;
+            private const float RingSize = 14.2f;
+            private const float RingY = 3.0f;
+            private const float ScoreFontSize = 3.6f;
+            private const float PercentFontSize = 3.15f;
 
             private readonly ImageView _fill;
             private readonly CurvedTextMeshPro _score;
+            private readonly CurvedTextMeshPro _outOf;
             private readonly CurvedTextMeshPro[] _cuts;
             private readonly StatChip _timeDependence;
             private readonly UIAnimator _animator;
+            private double _currentAccuracy;
+            private bool _hovered;
 
             internal HandAccuracyView(RectTransform parent, string label, float x, Color color, Sprite ring, float outerSide, UIAnimator animator) {
                 _animator = animator;
                 ImageView track = UIElements.CreateImage(parent, "Track", new Vector2(x, RingY), new Vector2(RingSize, RingSize));
                 track.sprite = ring;
                 track.color = LeaderboardStyle.WithAlpha(LeaderboardStyle.Muted, 0.16f);
+                track.raycastTarget = true;
+                PointerTarget hoverTarget = track.gameObject.AddComponent<PointerTarget>();
+                hoverTarget.Hovered = SetHovered;
 
                 _fill = UIElements.CreateImage(parent, "Fill", new Vector2(x, RingY), new Vector2(RingSize, RingSize));
                 _fill.sprite = ring;
@@ -231,42 +239,66 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
                 _fill.fillOrigin = (int)Image.Origin360.Top;
                 _fill.fillClockwise = true;
 
-                _score = UIElements.CreateNumber(parent, "Score", new Vector2(x, RingY + 0.65f), new Vector2(RingSize, 3.6f), 3.2f, TextAlignmentOptions.Center);
+                _score = UIElements.CreateNumber(parent, "Score", new Vector2(x, RingY + 0.8f), new Vector2(RingSize, 4f), ScoreFontSize, TextAlignmentOptions.Center);
                 _score.fontStyle = FontStyles.Bold | FontStyles.Italic;
-                CurvedTextMeshPro outOf = UIElements.CreateText(parent, "OutOf", new Vector2(x, RingY - 2.15f), new Vector2(RingSize, 2.2f), 1.7f, TextAlignmentOptions.Center);
-                outOf.fontStyle = FontStyles.Italic;
-                outOf.text = "/ 115";
-                outOf.color = LeaderboardStyle.Muted;
+                _outOf = UIElements.CreateText(parent, "OutOf", new Vector2(x, RingY - 2.3f), new Vector2(RingSize, 2.6f), 2.15f, TextAlignmentOptions.Center);
+                _outOf.fontStyle = FontStyles.Italic;
+                _outOf.text = "/ 115";
+                _outOf.color = LeaderboardStyle.Muted;
 
-                float cutsX = x + outerSide * (RingSize / 2f + 4.6f);
+                float cutsX = x + outerSide * (RingSize / 2f + 4.9f);
                 TextAlignmentOptions alignment = outerSide < 0 ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
-                _cuts = new[] { 5.4f, 2.7f, 0f }.Select(y => {
-                    CurvedTextMeshPro cut = UIElements.CreateNumber(parent, "Cut", new Vector2(cutsX, RingY + y - 2.7f), new Vector2(7.6f, 2.6f), 2.25f, alignment);
+                _cuts = new[] { 6.0f, 3.0f, 0f }.Select(y => {
+                    CurvedTextMeshPro cut = UIElements.CreateNumber(parent, "Cut", new Vector2(cutsX, RingY + y - 3.0f), new Vector2(8.4f, 3.0f), 2.7f, alignment);
                     cut.fontStyle = FontStyles.Italic;
                     cut.color = LeaderboardStyle.Muted;
                     return cut;
                 }).ToArray();
 
-                CurvedTextMeshPro name = UIElements.CreateText(parent, "Hand", new Vector2(x, -5.4f), new Vector2(RingSize + 3f, 2.2f), 2f, TextAlignmentOptions.Center);
+                CurvedTextMeshPro name = UIElements.CreateText(parent, "Hand", new Vector2(x, -5.6f), new Vector2(RingSize + 4f, 2.6f), 2.45f, TextAlignmentOptions.Center);
                 name.fontStyle = FontStyles.Italic;
                 name.text = label;
                 name.color = LeaderboardStyle.Muted;
 
-                _timeDependence = new StatChip(parent, "TimeDependence", 3.2f, 2.05f);
-                _timeDependence.SetPosition(new Vector2(x, -7.8f));
+                _timeDependence = new StatChip(parent, "TimeDependence", 3.6f, 2.5f);
+                _timeDependence.SetPosition(new Vector2(x, -8.4f));
             }
 
             internal void Set(double accuracy, List<double> averageCut, double timeDependence) {
+                _hovered = false;
+                _currentAccuracy = 0d;
                 float fill = 1f - Mathf.Pow(1f - Mathf.Min((float)accuracy / 115f, 1f), 0.8f);
                 _animator.Count(_fill, "fill", 0d, accuracy, value => {
+                    _currentAccuracy = value;
                     _fill.fillAmount = accuracy > 0d ? fill * (float)(value / accuracy) : 0f;
-                    _score.text = value.ToString("0.00", CultureInfo.InvariantCulture);
+                    UpdateScoreDisplay();
                 }, 0.9f);
                 for (int i = 0; i < _cuts.Length; i++) {
                     _cuts[i].text = i < averageCut.Count ? Tabular(averageCut[i].ToString("0.00", CultureInfo.InvariantCulture)) : "–";
                 }
 
                 _timeDependence.SetLabelled("TD", timeDependence.ToString("0.000", CultureInfo.InvariantCulture), _fill.color);
+            }
+
+            private void SetHovered(bool hovered) {
+                if (_hovered == hovered) {
+                    return;
+                }
+
+                _hovered = hovered;
+                UpdateScoreDisplay();
+            }
+
+            private void UpdateScoreDisplay() {
+                if (_hovered) {
+                    _score.fontSize = PercentFontSize;
+                    _score.text = LeaderboardFormatting.Percent(_currentAccuracy / 115d * 100d);
+                    _outOf.text = "FC acc";
+                } else {
+                    _score.fontSize = ScoreFontSize;
+                    _score.text = _currentAccuracy.ToString("0.00", CultureInfo.InvariantCulture);
+                    _outOf.text = "/ 115";
+                }
             }
         }
     }

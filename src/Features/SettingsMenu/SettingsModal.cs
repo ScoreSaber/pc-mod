@@ -14,6 +14,16 @@ using UnityEngine;
 namespace ScoreSaber.Features.SettingsMenu {
     internal sealed partial class SettingsModal : INotifyPropertyChanged {
         private const string Resource = "ScoreSaber.Features.SettingsMenu.SettingsModal.bsml";
+        private static readonly PersonalBestRowMode[] PersonalBestModes = {
+            PersonalBestRowMode.Always,
+            PersonalBestRowMode.HideWhenListed,
+            PersonalBestRowMode.Hidden
+        };
+        private static readonly string[] PersonalBestModeLabels = {
+            "Always",
+            "If unlisted",
+            "Off"
+        };
 
         public event PropertyChangedEventHandler PropertyChanged;
 
@@ -24,6 +34,8 @@ namespace ScoreSaber.Features.SettingsMenu {
 
         [UIComponent("settings-modal")]
         private readonly ModalView _modal = null;
+        [UIComponent("personal-best-mode-segments")]
+        private readonly TextSegmentedControl _personalBestModeSegments = null;
 
         public SettingsModal(SettingsService settings, LudusSessionService ludusSession, LeaderboardScreenSession leaderboardSession, LocalPlayerPanelSession localPlayerPanelSession) {
             _settings = settings;
@@ -37,15 +49,14 @@ namespace ScoreSaber.Features.SettingsMenu {
                 new ElementToggle(settings, LeaderboardElement.Score, "Score"),
                 new ElementToggle(settings, LeaderboardElement.Accuracy, "Accuracy"),
                 new ElementToggle(settings, LeaderboardElement.PP, "PP"),
-                new ElementToggle(settings, LeaderboardElement.Combo, "Combo")
+                new ElementToggle(settings, LeaderboardElement.Combo, "Combo"),
+                new ElementToggle(settings, LeaderboardElement.Modifiers, "Modifiers"),
+                new ElementToggle(settings, LeaderboardElement.ScoreAge, "Score age")
             };
             HeaderElementToggles = new List<object> {
                 new ElementToggle(settings, LeaderboardElement.StatusChip, "Ranked status"),
-                new ElementToggle(settings, LeaderboardElement.PersonalBest, "Your score row"),
                 new ElementToggle(settings, LeaderboardElement.ProfileRanks, "Ranks"),
-                new ElementToggle(settings, LeaderboardElement.ProfileDevices, "Your devices"),
-                new ElementToggle(settings, LeaderboardElement.ProfileFollowers, "Followers"),
-                new ElementToggle(settings, LeaderboardElement.ProfileBadges, "Badges")
+                new ElementToggle(settings, LeaderboardElement.ProfileDevices, "Your devices")
             };
         }
 
@@ -53,12 +64,58 @@ namespace ScoreSaber.Features.SettingsMenu {
             if (_modal == null) {
                 BSMLHotReload.ParseResource(Assembly.GetExecutingAssembly(), Resource, parent.gameObject, this);
                 _modal.blockerClickedEvent += Close;
+                SegmentedTabs.Configure(_personalBestModeSegments, PersonalBestModeLabels, 2.75f, width: 46f, height: 5f);
             }
 
+            SyncPersonalBestModeSelection();
             UIElements.ShowModal(_modal);
         }
 
         internal void Hide(bool animated = false) => _modal?.Hide(animated);
+
+        [UIValue("personalBestModeDescription")]
+        public string PersonalBestModeDescription => ResolvePersonalBestMode() switch {
+            PersonalBestRowMode.HideWhenListed => "Hide when your score is already on this page",
+            PersonalBestRowMode.Hidden => "Never show your score row at the bottom",
+            _ => "Always show your score row at the bottom"
+        };
+
+        [UIAction("personal-best-mode-selected")]
+        private void PersonalBestModeSelected(SegmentedControl _, int index) {
+            if (index < 0 || index >= PersonalBestModes.Length) {
+                return;
+            }
+
+            PersonalBestRowMode mode = PersonalBestModes[index];
+            _settings.Current.personalBestRowMode = mode;
+            if (mode == PersonalBestRowMode.Hidden) {
+                _settings.Current.hiddenLeaderboardElements.Add(LeaderboardElement.PersonalBest);
+            } else {
+                _settings.Current.hiddenLeaderboardElements.Remove(LeaderboardElement.PersonalBest);
+            }
+
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PersonalBestModeDescription)));
+        }
+
+        private PersonalBestRowMode ResolvePersonalBestMode() {
+            if (!_settings.Current.Shows(LeaderboardElement.PersonalBest)) {
+                return PersonalBestRowMode.Hidden;
+            }
+
+            return _settings.Current.personalBestRowMode;
+        }
+
+        private void SyncPersonalBestModeSelection() {
+            PersonalBestRowMode mode = ResolvePersonalBestMode();
+            if (_personalBestModeSegments != null && _personalBestModeSegments.cells != null) {
+                int index = System.Array.IndexOf(PersonalBestModes, mode);
+                if (index >= 0 && index < _personalBestModeSegments.cells.Count) {
+                    _personalBestModeSegments.SelectCellWithNumber(index);
+                }
+            }
+
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PersonalBestModeDescription)));
+        }
 
         [UIAction("close")]
         private void Close() {

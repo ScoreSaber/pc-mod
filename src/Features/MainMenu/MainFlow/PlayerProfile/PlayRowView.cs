@@ -3,6 +3,7 @@ using ScoreSaber.Core.Gameplay;
 using ScoreSaber.Core.Presentation;
 using ScoreSaber.Features.Leaderboards.Domain;
 using ScoreSaber.Features.Leaderboards.UI;
+using ScoreSaber.Features.Leaderboards.UI.ScoreDetails;
 using ScoreSaber.Features.Players.Domain;
 using System;
 using TMPro;
@@ -14,8 +15,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         internal const float RowHeight = 8.8f;
         private const float LeftColumnX = -52.5f;
         private const float DeviceSpacing = 0.5f;
-        private const float ChipHeight = 4.6f;
-        private const float ChipFontSize = 2.9f;
+        private const float ChipHeight = 4.8f;
+        private const float ChipFontSize = 3.2f;
         private const float ChipGap = 1f;
         private const float RightEdge = 57.2f;
         private const float CoverSize = 6f;
@@ -45,9 +46,9 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             RectTransform root = InitializeContent(animator);
             InitializeHoverBackground(materials);
 
-            _rankText = UIElements.CreateNumber(root, "Rank", new Vector2(LeftColumnX, 2.2f), new Vector2(10f, 3.6f), 3.1f, TextAlignmentOptions.Center);
+            _rankText = UIElements.CreateNumber(root, "Rank", new Vector2(LeftColumnX, 2.3f), new Vector2(10f, 3.8f), 3.3f, TextAlignmentOptions.Center);
             _rankText.fontStyle = FontStyles.Bold | FontStyles.Italic;
-            _ageText = UIElements.CreateText(root, "Age", new Vector2(LeftColumnX, -0.3f), new Vector2(11f, 3f), 2f, TextAlignmentOptions.Capline);
+            _ageText = UIElements.CreateText(root, "Age", new Vector2(LeftColumnX, -0.3f), new Vector2(11.6f, 3.2f), 2.4f, TextAlignmentOptions.Capline);
             _ageText.fontStyle = FontStyles.Italic;
             _ageText.color = LeaderboardStyle.Muted;
             _headsetImage = UIElements.CreateDeviceImage(root, "Headset", new Vector2(3.6f, 1.8f));
@@ -59,7 +60,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             UIElements.Skew(cover);
             _coverBinding = new RemoteImageBinding(cover, remoteImageService);
 
-            _songText = UIElements.CreateText(root, "Song", Vector2.zero, Vector2.zero, 3.2f, TextAlignmentOptions.CaplineLeft);
+            _songText = UIElements.CreateText(root, "Song", Vector2.zero, Vector2.zero, 3.4f, TextAlignmentOptions.CaplineLeft);
             _songText.fontStyle = FontStyles.Bold | FontStyles.Italic;
             _songText.overflowMode = TextOverflowModes.Ellipsis;
             _songText.raycastTarget = true;
@@ -68,14 +69,14 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             songTarget.Hovered = hovered => _songText.fontStyle = hovered && _play != null
                 ? (FontStyles.Bold | FontStyles.Italic | FontStyles.Underline)
                 : (FontStyles.Bold | FontStyles.Italic);
-            _detailText = UIElements.CreateText(root, "Detail", Vector2.zero, Vector2.zero, 2.3f, TextAlignmentOptions.CaplineLeft);
+            _detailText = UIElements.CreateText(root, "Detail", Vector2.zero, Vector2.zero, 2.7f, TextAlignmentOptions.CaplineLeft);
             _detailText.fontStyle = FontStyles.Italic;
             _detailText.color = LeaderboardStyle.Muted;
             _detailText.overflowMode = TextOverflowModes.Ellipsis;
 
-            _outcomeChip = new StatChip(root, "Outcome", ChipHeight, ChipFontSize, 14.5f, TextAlignmentOptions.Right);
-            _accuracyChip = new StatChip(root, "Accuracy", ChipHeight, ChipFontSize, 7.4f, TextAlignmentOptions.Right);
-            _ppChip = new StatChip(root, "PP", ChipHeight, ChipFontSize, 9.4f, TextAlignmentOptions.Right);
+            _outcomeChip = new StatChip(root, "Outcome", ChipHeight, ChipFontSize, 16f, TextAlignmentOptions.Right);
+            _accuracyChip = new StatChip(root, "Accuracy", ChipHeight, ChipFontSize, 8.4f, TextAlignmentOptions.Right);
+            _ppChip = new StatChip(root, "PP", ChipHeight, ChipFontSize, 10.6f, TextAlignmentOptions.Right);
         }
 
         internal void Bind(PlayerPlay play) {
@@ -87,7 +88,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
 
             _rankText.text = score.Rank > 0 ? "#" + LeaderboardFormatting.Number(score.Rank) : "–";
             _rankText.color = score.PersonalBest ? LeaderboardStyle.Foreground : LeaderboardStyle.Muted;
-            _ageText.text = Age(score.CreatedAt);
+            _ageText.text = ScoreAgeFormatter.FormatShortAgo(score.CreatedAt);
             ShowDevices(score);
             _coverBinding.Load(leaderboard.CoverImage);
 
@@ -168,16 +169,6 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
         }
 
         private void OnDestroy() => _coverBinding.Dispose();
-
-        private static string Age(DateTime createdAt) {
-            TimeSpan age = DateTime.UtcNow - createdAt;
-            return age.TotalMinutes < 1 ? "just now"
-                : age.TotalHours < 1 ? $"{(int)age.TotalMinutes}m ago"
-                : age.TotalDays < 1 ? $"{(int)age.TotalHours}h ago"
-                : age.TotalDays < 30 ? $"{(int)age.TotalDays}d ago"
-                : age.TotalDays < 365 ? $"{(int)(age.TotalDays / 30)}mo ago"
-                : $"{(int)(age.TotalDays / 365)}y ago";
-        }
 
         private void ShowDevices(LeaderboardScore score) {
             _deviceIcons.ShowDevices(_headsetImage, _leftControllerImage, _rightControllerImage, score);

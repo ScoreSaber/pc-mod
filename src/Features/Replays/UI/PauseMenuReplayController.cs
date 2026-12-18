@@ -18,11 +18,11 @@ namespace ScoreSaber.Features.Replays.UI {
         private const string ConfirmModalResource = "ScoreSaber.Features.Replays.UI.PauseReplayConfirmModal.bsml";
         private const float DefaultButtonWidth = 28f;
         private const float DefaultButtonHeight = 10f;
-        private const float ButtonGapBelowRow = 2.5f;
+        private const float ButtonGapAboveLevelBar = 2.5f;
+        private const float ButtonLeftOffset = 2.5f;
         private const float ModalWidth = 66f;
         private const float ModalHeight = 30f;
-        private const float ModalWorldGapBelowButton = 0.04f;
-        private const float ModalForwardOffset = 0.03f;
+        private const float ModalForwardOffset = 0.05f;
         private const int ModalSortingOrder = 35;
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -39,11 +39,12 @@ namespace ScoreSaber.Features.Replays.UI {
         [UIComponent("confirm-modal")]
         private readonly ModalView _confirmModal = null;
 
+        private RectTransform _menuRoot;
+        private RectTransform _levelBarRect;
         private RectTransform _buttonsRow;
         private RectTransform _templateButtonRect;
         private GameObject _watchRowObject;
         private RectTransform _watchRowRect;
-        private LayoutElement _watchRowLayoutElement;
         private Button _watchButton;
         private RectTransform _watchButtonRect;
         private bool _watchButtonHasNativeClickSound;
@@ -120,7 +121,8 @@ namespace ScoreSaber.Features.Replays.UI {
                 UnityEngine.Object.Destroy(_watchRowObject);
                 _watchRowObject = null;
                 _watchRowRect = null;
-                _watchRowLayoutElement = null;
+                _menuRoot = null;
+                _levelBarRect = null;
                 _watchButton = null;
                 _watchButtonRect = null;
             }
@@ -161,6 +163,8 @@ namespace ScoreSaber.Features.Replays.UI {
                 return;
             }
 
+            _menuRoot = menuRoot;
+            _levelBarRect = _pauseMenuManager._levelBar != null ? _pauseMenuManager._levelBar.transform as RectTransform : null;
             _buttonsRow = buttonsRow;
             _templateButtonRect = (RectTransform)templateButton.transform;
 
@@ -168,17 +172,15 @@ namespace ScoreSaber.Features.Replays.UI {
             RectTransform rowRect = (RectTransform)rowObject.transform;
             rowRect.SetParent(menuRoot, false);
 
+            LayoutElement rowLayoutElement = rowObject.AddComponent<LayoutElement>();
+            rowLayoutElement.ignoreLayout = true;
+
             HorizontalLayoutGroup rowLayout = rowObject.AddComponent<HorizontalLayoutGroup>();
             rowLayout.childAlignment = TextAnchor.MiddleCenter;
             rowLayout.childControlWidth = false;
             rowLayout.childControlHeight = false;
             rowLayout.childForceExpandWidth = false;
             rowLayout.childForceExpandHeight = false;
-
-            if (menuRoot.GetComponent<VerticalLayoutGroup>() != null) {
-                _watchRowLayoutElement = rowObject.AddComponent<LayoutElement>();
-                rowRect.SetSiblingIndex(buttonsRow.GetSiblingIndex() + 1);
-            }
 
             Button watchButton = UnityEngine.Object.Instantiate(templateButton, rowRect, false);
             watchButton.name = "ScoreSaberWatchReplayButton";
@@ -200,16 +202,24 @@ namespace ScoreSaber.Features.Replays.UI {
             _watchButton = watchButton;
             _watchButtonRect = (RectTransform)watchButton.transform;
 
+            LayoutSyncHook hook = rowObject.AddComponent<LayoutSyncHook>();
+            hook.OnSynced = SyncWatchButtonLayout;
+
             SyncWatchButtonLayout();
             UpdateWatchButtonVisuals();
         }
 
         private void SyncWatchButtonLayout() {
-            if (_watchButtonRect == null || _watchRowRect == null || _templateButtonRect == null || _buttonsRow == null) {
+            if (_watchButtonRect == null || _watchRowRect == null || _templateButtonRect == null || _buttonsRow == null || _menuRoot == null) {
                 return;
             }
 
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_menuRoot);
             LayoutRebuilder.ForceRebuildLayoutImmediate(_buttonsRow);
+            if (_levelBarRect != null && _levelBarRect.gameObject.activeSelf) {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_levelBarRect);
+            }
+
             Vector2 buttonSize = _templateButtonRect.rect.size;
             if (buttonSize.x <= 0.1f || buttonSize.y <= 0.1f) {
                 buttonSize = _templateButtonRect.sizeDelta;
@@ -220,6 +230,11 @@ namespace ScoreSaber.Features.Replays.UI {
             }
 
             _watchRowRect.localScale = _buttonsRow.localScale;
+            _watchRowRect.anchorMin = new Vector2(0.5f, 0.5f);
+            _watchRowRect.anchorMax = new Vector2(0.5f, 0.5f);
+            _watchRowRect.pivot = new Vector2(0.5f, 0.5f);
+            _watchRowRect.sizeDelta = buttonSize;
+
             _watchButtonRect.localScale = _templateButtonRect.localScale;
             _watchButtonRect.anchorMin = new Vector2(0.5f, 0.5f);
             _watchButtonRect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -227,23 +242,82 @@ namespace ScoreSaber.Features.Replays.UI {
             _watchButtonRect.sizeDelta = buttonSize;
             _watchButtonRect.anchoredPosition = Vector2.zero;
 
-            if (_watchRowLayoutElement != null) {
-                _watchRowLayoutElement.preferredHeight = buttonSize.y;
-                _watchRowLayoutElement.minHeight = buttonSize.y;
-            } else {
-                _watchRowRect.anchorMin = new Vector2(0.5f, 0.5f);
-                _watchRowRect.anchorMax = new Vector2(0.5f, 0.5f);
-                _watchRowRect.pivot = new Vector2(0.5f, 0.5f);
-                _watchRowRect.sizeDelta = buttonSize;
+            float scaleX = Mathf.Abs(_watchRowRect.localScale.x * _watchButtonRect.localScale.x);
+            float scaleY = Mathf.Abs(_watchRowRect.localScale.y * _watchButtonRect.localScale.y);
+            if (scaleX <= 0.0001f) {
+                scaleX = 1f;
+            }
+            if (scaleY <= 0.0001f) {
+                scaleY = 1f;
+            }
 
+            RectTransform anchorRect = _levelBarRect != null && _levelBarRect.gameObject.activeSelf ? _levelBarRect : _buttonsRow;
+            Vector3 topLeftLocal;
+            if (!TryGetTopLeftInRootSpace(anchorRect, _menuRoot, out topLeftLocal)) {
                 Vector3 rowLocalPos = _buttonsRow.localPosition;
-                float rowScaleY = _buttonsRow.localScale.y != 0f ? _buttonsRow.localScale.y : 1f;
-                float rowBottomY = _buttonsRow.rect.height > 0.1f
-                    ? rowLocalPos.y + _buttonsRow.rect.yMin * rowScaleY
-                    : rowLocalPos.y - (buttonSize.y * 0.5f) * rowScaleY;
-                float scaledButtonHalfH = buttonSize.y * 0.5f * rowScaleY;
-                float scaledGap = ButtonGapBelowRow * rowScaleY;
-                _watchRowRect.localPosition = new Vector3(rowLocalPos.x, rowBottomY - scaledButtonHalfH - scaledGap, rowLocalPos.z);
+                float halfRowW = Mathf.Max(buttonSize.x * 1.5f, _buttonsRow.sizeDelta.x * 0.5f) * scaleX;
+                float halfRowH = buttonSize.y * 0.5f * scaleY;
+                topLeftLocal = new Vector3(rowLocalPos.x - halfRowW, rowLocalPos.y + halfRowH, rowLocalPos.z);
+            }
+
+            float halfButtonW = buttonSize.x * 0.5f * scaleX;
+            float halfButtonH = buttonSize.y * 0.5f * scaleY;
+            float gap = ButtonGapAboveLevelBar * scaleY;
+            float leftOffset = ButtonLeftOffset * scaleX;
+            _watchRowRect.localPosition = new Vector3(topLeftLocal.x + halfButtonW - leftOffset, topLeftLocal.y + halfButtonH + gap, _buttonsRow.localPosition.z);
+        }
+
+        private static bool TryGetTopLeftInRootSpace(RectTransform target, RectTransform root, out Vector3 topLeftLocal) {
+            topLeftLocal = Vector3.zero;
+            if (target == null || root == null) {
+                return false;
+            }
+
+            Rect rect = target.rect;
+            if (rect.width <= 0.1f || rect.height <= 0.1f) {
+                return false;
+            }
+
+            Vector3 localTopLeft = new Vector3(rect.xMin, rect.yMax, 0f);
+            if (target.parent == root) {
+                topLeftLocal = target.localPosition + target.localRotation * Vector3.Scale(localTopLeft, target.localScale);
+                return true;
+            }
+
+            Matrix4x4 localToRoot = Matrix4x4.identity;
+            Transform current = target;
+            while (current != null && current != root) {
+                localToRoot = Matrix4x4.TRS(current.localPosition, current.localRotation, current.localScale) * localToRoot;
+                current = current.parent;
+            }
+
+            if (current == root) {
+                topLeftLocal = localToRoot.MultiplyPoint3x4(localTopLeft);
+                return true;
+            }
+
+            Vector3 lossy = root.lossyScale;
+            if (Mathf.Abs(lossy.x) <= 0.0001f || Mathf.Abs(lossy.y) <= 0.0001f || Mathf.Abs(lossy.z) <= 0.0001f) {
+                return false;
+            }
+
+            var corners = new Vector3[4];
+            target.GetWorldCorners(corners);
+            topLeftLocal = root.InverseTransformPoint(corners[1]);
+            return true;
+        }
+
+        private sealed class LayoutSyncHook : MonoBehaviour {
+            internal Action OnSynced;
+
+            private void OnEnable() {
+                OnSynced?.Invoke();
+                StartCoroutine(SyncAfterFrame());
+            }
+
+            private System.Collections.IEnumerator SyncAfterFrame() {
+                yield return null;
+                OnSynced?.Invoke();
             }
         }
 
@@ -269,7 +343,7 @@ namespace ScoreSaber.Features.Replays.UI {
             string existing = label.text;
             bool uppercase = !string.IsNullOrEmpty(existing) && string.Equals(existing, existing.ToUpperInvariant(), StringComparison.Ordinal);
             float baseFontSize = label.fontSize > 0f ? label.fontSize : 4f;
-            label.text = uppercase ? "WATCH REPLAY" : "Watch Replay";
+            label.text = uppercase ? "REPLAY" : "Replay";
             label.enableAutoSizing = true;
             label.fontSizeMax = baseFontSize;
             label.fontSizeMin = Mathf.Max(2.2f, baseFontSize * 0.65f);
@@ -328,27 +402,22 @@ namespace ScoreSaber.Features.Replays.UI {
             _confirmVisible = true;
             ConfirmBody = $"This ends your current run and watches the replay up to {LeaderboardFormatting.Duration(_pausedSongTime)}.";
 
-            PositionModalScreenBelowButton();
+            PositionModalScreen();
             _modalScreen.gameObject.SetActive(true);
             UIElements.ShowModal(_confirmModal, animated: false, moveToCenter: true, minSortingOrder: ModalSortingOrder);
             _pauseMenuManager.enabled = false;
         }
 
-        private void PositionModalScreenBelowButton() {
+        private void PositionModalScreen() {
+            RectTransform centerAnchor = _buttonsRow != null ? _buttonsRow : _watchButtonRect;
             var corners = new Vector3[4];
-            _watchButtonRect.GetWorldCorners(corners);
-            Vector3 bottomCenter = (corners[0] + corners[3]) * 0.5f;
-            Vector3 downDirection = -(corners[1] - corners[0]).normalized;
-            if (downDirection.sqrMagnitude < 0.001f) {
-                downDirection = -_watchButtonRect.up;
-            }
-
-            Vector3 forwardDirection = _watchButtonRect.forward;
-            float modalHalfHeightWorld = ModalHeight * 0.5f * _modalScreen.transform.localScale.y;
+            centerAnchor.GetWorldCorners(corners);
+            Vector3 center = (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25f;
+            Vector3 forwardDirection = centerAnchor.forward;
 
             _modalScreen.transform.SetPositionAndRotation(
-                bottomCenter + downDirection * (modalHalfHeightWorld + ModalWorldGapBelowButton) - forwardDirection * ModalForwardOffset,
-                _watchButtonRect.rotation);
+                center - forwardDirection * ModalForwardOffset,
+                centerAnchor.rotation);
         }
 
         [UIAction("cancel")]

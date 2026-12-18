@@ -24,13 +24,15 @@ namespace ScoreSaber.Features.Replays.UI {
         private readonly CurvedCanvasSettings _curve;
         private readonly Canvas _canvas;
 
-        private bool _triggerHeld;
-        private float? _firstClickTime;
+        private TriggerDoubleClick _leftTrigger;
+        private TriggerDoubleClick _rightTrigger;
         private bool _isPaused;
         private XRNode _handTrack = XRNode.LeftHand;
         private Coroutine _followCoroutine;
 
         internal event Action<bool> VisibilityChanged;
+
+        internal XRNode TrackingHand => _handTrack;
 
         public ImberUIPositionController(IGamePause gamePause, PauseMenuManager pauseMenuManager, ReplayHandPanel panel, SettingsService settings) {
             _gamePause = gamePause;
@@ -58,30 +60,33 @@ namespace ScoreSaber.Features.Replays.UI {
         }
 
         public void Tick() {
-            VRController controller = Controller;
-            if (_firstClickTime.HasValue && Time.unscaledTime - _firstClickTime.Value > DoubleClickSeconds) {
-                _firstClickTime = null;
-            }
+            bool leftDoubleClicked = _leftTrigger.Update(_leftController.triggerValue);
+            bool rightDoubleClicked = _rightTrigger.Update(_rightController.triggerValue);
 
-            if (controller.triggerValue >= TriggerThreshold && !_triggerHeld) {
-                _triggerHeld = true;
-                if (_firstClickTime.HasValue) {
-                    _firstClickTime = null;
-                    SetVisible(!_panel.Visible);
-                } else {
-                    _firstClickTime = Time.unscaledTime;
+            if (!_panel.Visible) {
+                if (leftDoubleClicked) {
+                    OpenOnHand(XRNode.LeftHand);
+                } else if (rightDoubleClicked) {
+                    OpenOnHand(XRNode.RightHand);
                 }
-            } else if (controller.triggerValue < TriggerThreshold && _triggerHeld) {
-                _triggerHeld = false;
+            } else if ((_handTrack == XRNode.LeftHand && leftDoubleClicked) || (_handTrack == XRNode.RightHand && rightDoubleClicked)) {
+                SetVisible(false);
             }
 
             if (_panel.Visible && !_settings.Current.lockedReplayUIMode) {
-                FollowController(controller);
+                FollowController(Controller);
             }
+        }
+
+        private void OpenOnHand(XRNode hand) {
+            _handTrack = hand;
+            SetVisible(true);
         }
 
         internal void SetVisible(bool visible) {
             StopFollowCoroutine();
+            _leftTrigger.ResetClick();
+            _rightTrigger.ResetClick();
             _panel.Visible = visible;
             if (visible) {
                 MarkOpened();
@@ -95,7 +100,14 @@ namespace ScoreSaber.Features.Replays.UI {
             VisibilityChanged?.Invoke(visible);
         }
 
-        internal void UpdateTrackingHand(XRNode node) => _handTrack = node;
+        internal void UpdateTrackingHand(XRNode node) {
+            _handTrack = node;
+            _leftTrigger.ResetClick();
+            _rightTrigger.ResetClick();
+            if (_panel.Visible) {
+                FollowController(Controller);
+            }
+        }
 
         internal void SetControllerOffset(Vector3 value) => _pauseMenuManagerTransform.position = value;
 
@@ -157,6 +169,33 @@ namespace ScoreSaber.Features.Replays.UI {
             if (_panel.Visible) {
                 FollowController(controller);
             }
+        }
+
+        private struct TriggerDoubleClick {
+            private bool _held;
+            private float? _firstClickTime;
+
+            internal bool Update(float triggerValue) {
+                if (_firstClickTime.HasValue && Time.unscaledTime - _firstClickTime.Value > DoubleClickSeconds) {
+                    _firstClickTime = null;
+                }
+
+                if (triggerValue >= TriggerThreshold && !_held) {
+                    _held = true;
+                    if (_firstClickTime.HasValue) {
+                        _firstClickTime = null;
+                        return true;
+                    }
+
+                    _firstClickTime = Time.unscaledTime;
+                } else if (triggerValue < TriggerThreshold && _held) {
+                    _held = false;
+                }
+
+                return false;
+            }
+
+            internal void ResetClick() => _firstClickTime = null;
         }
     }
 }

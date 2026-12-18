@@ -12,7 +12,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
     internal sealed class RankingsRowView : RecycledRowView, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler {
         internal const float RowHeight = 6.6f;
         private const float ChipHeight = 4.8f;
-        private const float ChipFontSize = 3.1f;
+        private const float ChipFontSize = 3.3f;
 
         private static class Columns {
             internal const float RankRight = -48f;
@@ -44,7 +44,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
         internal static void CreateHeader(RectTransform stack) {
             RectTransform header = UIElements.CreateFreeRect(stack, "ColumnHeader");
             void Label(string text, float x, float width, TextAlignmentOptions alignment) {
-                CurvedTextMeshPro label = UIElements.CreateText(header, text, new Vector2(x, 0f), new Vector2(width, 3.5f), 2.4f, alignment);
+                CurvedTextMeshPro label = UIElements.CreateText(header, text, new Vector2(x, 0f), new Vector2(width, 3.8f), 2.8f, alignment);
                 label.text = text;
                 label.color = LeaderboardStyle.Muted;
             }
@@ -83,10 +83,10 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
 
             _ppChip = new StatChip(root, "PP", ChipHeight, ChipFontSize, 16f);
             _ppChip.SetX(Columns.PPX);
-            _playsText = UIElements.CreateNumber(root, "Plays", new Vector2(Columns.PlaysX, 0f), new Vector2(11f, 5f), 3.2f, TextAlignmentOptions.Center);
+            _playsText = UIElements.CreateNumber(root, "Plays", new Vector2(Columns.PlaysX, 0f), new Vector2(11f, 5f), 3.4f, TextAlignmentOptions.Center);
             _playsText.fontStyle = FontStyles.Italic;
             _playsText.color = LeaderboardStyle.Muted;
-            _rankedPlaysText = UIElements.CreateNumber(root, "RankedPlays", new Vector2(Columns.RankedPlaysX, 0f), new Vector2(11f, 5f), 3.2f, TextAlignmentOptions.Center);
+            _rankedPlaysText = UIElements.CreateNumber(root, "RankedPlays", new Vector2(Columns.RankedPlaysX, 0f), new Vector2(11f, 5f), 3.4f, TextAlignmentOptions.Center);
             _rankedPlaysText.fontStyle = FontStyles.Italic;
             _accuracyChip = new StatChip(root, "Accuracy", ChipHeight, ChipFontSize, 12.6f);
             _accuracyChip.SetX(Columns.AccuracyX);

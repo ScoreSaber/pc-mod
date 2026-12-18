@@ -137,15 +137,16 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         }
 
         internal static void AddPillBackground(RectTransform host, float height, ScoreSaberUIMaterials materials, Color accent) {
-            const float borderWidth = 0.2f;
+            const float cornerRadius = 0.85f;
+            const float borderWidth = 0.14f;
             ImageView fill = AddBackgroundLayer(host, "PillFill", borderWidth);
             ImageView border = AddBackgroundLayer(host, "PillBorder", 0f);
-            materials.ConfigureRoundedRect(border, ScoreSaberUIMaterials.CapsuleRadius(height));
-            materials.ConfigureRoundedRect(fill, ScoreSaberUIMaterials.CapsuleRadius(height - borderWidth * 2f));
+            materials.ConfigureRoundedRect(border, cornerRadius);
+            materials.ConfigureRoundedRect(fill, Mathf.Max(0.4f, cornerRadius - borderWidth));
             Skew(border);
             Skew(fill);
-            border.color = LeaderboardStyle.WithAlpha(accent, 0.55f);
-            fill.color = LeaderboardStyle.WithAlpha(Color.Lerp(LeaderboardStyle.Background, accent, 0.14f), 0.95f);
+            border.color = LeaderboardStyle.WithAlpha(accent, 0.26f);
+            fill.color = LeaderboardStyle.WithAlpha(Color.Lerp(new Color(0.03f, 0.05f, 0.09f, 1f), accent, 0.09f), 0.68f);
         }
 
         private static ImageView AddBackgroundLayer(RectTransform host, string name, float inset) {
@@ -212,9 +213,11 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         private readonly CurvedTextMeshPro _text;
         private readonly LayoutElement _layout;
         private readonly float? _fixedWidth;
+        private readonly float? _maxWidth;
 
-        internal StatChip(RectTransform parent, string name, float height, float fontSize, float? width = null, TextAlignmentOptions alignment = TextAlignmentOptions.Center) {
+        internal StatChip(RectTransform parent, string name, float height, float fontSize, float? width = null, TextAlignmentOptions alignment = TextAlignmentOptions.Center, float? maxWidth = null) {
             _fixedWidth = width;
+            _maxWidth = maxWidth;
             var size = new Vector2(width ?? height, height);
             _root = UIElements.CreateRect(parent, name, Vector2.zero, size);
             _layout = _root.gameObject.AddComponent<LayoutElement>();
@@ -222,6 +225,9 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             UIElements.Stretch(_text.rectTransform);
             _text.rectTransform.anchoredPosition = new Vector2(0f, fontSize * UIElements.DigitBaselineOffset);
             _text.fontStyle = FontStyles.Bold | FontStyles.Italic;
+            if (maxWidth.HasValue) {
+                _text.overflowMode = TextOverflowModes.Ellipsis;
+            }
             SetSize(size);
         }
 
@@ -245,7 +251,9 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             _text.text = text;
             _text.color = textColor ?? accent;
             if (_fixedWidth == null) {
-                SetSize(new Vector2(_text.GetPreferredValues(text).x + HorizontalPadding * 2f, _root.sizeDelta.y));
+                float preferred = _text.GetPreferredValues(text).x + HorizontalPadding * 2f;
+                float clamped = _maxWidth.HasValue ? Mathf.Min(preferred, _maxWidth.Value) : preferred;
+                SetSize(new Vector2(clamped, _root.sizeDelta.y));
             }
         }
 

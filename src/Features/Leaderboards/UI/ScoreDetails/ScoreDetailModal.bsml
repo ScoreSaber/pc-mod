@@ -1,45 +1,45 @@
 <bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
   <macro.ss-palette />
-  <modal id='modal' click-off-closes='true' size-delta-x='85' size-delta-y='62'>
-    <ss-col id='modal-body' pref-width='85' pref-height='62' pad='2' spacing='0.9' child-control-width='true' child-align='UpperCenter'>
-      <ss-row pref-width='81' pref-height='7' child-align='MiddleLeft' spacing='1.6'>
+  <modal id='modal' click-off-closes='true' size-delta-x='88' size-delta-y='66'>
+    <ss-col id='modal-body' pref-width='88' pref-height='66' pad='2' spacing='0.9' child-control-width='true' child-align='UpperCenter'>
+      <ss-row pref-width='84' pref-height='7.4' child-align='MiddleLeft' spacing='1.6'>
         <image id='avatar-image' ss-skew='true' preserve-aspect='true' pref-width='7' pref-height='7' />
-        <ss-col pref-width='59.4' pref-height='7' child-align='MiddleLeft' spacing='0.1'>
-          <ss-row pref-width='59.4' pref-height='4.4' child-align='MiddleLeft' spacing='0.7'>
+        <ss-col pref-width='60.8' pref-height='7.4' child-align='MiddleLeft' spacing='0.2'>
+          <ss-row pref-width='60.8' pref-height='4.4' child-align='MiddleLeft' spacing='0.7'>
             <image id='flag-image' ss-skew='true' preserve-aspect='true' pref-width='3' pref-height='3' />
             <image id='prefix-image' ss-skew='true' preserve-aspect='true' hover-hint='' pref-width='3.2' pref-height='3.2' />
-            <clickable-text id='name-text' text='' on-click='show-profile-click' hover-hint='View profile' font-size='3.8' bold='true' italics='true' highlight-color='~primary' align='CaplineLeft' overflow-mode='Ellipsis' word-wrapping='false' ss-pref-width='36' ss-pref-height='5' ss-auto-size='true' ss-font-min='2.5' ss-font-max='3.8' />
+            <clickable-text id='name-text' text='' on-click='show-profile-click' hover-hint='View profile' font-size='4' bold='true' italics='true' highlight-color='~primary' align='CaplineLeft' overflow-mode='Ellipsis' word-wrapping='false' ss-pref-width='37' ss-pref-height='5' ss-auto-size='true' ss-font-min='2.8' ss-font-max='4' />
             <ss-row pref-width='13.6' pref-height='4.4' child-align='MiddleLeft' spacing='0.5' pad-left='1'>
               <image id='headset-image' ss-skew='true' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='4.4' pref-height='2.2' />
               <image id='left-controller-image' ss-skew='true' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3' pref-height='2.2' />
               <image id='right-controller-image' ss-skew='true' preserve-aspect='true' image-color='~muted' hover-hint='' pref-width='3' pref-height='2.2' />
             </ss-row>
           </ss-row>
-          <text id='subtitle-text' text='' font-size='2.4' italics='true' color='~muted' align='Left' word-wrapping='false' />
+          <text id='subtitle-text' text='' font-size='2.9' italics='true' color='~muted' align='Left' word-wrapping='false' />
         </ss-col>
-        <ss-row pref-width='11.4' pref-height='7' child-align='MiddleRight'>
-          <ss-button id='watch-replay-button' on-click='replay-click' icon='ScoreSaber.Resources.replay.png' icon-size='2.1' text='Replay' pref-width='11.4' pref-height='4.6' />
+        <ss-row pref-width='13' pref-height='7.4' child-align='MiddleRight'>
+          <ss-button id='watch-replay-button' on-click='replay-click' hover-hint='Watch replay' icon='ScoreSaber.Resources.replay.png' icon-size='2.2' text='Replay' pref-width='13' pref-height='5' />
         </ss-row>
       </ss-row>
 
-      <ss-separator pref-width='81' />
+      <ss-separator pref-width='84' />
 
-      <ss-row id='chip-row' pref-width='81' pref-height='4.5' child-control-width='true' child-align='MiddleCenter' spacing='0.9' />
+      <ss-row id='chip-row' pref-width='84' pref-height='4.8' child-control-width='true' child-align='MiddleCenter' spacing='0.9' />
 
-      <stack id='stats-stack' pref-width='81' pref-height='44.6'>
-        <ss-col id='stats-content' pref-width='81' pref-height='44.6' child-control-width='true' child-align='UpperCenter' spacing='0.8'>
-          <stack id='hands' pref-width='81' pref-height='18.8' />
-          <stack id='stat-chips' pref-width='81' pref-height='3.8' />
-          <ss-row pref-width='81' pref-height='3.8' child-align='MiddleCenter'>
-            <text-segments id='chart-tabs' select-cell='chart-tab-selected' pref-width='32' pref-height='3.6' flexible-width='0' flexible-height='0' />
+      <stack id='stats-stack' pref-width='84' pref-height='48'>
+        <ss-col id='stats-content' pref-width='84' pref-height='48' child-control-width='true' child-align='UpperCenter' spacing='0.8'>
+          <stack id='hands' pref-width='84' pref-height='20.2' />
+          <stack id='stat-chips' pref-width='84' pref-height='4.2' />
+          <ss-row pref-width='84' pref-height='5' child-align='MiddleCenter'>
+            <text-segments id='chart-tabs' select-cell='chart-tab-selected' pref-width='36' pref-height='4.8' flexible-width='0' flexible-height='0' />
           </ss-row>
-          <stack id='chart' pref-width='81' pref-height='15.8' />
+          <stack id='chart' pref-width='84' pref-height='16.4' />
         </ss-col>
-        <ss-col id='stats-loading' pref-width='81' pref-height='14' child-align='MiddleCenter'>
+        <ss-col id='stats-loading' pref-width='84' pref-height='14' child-align='MiddleCenter'>
           <loading-indicator preserve-aspect='true' pref-width='6.5' pref-height='6.5' />
         </ss-col>
-        <vertical id='stats-message' pref-width='81' pref-height='6.6' child-align='MiddleCenter'>
-          <text id='stats-message-text' text='' font-size='2.8' color='~muted' align='Center' />
+        <vertical id='stats-message' pref-width='84' pref-height='7' child-align='MiddleCenter'>
+          <text id='stats-message-text' text='' font-size='3.2' color='~muted' align='Center' />
         </vertical>
       </stack>
     </ss-col>

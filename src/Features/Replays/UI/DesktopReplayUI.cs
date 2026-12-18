@@ -85,6 +85,12 @@ namespace ScoreSaber.Features.Replays.UI {
         private RectTransform _preview;
         private CurvedTextMeshPro _previewTime;
         private CurvedTextMeshPro _previewBeat;
+        private RectTransform _tooltip;
+        private ImageView _tooltipBackground;
+        private ImageView _tooltipBorder;
+        private CurvedTextMeshPro _tooltipText;
+        private OverlayButton _tooltipButton;
+        private string _shownTooltipText;
         private int _shownSecond = -1;
         private int _shownBeat = int.MinValue;
         private float _shownSpeed = float.NaN;
@@ -112,6 +118,7 @@ namespace ScoreSaber.Features.Replays.UI {
             BuildPlayerCard(root);
             BuildStatsCard(root);
             BuildTopRightControls(root);
+            BuildTooltip(root);
             _pinButton.SetActive(Pinned);
             _canvas.enabled = true;
             _group.alpha = 0f;
@@ -185,7 +192,7 @@ namespace ScoreSaber.Features.Replays.UI {
             _bar = bar;
 
             float x = -BarWidth / 2f + 12f;
-            _playButton = Button(bar, new Vector2(x + ButtonSize / 2f, 0f), _sprites.Pause, _timeSync.TogglePause, ButtonStyle.Filled);
+            _playButton = Button(bar, new Vector2(x + ButtonSize / 2f, 0f), _sprites.Pause, _timeSync.TogglePause, ButtonStyle.Filled, tooltip: () => _timeSync.IsPlaying ? "Pause (Space)" : "Play (Space)");
             _playButton.OnIconChanged(icon => _animator.Pop(icon, 0.7f));
             x += ButtonSize + 12f;
 
@@ -206,12 +213,12 @@ namespace ScoreSaber.Features.Replays.UI {
             _beatText.color = LeaderboardStyle.Muted;
             x += 112f;
 
-            Button(bar, new Vector2(x + 14f, 0f), null, () => _timeSync.StepSpeed(-ReplayTimeSyncController.SpeedStep), label: "−", size: 28f);
+            Button(bar, new Vector2(x + 14f, 0f), null, () => _timeSync.StepSpeed(-ReplayTimeSyncController.SpeedStep), label: "−", size: 28f, tooltip: () => "Slower (-)");
             _speedText = Text(bar, new Vector2(x + 58f, 0f), new Vector2(56f, 26f), 20f, TextAlignmentOptions.Capline);
-            Button(bar, new Vector2(x + 102f, 0f), null, () => _timeSync.StepSpeed(ReplayTimeSyncController.SpeedStep), label: "+", size: 28f);
+            Button(bar, new Vector2(x + 102f, 0f), null, () => _timeSync.StepSpeed(ReplayTimeSyncController.SpeedStep), label: "+", size: 28f, tooltip: () => "Faster (=)");
             x += 126f;
 
-            _loopButton = Button(bar, new Vector2(x + 20f, 0f), _sprites.Loop, _loop.Toggle);
+            _loopButton = Button(bar, new Vector2(x + 20f, 0f), _sprites.Loop, _loop.Toggle, tooltip: () => _loop.Active ? "Disable loop" : "Loop section");
         }
 
         private void BuildTopRightControls(RectTransform root) {
@@ -221,9 +228,23 @@ namespace ScoreSaber.Features.Replays.UI {
             _topRight = controls;
 
             float step = ButtonSize + FloatingGap;
-            _pinButton = Button(controls, new Vector2(-step, 0f), _sprites.Pin, TogglePin, ButtonStyle.Floating);
-            Button(controls, Vector2.zero, _sprites.Minus, () => Hide(manual: true), ButtonStyle.Floating);
-            Button(controls, new Vector2(step, 0f), _sprites.Close, () => _pauseMenu.InvokeMethod<object, PauseMenuManager>("MenuButtonPressed"), ButtonStyle.Floating, danger: true);
+            _pinButton = Button(controls, new Vector2(-step, 0f), _sprites.Pin, TogglePin, ButtonStyle.Floating, tooltip: () => Pinned ? "Unpin controls" : "Pin controls", tooltipBelow: true);
+            Button(controls, Vector2.zero, _sprites.Minus, () => Hide(manual: true), ButtonStyle.Floating, tooltip: () => "Hide controls (C)", tooltipBelow: true);
+            Button(controls, new Vector2(step, 0f), _sprites.Close, () => _pauseMenu.InvokeMethod<object, PauseMenuManager>("MenuButtonPressed"), ButtonStyle.Floating, danger: true, tooltip: () => "Exit replay", tooltipBelow: true);
+        }
+
+        private void BuildTooltip(RectTransform root) {
+            var initialSize = new Vector2(140f, 34f);
+            _tooltip = UIElements.CreateRect(root, "Tooltip", Vector2.zero, initialSize);
+            _tooltipBackground = UIElements.CreateImage(_tooltip, "Background", Vector2.zero, initialSize);
+            _materials.ConfigureRoundedRect(_tooltipBackground, Radius);
+            _tooltipBackground.color = LeaderboardStyle.Card;
+            _tooltipBorder = UIElements.CreateImage(_tooltip, "Border", Vector2.zero, initialSize);
+            _materials.ConfigureOutlinedRect(_tooltipBorder, Radius);
+            _tooltipBorder.color = LeaderboardStyle.Hairline;
+            _tooltipText = Text(_tooltip, Vector2.zero, new Vector2(120f, 26f), 17f, TextAlignmentOptions.Capline);
+            _tooltipText.color = LeaderboardStyle.Foreground;
+            _tooltip.gameObject.SetActive(false);
         }
 
         private void BuildPreview() {
@@ -340,6 +361,7 @@ namespace ScoreSaber.Features.Replays.UI {
             _lastMousePosition = Input.mousePosition;
             _scrub.Release();
             _preview.gameObject.SetActive(false);
+            HideTooltip();
             foreach (OverlayButton button in _buttons) {
                 button.SetHovered(false);
             }
@@ -511,15 +533,71 @@ namespace ScoreSaber.Features.Replays.UI {
                 _timeSync.SeekBy(Mathf.Sign(scroll) * 60f / _timeline.BeatsPerMinute);
             }
 
-            bool overButton = false;
+            OverlayButton hoveredButton = null;
             foreach (OverlayButton button in _buttons) {
                 bool hovered = button.Contains(mouse);
-                overButton |= hovered;
+                if (hovered) {
+                    hoveredButton = button;
+                }
                 button.SetHovered(hovered);
             }
 
             UpdatePreview(overTimeline || _scrub.Dragging, local);
-            return overTimeline || overButton;
+            UpdateTooltip(_scrub.Dragging ? null : hoveredButton);
+            return overTimeline || hoveredButton != null;
+        }
+
+        private void HideTooltip() {
+            _tooltipButton = null;
+            _shownTooltipText = null;
+            if (_tooltip != null) {
+                _tooltip.gameObject.SetActive(false);
+            }
+        }
+
+        private void UpdateTooltip(OverlayButton hovered) {
+            if (_tooltip == null) {
+                return;
+            }
+
+            string text = hovered?.TooltipText;
+            if (hovered == null || string.IsNullOrEmpty(text)) {
+                HideTooltip();
+                return;
+            }
+
+            bool newlyShown = !_tooltip.gameObject.activeSelf;
+            if (newlyShown) {
+                _tooltip.gameObject.SetActive(true);
+                _tooltip.SetAsLastSibling();
+                _animator.Fade(_tooltip, 0f, 1f, UIAnimator.Quick);
+            }
+
+            if (text != _shownTooltipText) {
+                _shownTooltipText = text;
+                _tooltipText.text = text;
+                float textWidth = Mathf.Ceil(_tooltipText.GetPreferredValues(text).x);
+                var size = new Vector2(Mathf.Max(64f, textWidth + 24f), 34f);
+                _tooltip.sizeDelta = size;
+                _tooltipBackground.rectTransform.sizeDelta = size;
+                _tooltipBorder.rectTransform.sizeDelta = size;
+                _tooltipText.rectTransform.sizeDelta = new Vector2(size.x - 16f, 26f);
+            }
+
+            if (newlyShown || hovered != _tooltipButton) {
+                _tooltipButton = hovered;
+                RectTransform root = (RectTransform)transform;
+                RectTransform buttonRect = hovered.Rect;
+                float edgeY = hovered.TooltipBelow ? buttonRect.rect.yMin : buttonRect.rect.yMax;
+                Vector3 world = buttonRect.TransformPoint(new Vector3(0f, edgeY, 0f));
+                Vector3 local = root.InverseTransformPoint(world);
+                float halfWidth = _tooltip.sizeDelta.x * 0.5f;
+                float minX = root.rect.xMin + halfWidth + 14f;
+                float maxX = root.rect.xMax - halfWidth - 14f;
+                float clampedX = minX <= maxX ? Mathf.Clamp(local.x, minX, maxX) : 0f;
+                float offsetY = hovered.TooltipBelow ? -(_tooltip.sizeDelta.y * 0.5f + 10f) : (_tooltip.sizeDelta.y * 0.5f + 12f);
+                _tooltip.localPosition = new Vector3(clampedX, local.y + offsetY, 0f);
+            }
         }
 
         private void UpdatePreview(bool previewing, Vector2 local) {
@@ -581,8 +659,8 @@ namespace ScoreSaber.Features.Replays.UI {
             return text;
         }
 
-        private OverlayButton Button(RectTransform parent, Vector2 position, Sprite icon, Action clicked, ButtonStyle style = ButtonStyle.Outlined, string label = null, float size = ButtonSize, bool danger = false) {
-            var button = new OverlayButton(parent, position, size, icon, label, clicked, style, danger, _materials);
+        private OverlayButton Button(RectTransform parent, Vector2 position, Sprite icon, Action clicked, ButtonStyle style = ButtonStyle.Outlined, string label = null, float size = ButtonSize, bool danger = false, Func<string> tooltip = null, bool tooltipBelow = false) {
+            var button = new OverlayButton(parent, position, size, icon, label, clicked, style, danger, _materials, tooltip, tooltipBelow);
             _buttons.Add(button);
             return button;
         }
@@ -596,14 +674,18 @@ namespace ScoreSaber.Features.Replays.UI {
             private readonly Action _clicked;
             private readonly ButtonStyle _style;
             private readonly bool _danger;
+            private readonly Func<string> _tooltip;
+            private readonly bool _tooltipBelow;
             private Action<Transform> _iconChanged;
             private bool _hovered;
             private bool _active;
 
-            internal OverlayButton(RectTransform parent, Vector2 position, float size, Sprite icon, string label, Action clicked, ButtonStyle style, bool danger, ScoreSaberUIMaterials materials) {
+            internal OverlayButton(RectTransform parent, Vector2 position, float size, Sprite icon, string label, Action clicked, ButtonStyle style, bool danger, ScoreSaberUIMaterials materials, Func<string> tooltip, bool tooltipBelow) {
                 _clicked = clicked;
                 _style = style;
                 _danger = danger;
+                _tooltip = tooltip;
+                _tooltipBelow = tooltipBelow;
                 _rect = UIElements.CreateRect(parent, "Button", position, Vector2.one * size);
                 if (style == ButtonStyle.Floating) {
                     _fill = UIElements.CreateImage(_rect, "Fill", Vector2.zero, Vector2.one * size);
@@ -629,6 +711,12 @@ namespace ScoreSaber.Features.Replays.UI {
 
                 Apply();
             }
+
+            internal RectTransform Rect => _rect;
+
+            internal bool TooltipBelow => _tooltipBelow;
+
+            internal string TooltipText => _tooltip?.Invoke();
 
             internal void OnIconChanged(Action<Transform> changed) => _iconChanged = changed;
 

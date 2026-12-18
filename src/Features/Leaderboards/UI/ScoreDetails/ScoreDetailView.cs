@@ -18,18 +18,18 @@ using UnityEngine.UI;
 
 namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
     internal sealed class ScoreDetailView : IDisposable {
-        private const float ModalWidth = 85f;
-        private const float ChromeHeight = 18.4f;
-        private const float EmptyStatsHeight = 6.6f;
+        private const float ModalWidth = 88f;
+        private const float ChromeHeight = 19.1f;
+        private const float EmptyStatsHeight = 7f;
         private const float LoadingStatsHeight = 14f;
-        private const float HandsHeight = 18.8f;
-        private const float ChartTabsHeight = 3.8f;
-        private const float ChartHeight = 15.8f;
+        private const float HandsHeight = 20.2f;
+        private const float ChartTabsHeight = 5f;
+        private const float ChartHeight = 16.4f;
         private const float StatsSpacing = 0.8f;
-        private const float NameMaxWidth = 36f;
+        private const float NameMaxWidth = 37f;
         private const float NameHeight = 5f;
-        private const float ChipHeight = 4.5f;
-        private const float ChipFontSize = 2.65f;
+        private const float ChipHeight = 4.8f;
+        private const float ChipFontSize = 3.05f;
         private const string Resource = "ScoreSaber.Features.Leaderboards.UI.ScoreDetails.ScoreDetailModal.bsml";
 
         [UIComponent("modal")]
@@ -130,7 +130,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             _ring = SpriteFactory.Create(EmbeddedResources.Read(Assembly.GetExecutingAssembly(), "ScoreSaber.Resources.icons.ring.png"));
             _statsView = new ScoreStatsView(_hands, _statChips, _ring, _materials, _animator);
             _chartView = new ScoreChartView(_chart, _animator);
-            SegmentedTabs.Configure(_chartTabs, new[] { "Accuracy", "Per hand" }, 2.5f, width: 32f, height: 3.6f);
+            SegmentedTabs.Configure(_chartTabs, new[] { "Accuracy", "Per hand" }, 2.85f, width: 36f, height: 4.8f);
             ApplyChartTab();
         }
 

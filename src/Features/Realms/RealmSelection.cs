@@ -24,12 +24,12 @@ namespace ScoreSaber.Features.Realms {
             _settings = settings;
         }
 
-        internal async Task Refresh(IScoreSaberApiClient api, GameSession session) {
+        internal async Task Refresh(IScoreSaberApiClient api, GameSession session, bool notifySelectionChange = true) {
             CancelDiscovery();
             bool playerChanged = Session != null && Session.PlayerId != session?.PlayerId;
             Session = session;
             if (playerChanged) {
-                SetAccess(null, playerChanged: true);
+                SetAccess(null, playerChanged: true, notifySelectionChange: notifySelectionChange);
             }
             if (session == null) {
                 return;
@@ -54,7 +54,7 @@ namespace ScoreSaber.Features.Realms {
             }
 
             if (!token.IsCancellationRequested) {
-                SetAccess(id);
+                SetAccess(id, notifySelectionChange: notifySelectionChange);
             }
         }
 
@@ -78,14 +78,18 @@ namespace ScoreSaber.Features.Realms {
             SetAccess(null);
         }
 
-        private void SetAccess(int? ppv3Id, bool playerChanged = false) {
+        private void SetAccess(int? ppv3Id, bool playerChanged = false, bool notifySelectionChange = true) {
             bool accessChanged = _ppv3Id != ppv3Id;
             _ppv3Id = ppv3Id;
             int? selected = _settings.Current.ppv3Players.Contains(Session?.PlayerId) ? ppv3Id : null;
             if (Id != selected || playerChanged) {
                 Id = selected;
                 Revision++;
-                Changed?.Invoke();
+                if (notifySelectionChange) {
+                    Changed?.Invoke();
+                } else {
+                    AccessChanged?.Invoke();
+                }
             } else if (accessChanged) {
                 AccessChanged?.Invoke();
             }

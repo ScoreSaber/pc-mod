@@ -5,7 +5,7 @@
   <modal id='modal' click-off-closes='true' size-delta-x='38' size-delta-y='23'>
     <ss-col pref-width='38' pref-height='23' pad='2' spacing='1' child-align='UpperCenter'>
       <ss-row pref-width='34' pref-height='4.5' child-align='MiddleLeft'>
-        <text text='Active realm' font-size='2.6' color='~muted' align='CaplineLeft' />
+        <text text='Active realm' font-size='3' color='~muted' align='CaplineLeft' />
       </ss-row>
       <ss-button id='ppv3' on-click='select-ppv3' icon='ScoreSaber.Resources.icons.check.png' icon-color='~primary' icon-size='2.8' text='PPv3' font-size='3.2' pref-width='34' pref-height='6' />
       <ss-button id='main' on-click='select-main' icon='ScoreSaber.Resources.icons.check.png' icon-color='~primary' icon-size='2.8' text='Main' font-size='3.2' pref-width='34' pref-height='6' />

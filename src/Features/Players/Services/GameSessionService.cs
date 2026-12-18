@@ -108,7 +108,8 @@ namespace ScoreSaber.Features.Players.Services {
                 return false;
             }
 
-            bool updateLoginStatus = notifyStatus || !HasAuthenticatedSession;
+            bool wasSignedIn = HasAuthenticatedSession;
+            bool updateLoginStatus = notifyStatus || !wasSignedIn;
             if (updateLoginStatus) {
                 ChangeLoginStatus(LoginStatus.InProgress, "Signing into ScoreSaber...", notifyStatus);
             }
@@ -121,7 +122,7 @@ namespace ScoreSaber.Features.Players.Services {
 
             while (attempts < 4) {
 
-                var authenticated = await AuthenticateWithScoreSaber(playerInfo);
+                var authenticated = await AuthenticateWithScoreSaber(playerInfo, awaitRealms: updateLoginStatus, notifyRealmChange: wasSignedIn);
 
                 if (authenticated) {
                     string successText = PlayerPresentation.GetLoginSuccessText(LocalPlayerInfo.playerId);
@@ -145,7 +146,7 @@ namespace ScoreSaber.Features.Players.Services {
             return false;
         }
 
-        private Task<bool> RefreshUploadTrustSession(CancellationToken cancellationToken) => AuthenticateWithScoreSaber(LocalPlayerInfo);
+        private Task<bool> RefreshUploadTrustSession(CancellationToken cancellationToken) => AuthenticateWithScoreSaber(LocalPlayerInfo, awaitRealms: false, notifyRealmChange: true);
 
         private async Task<LocalPlayerInfo> CreatePlatformPlayerInfo(CancellationToken cancellationToken) {
             var authToken = await _platformAuthentication.GetAuthToken();
@@ -191,7 +192,7 @@ namespace ScoreSaber.Features.Players.Services {
             return new LocalPlayerInfo(playerId, playerName, friends, "3", _buildMetadata.DevelopmentAuthNonce);
         }
 
-        private async Task<bool> AuthenticateWithScoreSaber(LocalPlayerInfo playerInfo) {
+        private async Task<bool> AuthenticateWithScoreSaber(LocalPlayerInfo playerInfo, bool awaitRealms, bool notifyRealmChange) {
 
 
             try {
@@ -212,11 +213,17 @@ namespace ScoreSaber.Features.Players.Services {
                         return false;
                     }
 
+                    playerInfo.playerKey = authResult.Session.SessionKey;
+                    if (awaitRealms) {
+                        await _realms.Refresh(_apiClient, authResult.Session, notifySelectionChange: notifyRealmChange);
+                    }
+
                     GameSession = authResult.Session;
                     LocalPlayerInfo = playerInfo;
                     LastAuthenticatedAtUtc = DateTime.UtcNow;
-                    playerInfo.playerKey = authResult.Session.SessionKey;
-                    _realms.Refresh(_apiClient, GameSession).RunTask();
+                    if (!awaitRealms) {
+                        _realms.Refresh(_apiClient, GameSession, notifySelectionChange: notifyRealmChange).RunTask();
+                    }
                     return true;
                 }
             } catch (OperationCanceledException) {

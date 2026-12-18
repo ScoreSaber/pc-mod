@@ -49,7 +49,9 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             nameof(DownEnabled),
             nameof(ErrorTitle),
             nameof(ErrorText),
-            nameof(LeaderboardStatusText)
+            nameof(LeaderboardStatusLabel),
+            nameof(StatusStarsActive),
+            nameof(LeaderboardStatusStars)
         };
 
         private static readonly LeaderboardScreenScope[] Scopes = {
@@ -78,8 +80,12 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         private readonly ScoreSaberButton _filterPlaysButton = null;
         [UIComponent("error-state")]
         private readonly RectTransform _errorState = null;
-        [UIComponent("status-chip-background")]
-        private readonly ImageView _statusChipBackground = null;
+        [UIComponent("status-chip-root")]
+        private readonly RectTransform _statusChipRoot = null;
+        [UIComponent("status-chip-badge")]
+        private readonly RectTransform _statusChipBadge = null;
+        [UIComponent("status-chip-label")]
+        private readonly CurvedTextMeshPro _statusChipLabel = null;
         [UIComponent("profile-detail-view")]
         private readonly ProfileDetailView _profileDetailView = null;
         [UIComponent("realm-switcher")]
@@ -101,6 +107,7 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         private bool _hasShownStatus;
         private LeaderboardStatus? _shownStatus;
         private LeaderboardScreenStatus _shownScreenStatus;
+        private ImageView _statusChipSegmentFill;
         private LeaderboardModalFlow _modalFlow;
         private GameSessionService _gameSessionService;
         private DiContainer _container;
@@ -153,7 +160,7 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
                 new IconSegmentedControl.DataItem(PlatformGlobalLeaderboardIcon(ref _platformLeaderboardViewController), "Global"),
                 new IconSegmentedControl.DataItem(PlatformAroundPlayerLeaderboardIcon(ref _platformLeaderboardViewController), "Around you"),
                 new IconSegmentedControl.DataItem(PlatformFriendsLeaderboardIcon(ref _platformLeaderboardViewController), "Friends"),
-                new IconSegmentedControl.DataItem(_countryIcon, "Country")
+                new IconSegmentedControl.DataItem(_countryIcon, LocationScopeHint())
             };
         }
 
@@ -173,7 +180,59 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         private bool FooterActive => PersonalBestActive || MyPlaysEntryActive || MyPlaysControlsActive;
 
         [UIValue("personal-best-active")]
-        private bool PersonalBestActive => !MyPlaysEntryActive && !MyPlaysControlsActive && _state.Leaderboard?.PlayerScore != null && _settings.Current.Shows(LeaderboardElement.PersonalBest);
+        private bool PersonalBestActive => ShouldShowPersonalBestRow();
+
+        private bool ShouldShowPersonalBestRow() {
+            if (MyPlaysEntryActive || MyPlaysControlsActive || _state.Leaderboard?.PlayerScore == null) {
+                return false;
+            }
+
+            Settings settings = _settings.Current;
+            if (!settings.Shows(LeaderboardElement.PersonalBest) || settings.personalBestRowMode == PersonalBestRowMode.Hidden) {
+                return false;
+            }
+
+            if (settings.personalBestRowMode == PersonalBestRowMode.HideWhenListed && IsLocalPlayerInCurrentScores()) {
+                return false;
+            }
+
+            return true;
+        }
+
+        private bool IsLocalPlayerInCurrentScores() {
+            if (!ScoresActive) {
+                return false;
+            }
+
+            ScoreMap[] scores = _state.Leaderboard?.Scores;
+            if (scores == null || scores.Length == 0) {
+                return false;
+            }
+
+            string localPlayerId = _gameSessionService.GameSession?.PlayerId;
+            if (string.IsNullOrEmpty(localPlayerId)) {
+                localPlayerId = _gameSessionService.LocalPlayerInfo?.playerId;
+            }
+
+            if (string.IsNullOrEmpty(localPlayerId)) {
+                localPlayerId = _state.Leaderboard?.PlayerScore?.Score?.Player?.Id;
+            }
+
+            if (string.IsNullOrEmpty(localPlayerId)) {
+                return false;
+            }
+
+            for (int i = 0; i < scores.Length; i++) {
+                if (string.Equals(scores[i].Score?.Player?.Id, localPlayerId, StringComparison.Ordinal)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private string LocationScopeHint() =>
+            string.Equals(_settings.Current.locationFilterMode, "Region", StringComparison.OrdinalIgnoreCase) ? "Region" : "Country";
 
         [UIValue("my-plays-entry-active")]
         private bool MyPlaysEntryActive => _scope == LeaderboardScreenScope.AroundPlayer && !_state.ViewingPlayerPlays;
@@ -203,8 +262,8 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         [UIValue("error-text")]
         private string ErrorText => _state.ErrorText;
 
-        [UIValue("leaderboard-status-text")]
-        private string LeaderboardStatusText {
+        [UIValue("leaderboard-status-label")]
+        private string LeaderboardStatusLabel {
             get {
                 if (_state.Status == LeaderboardScreenStatus.Loading) {
                     return string.Empty;
@@ -216,12 +275,31 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
                 }
 
                 return details.Status switch {
-                    LeaderboardStatus.Ranked when details.Stars > 0 => "RANKED  ★  " + details.Stars.ToString("0.00", CultureInfo.InvariantCulture),
                     LeaderboardStatus.Ranked => "RANKED",
                     LeaderboardStatus.Qualified => "QUALIFIED",
                     LeaderboardStatus.Loved => "LOVED",
                     _ => "UNRANKED"
                 };
+            }
+        }
+
+        [UIValue("status-stars-active")]
+        private bool StatusStarsActive {
+            get {
+                LeaderboardDetails details = _state.Leaderboard?.LeaderboardInfo.Leaderboard;
+                return _state.Status != LeaderboardScreenStatus.Loading &&
+                    details?.Status == LeaderboardStatus.Ranked &&
+                    details.Stars > 0;
+            }
+        }
+
+        [UIValue("leaderboard-status-stars")]
+        private string LeaderboardStatusStars {
+            get {
+                LeaderboardDetails details = _state.Leaderboard?.LeaderboardInfo.Leaderboard;
+                return details != null && details.Stars > 0
+                    ? details.Stars.ToString("0.00", CultureInfo.InvariantCulture)
+                    : string.Empty;
             }
         }
 
@@ -265,7 +343,7 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         [UIAction("#post-parse")]
         private void Parsed() {
             ApplyCanvasRaycastPadding();
-            _statusChipBackground.color = LeaderboardStyle.WithAlpha(LeaderboardStyle.Panel, 0.96f);
+            InitializeStatusChip();
             DisableHoverScale(_pageUpButton);
             DisableHoverScale(_pageDownButton);
 
@@ -289,10 +367,11 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
 
             _tableDataSource = new RecycledRowTableSource<ScoreMap, LeaderboardScoreRowView>(6.6f, InitializeRow,
                 (row, score, index) => {
+                    bool showSeparator = index < _tableDataSource.Items.Count - 1;
                     if (score.IsPlayerPlayHistory) {
-                        row.Bind(score, _ranked, score.Score.PersonalBest, rankOverride: _state.PageStartRank + index);
+                        row.Bind(score, _ranked, score.Score.PersonalBest, showSeparator: showSeparator, rankOverride: _state.PageStartRank + index);
                     } else {
-                        row.Bind(score, _ranked, score.Score.Player.Id == _gameSessionService.LocalPlayerInfo?.playerId);
+                        row.Bind(score, _ranked, score.Score.Player.Id == _gameSessionService.LocalPlayerInfo?.playerId, showSeparator: showSeparator);
                     }
                 });
             _tableView = _leaderboardList.GetTableView();
@@ -313,6 +392,7 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
 
         internal void ApplyState(LeaderboardScreenState state) {
             _state = state;
+            UpdateLocationScopeHint();
             foreach (string binding in StateBindings) {
                 NotifyPropertyChanged(binding);
             }
@@ -323,17 +403,21 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
 
             LeaderboardMap leaderboard = state.Leaderboard;
             LeaderboardStatus? status = leaderboard?.LeaderboardInfo.Leaderboard.Status;
-            Color chipColor = LeaderboardStyle.WithAlpha(status switch {
-                LeaderboardStatus.Ranked => LeaderboardStyle.Positive,
-                LeaderboardStatus.Qualified => LeaderboardStyle.Qualified,
-                LeaderboardStatus.Loved => LeaderboardStyle.Loved,
-                _ => LeaderboardStyle.Panel
-            }, 0.96f);
+            (Color segmentColor, Color labelColor) = StatusChipColors(status);
             if (state.Status != LeaderboardScreenStatus.Loading && (!_hasShownStatus || status != _shownStatus)) {
                 _hasShownStatus = true;
                 _shownStatus = status;
-                _animator.FadeColor(_statusChipBackground, chipColor, UIAnimator.Standard);
-                _animator.Pop(_statusChipBackground.transform.parent);
+                if (_statusChipSegmentFill != null) {
+                    _animator.FadeColor(_statusChipSegmentFill, segmentColor, UIAnimator.Standard);
+                }
+
+                if (_statusChipLabel != null) {
+                    _statusChipLabel.color = labelColor;
+                }
+
+                if (_statusChipRoot != null) {
+                    _animator.Pop(_statusChipRoot);
+                }
             }
 
             _ranked = status == LeaderboardStatus.Ranked;
@@ -347,7 +431,7 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             }
 
             if (PersonalBestActive) {
-                _personalBestView.Bind(leaderboard.PlayerScore, _ranked, false, showSeparator: false);
+                _personalBestView.Bind(leaderboard.PlayerScore, _ranked, false, showSeparator: false, showBackground: true);
                 if (ScoresActive) {
                     _animator.Appear(_personalBestView.Content, new Vector2(0f, -1.6f), UIAnimator.Standard, revealed * UIAnimator.Step + 0.06f);
                 } else {
@@ -537,8 +621,15 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             return contentRoot.parent == platformRoot ? contentRoot : null;
         }
 
-        private void InitializeRow(LeaderboardScoreRowView row) =>
-            row.Initialize(_settings, _remoteImageService, _materials, _deviceIcons, score => ScoreSelected?.Invoke(score), playerId => PlayerSelected?.Invoke(playerId), _animator);
+        private void InitializeRow(LeaderboardScoreRowView row) {
+            LeaderboardTableView platformTableView = _platformLeaderboardViewController != null
+                ? PlatformLeaderboardTableView(ref _platformLeaderboardViewController)
+                : null;
+            Image separatorTemplate = platformTableView != null && platformTableView._cellPrefab != null
+                ? platformTableView._cellPrefab._separatorImage
+                : null;
+            row.Initialize(_settings, _remoteImageService, _materials, _deviceIcons, score => ScoreSelected?.Invoke(score), playerId => PlayerSelected?.Invoke(playerId), _animator, separatorTemplate);
+        }
 
         private void SelectScopeIcon() {
             if (_scopeSegmentedControl == null) {
@@ -548,6 +639,23 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             int index = Array.IndexOf(Scopes, _scope);
             if (index >= 0 && index < _scopeSegmentedControl.cells.Count) {
                 _scopeSegmentedControl.SelectCellWithNumber(index);
+            }
+        }
+
+        private void UpdateLocationScopeHint() {
+            if (_scopeSegmentedControl == null || _scopeSegmentedControl.cells == null || _scopeSegmentedControl.cells.Count < Scopes.Length) {
+                return;
+            }
+
+            string hint = LocationScopeHint();
+            if (_scopeItems != null && _scopeItems.Count >= Scopes.Length && _scopeItems[Scopes.Length - 1].hintText != hint) {
+                _scopeItems[Scopes.Length - 1] = new IconSegmentedControl.DataItem(_countryIcon, hint);
+            }
+
+            SegmentedControlCell locationCell = _scopeSegmentedControl.cells[Scopes.Length - 1];
+            HoverHint hoverHint = locationCell != null ? locationCell.GetComponentInChildren<HoverHint>(true) : null;
+            if (hoverHint != null && hoverHint.text != hint) {
+                hoverHint.text = hint;
             }
         }
 
@@ -617,6 +725,49 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
 
         private static bool IsCustomLevelWarningText(string text) =>
             !string.IsNullOrEmpty(text) && text.IndexOf("custom levels", StringComparison.OrdinalIgnoreCase) >= 0;
+
+        private void InitializeStatusChip() {
+            if (_statusChipRoot != null) {
+                const float radius = 0.75f;
+                ImageView housing = UIElements.CreateImage(_statusChipRoot, "StatusChipHousing", Vector2.zero, Vector2.zero);
+                UIElements.Stretch(housing.rectTransform);
+                housing.transform.SetAsFirstSibling();
+                housing.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+                _materials.ConfigureRoundedRect(housing, radius);
+                UIElements.Skew(housing);
+                housing.color = new Color(0.03f, 0.05f, 0.09f, 0.44f);
+            }
+
+            if (_statusChipBadge != null) {
+                _statusChipSegmentFill = UIElements.CreateImage(_statusChipBadge, "StatusChipSegment", Vector2.zero, Vector2.zero);
+                UIElements.Stretch(_statusChipSegmentFill.rectTransform);
+                _statusChipSegmentFill.transform.SetAsFirstSibling();
+                _statusChipSegmentFill.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+                _materials.ConfigureRoundedRect(_statusChipSegmentFill, 0.75f);
+                UIElements.Skew(_statusChipSegmentFill);
+
+                (Color segmentColor, Color labelColor) = StatusChipColors(null);
+                _statusChipSegmentFill.color = segmentColor;
+                if (_statusChipLabel != null) {
+                    _statusChipLabel.color = labelColor;
+                }
+            }
+        }
+
+        private static (Color Segment, Color Label) StatusChipColors(LeaderboardStatus? status) => status switch {
+            LeaderboardStatus.Ranked => (
+                LeaderboardStyle.WithAlpha(LeaderboardStyle.Ranked, 0.17f),
+                LeaderboardStyle.RankedText),
+            LeaderboardStatus.Qualified => (
+                LeaderboardStyle.WithAlpha(LeaderboardStyle.Qualified, 0.17f),
+                LeaderboardStyle.QualifiedText),
+            LeaderboardStatus.Loved => (
+                LeaderboardStyle.WithAlpha(LeaderboardStyle.Loved, 0.17f),
+                LeaderboardStyle.LovedText),
+            _ => (
+                Color.clear,
+                LeaderboardStyle.Muted)
+        };
 
         private static bool TryGetCurrentCustomBeatmapKey(out BeatmapKey beatmapKey) {
             PlatformLeaderboardViewController platformLeaderboardViewController = _currentPlatformLeaderboardViewController;

@@ -190,7 +190,7 @@ namespace ScoreSaber.Core.Presentation.BSML {
 
             GameObject labelObject = _textTag.CreateObject(contentRect);
             CurvedTextMeshPro label = labelObject.GetComponent<CurvedTextMeshPro>();
-            label.fontSize = 2.4f;
+            label.fontSize = 2.8f;
             label.fontStyle = FontStyles.Bold;
             label.color = LeaderboardStyle.Foreground;
             label.alignment = TextAlignmentOptions.Capline;
