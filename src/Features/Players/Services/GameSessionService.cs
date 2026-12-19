@@ -57,7 +57,7 @@ namespace ScoreSaber.Features.Players.Services {
             Status = loginStatus;
             StatusText = status;
             if (loginStatus == LoginStatus.Error || loginStatus == LoginStatus.None) {
-                _realms.Revoke();
+                _realms.Revoke(sessionExpired: true);
             }
             if (notify) {
                 LoginStatusChanged?.Invoke(Status, StatusText);
@@ -67,6 +67,9 @@ namespace ScoreSaber.Features.Players.Services {
         public void EnsureAuthenticated() => EnsureAuthenticated(false, CancellationToken.None).RunTask();
 
         internal void RefreshRealms() {
+            if (Status == LoginStatus.InProgress) {
+                return;
+            }
             if (_realms.Session == null) {
                 EnsureAuthenticated(true, CancellationToken.None).RunTask();
             } else {
@@ -98,7 +101,7 @@ namespace ScoreSaber.Features.Players.Services {
                 return _signInTask;
             }
 
-            _signInTask = RefreshUploadTrustSession(cancellationToken);
+            _signInTask = AuthenticateWithScoreSaber(LocalPlayerInfo, awaitRealms: false);
             return _signInTask;
         }
 
@@ -108,8 +111,7 @@ namespace ScoreSaber.Features.Players.Services {
                 return false;
             }
 
-            bool wasSignedIn = HasAuthenticatedSession;
-            bool updateLoginStatus = notifyStatus || !wasSignedIn;
+            bool updateLoginStatus = notifyStatus || !HasAuthenticatedSession;
             if (updateLoginStatus) {
                 ChangeLoginStatus(LoginStatus.InProgress, "Signing into ScoreSaber...", notifyStatus);
             }
@@ -122,7 +124,7 @@ namespace ScoreSaber.Features.Players.Services {
 
             while (attempts < 4) {
 
-                var authenticated = await AuthenticateWithScoreSaber(playerInfo, awaitRealms: updateLoginStatus, notifyRealmChange: wasSignedIn);
+                var authenticated = await AuthenticateWithScoreSaber(playerInfo, awaitRealms: updateLoginStatus);
 
                 if (authenticated) {
                     string successText = PlayerPresentation.GetLoginSuccessText(LocalPlayerInfo.playerId);
@@ -145,8 +147,6 @@ namespace ScoreSaber.Features.Players.Services {
 
             return false;
         }
-
-        private Task<bool> RefreshUploadTrustSession(CancellationToken cancellationToken) => AuthenticateWithScoreSaber(LocalPlayerInfo, awaitRealms: false, notifyRealmChange: true);
 
         private async Task<LocalPlayerInfo> CreatePlatformPlayerInfo(CancellationToken cancellationToken) {
             var authToken = await _platformAuthentication.GetAuthToken();
@@ -192,9 +192,7 @@ namespace ScoreSaber.Features.Players.Services {
             return new LocalPlayerInfo(playerId, playerName, friends, "3", _buildMetadata.DevelopmentAuthNonce);
         }
 
-        private async Task<bool> AuthenticateWithScoreSaber(LocalPlayerInfo playerInfo, bool awaitRealms, bool notifyRealmChange) {
-
-
+        private async Task<bool> AuthenticateWithScoreSaber(LocalPlayerInfo playerInfo, bool awaitRealms) {
             try {
                 Plugin.Log.Debug($"Authenticating ScoreSaber player {playerInfo.playerId} with {CountFriendIds(playerInfo.playerFriends)} friends");
                 var request = new GameAuthenticationRequest {
@@ -214,15 +212,21 @@ namespace ScoreSaber.Features.Players.Services {
                     }
 
                     playerInfo.playerKey = authResult.Session.SessionKey;
-                    if (awaitRealms) {
-                        await _realms.Refresh(_apiClient, authResult.Session, notifySelectionChange: notifyRealmChange);
+                    bool initialLogin = !HasAuthenticatedSession;
+                    if (initialLogin) {
+                        await _realms.Refresh(_apiClient, authResult.Session, notifySelectionChange: false);
                     }
 
                     GameSession = authResult.Session;
                     LocalPlayerInfo = playerInfo;
                     LastAuthenticatedAtUtc = DateTime.UtcNow;
-                    if (!awaitRealms) {
-                        _realms.Refresh(_apiClient, GameSession, notifySelectionChange: notifyRealmChange).RunTask();
+                    if (!initialLogin) {
+                        Task discovery = _realms.Refresh(_apiClient, GameSession);
+                        if (awaitRealms) {
+                            await discovery;
+                        } else {
+                            discovery.RunTask();
+                        }
                     }
                     return true;
                 }

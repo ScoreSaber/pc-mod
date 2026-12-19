@@ -149,26 +149,35 @@ namespace ScoreSaber.Core.Api {
         }
 
         public Task<List<RealmSummary>> GetRealms(GameSession session, CancellationToken cancellationToken) =>
-            _client.GetRealmsAsync(session.SessionId, session.SessionKey, cancellationToken);
+            _client.GetRealmsAsync(GetSessionId(session), GetSessionKey(session), cancellationToken);
 
         private async Task<T> ReadRealm<T>(Func<int?, GameSession, Task<T>> read, CancellationToken token, bool includeViewer = false) {
             while (true) {
                 token.ThrowIfCancellationRequested();
                 int revision = _realms.Revision;
                 int? id = _realms.Id;
-                GameSession session = id.HasValue || includeViewer ? _realms.Session : null;
+                bool ppv3 = _realms.IsPPv3;
+                GameSession viewer = _realms.Session;
+                GameSession session = id.HasValue && (includeViewer || _realms.RequiresSession) ? viewer : null;
                 try {
                     T result = await read(id, session);
                     token.ThrowIfCancellationRequested();
-                    if (_realms.Revision == revision) {
+                    if (_realms.Revision == revision && _realms.Session == viewer) {
                         return result;
                     }
-                } catch (GeneratedApiException ex) when (id.HasValue && (ex.StatusCode == 401 || ex.StatusCode == 403
-                    || (ex.StatusCode == 404 && ex.Response?.IndexOf("Realm not found", StringComparison.OrdinalIgnoreCase) >= 0))) {
+                } catch (GeneratedApiException ex) {
                     token.ThrowIfCancellationRequested();
-                    if (_realms.Revision == revision && _realms.Session == session) {
-                        _realms.Revoke(sessionExpired: ex.StatusCode == 401);
+                    if (_realms.Revision != revision || _realms.Session != viewer) {
+                        continue;
                     }
+
+                    bool expired = session != null && ex.StatusCode == 401;
+                    bool missing = ex.StatusCode == 404 && ex.Response?.IndexOf("Realm not found", StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool unavailable = ppv3 && (ex.StatusCode == 401 || ex.StatusCode == 403 || missing);
+                    if (!expired && !unavailable) {
+                        throw;
+                    }
+                    _realms.Revoke(sessionExpired: expired);
                 }
             }
         }

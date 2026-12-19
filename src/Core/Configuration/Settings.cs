@@ -10,6 +10,7 @@ namespace ScoreSaber.Core.Configuration {
 
         public int fileVersion { get; set; }
         public HashSet<string> ppv3Players { get; } = new HashSet<string>();
+        public HashSet<string> mainRealmPlayers { get; } = new HashSet<string>();
         public bool disableScoreSaber { get; set; }
         public bool showLocalPlayerRank { get; set; }
         [JsonConverter(typeof(LeaderboardElementSetConverter))]

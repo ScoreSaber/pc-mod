@@ -11,12 +11,16 @@ namespace ScoreSaber.Features.Realms {
     internal sealed class RealmSelection : IDisposable {
         private readonly SettingsService _settings;
         private CancellationTokenSource _discovery;
+        private int? _mainId;
         private int? _ppv3Id;
+        private bool _publicPPv3;
 
         internal GameSession Session { get; private set; }
         internal int? Id { get; private set; }
         internal int Revision { get; private set; }
         internal bool CanViewPPv3 => _ppv3Id.HasValue;
+        internal bool IsPPv3 => CanViewPPv3 && Id == _ppv3Id;
+        internal bool RequiresSession => IsPPv3 && !_publicPPv3;
         internal event Action Changed;
         internal event Action AccessChanged;
 
@@ -37,16 +41,29 @@ namespace ScoreSaber.Features.Realms {
 
             _discovery = new CancellationTokenSource();
             CancellationToken token = _discovery.Token;
-            int? id = null;
+            int? mainId = _mainId;
+            int? ppv3Id = null;
+            bool publicPPv3 = false;
             try {
-                var realms = await api.GetRealms(session, token);
+                var realms = await api.GetRealms(null, token);
+                token.ThrowIfCancellationRequested();
+                mainId = RealmId(realms
+                    .Where(realm => realm.Name != "PPv3" && realm.EndDate == null)
+                    .OrderBy(realm => realm.StartDate, StringComparer.Ordinal)
+                    .FirstOrDefault());
                 var ppv3 = realms.FirstOrDefault(realm => realm.Name == "PPv3");
-                if (ppv3 != null && ppv3.Id > 0 && ppv3.Id <= int.MaxValue && ppv3.Id % 1 == 0) {
-                    id = Convert.ToInt32(ppv3.Id);
+                publicPPv3 = ppv3 != null;
+                if (!publicPPv3) {
+                    realms = await api.GetRealms(session, token);
+                    ppv3 = realms.FirstOrDefault(realm => realm.Name == "PPv3");
+                }
+                if (ppv3?.IsAcceptingScores == true) {
+                    ppv3Id = RealmId(ppv3);
                 }
             } catch (Exception) when (token.IsCancellationRequested) {
                 return;
             } catch (ApiException ex) when (ex.StatusCode == 401) {
+                _mainId = mainId;
                 Revoke(sessionExpired: true);
                 return;
             } catch (Exception ex) {
@@ -54,35 +71,48 @@ namespace ScoreSaber.Features.Realms {
             }
 
             if (!token.IsCancellationRequested) {
-                SetAccess(id, notifySelectionChange: notifySelectionChange);
+                _mainId = mainId;
+                SetAccess(ppv3Id, publicPPv3, notifySelectionChange: notifySelectionChange);
             }
         }
+
+        private static int? RealmId(RealmSummary realm) =>
+            realm != null && realm.Id > 0 && realm.Id <= int.MaxValue && realm.Id % 1 == 0 ? (int?)realm.Id : null;
 
         internal void Select(bool ppv3) {
             if (Session == null || (ppv3 && !CanViewPPv3)) {
                 return;
             }
 
-            var players = _settings.Current.ppv3Players;
-            if (ppv3 ? players.Add(Session.PlayerId) : players.Remove(Session.PlayerId)) {
+            var settings = _settings.Current;
+            var chosen = ppv3 ? settings.ppv3Players : settings.mainRealmPlayers;
+            var other = ppv3 ? settings.mainRealmPlayers : settings.ppv3Players;
+            if (chosen.Add(Session.PlayerId)) {
+                other.Remove(Session.PlayerId);
                 _settings.Save();
             }
-            SetAccess(_ppv3Id);
+            SetAccess(_ppv3Id, _publicPPv3);
         }
 
         internal void Revoke(bool sessionExpired = false) {
             CancelDiscovery();
-            if (sessionExpired) {
+            bool signedOut = sessionExpired && Session != null;
+            if (signedOut) {
                 Session = null;
             }
-            SetAccess(null);
+            SetAccess(null, playerChanged: signedOut);
         }
 
-        private void SetAccess(int? ppv3Id, bool playerChanged = false, bool notifySelectionChange = true) {
+        private void SetAccess(int? ppv3Id, bool publicPPv3 = false, bool playerChanged = false, bool notifySelectionChange = true) {
             bool accessChanged = _ppv3Id != ppv3Id;
+            bool visibilityChanged = IsPPv3 && _publicPPv3 != publicPPv3;
             _ppv3Id = ppv3Id;
-            int? selected = _settings.Current.ppv3Players.Contains(Session?.PlayerId) ? ppv3Id : null;
-            if (Id != selected || playerChanged) {
+            _publicPPv3 = publicPPv3;
+            var settings = _settings.Current;
+            bool usePPv3 = CanViewPPv3 && Session != null && !settings.mainRealmPlayers.Contains(Session.PlayerId)
+                && (publicPPv3 || settings.ppv3Players.Contains(Session.PlayerId));
+            int? selected = usePPv3 ? ppv3Id : _mainId;
+            if (Id != selected || playerChanged || visibilityChanged) {
                 Id = selected;
                 Revision++;
                 if (notifySelectionChange) {

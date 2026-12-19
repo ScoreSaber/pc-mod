@@ -42,7 +42,7 @@ namespace ScoreSaber.Features.Realms {
         }
 
         private void Render() {
-            bool ppv3 = _realms.Id.HasValue;
+            bool ppv3 = _realms.IsPPv3;
             bool unlocked = _realms.CanViewPPv3;
             _trigger.DefaultColor = ppv3 ? LeaderboardStyle.PP : LeaderboardStyle.Muted;
             _main.Icon.gameObject.SetActive(!ppv3);
