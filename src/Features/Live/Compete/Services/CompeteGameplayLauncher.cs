@@ -55,7 +55,7 @@ namespace ScoreSaber.Features.Live.Compete.Services {
             try {
                 ColorScheme colorScheme = playerData.colorSchemesSettings.GetOverrideColorScheme();
                 _menuTransitionsHelper.StartStandardLevel(
-                    "Solo",
+                    GameMode.Solo,
                     song.BeatmapKey,
                     song.BeatmapLevel,
                     playerData.overrideEnvironmentSettings,

@@ -4,7 +4,7 @@
     <stack pref-width='62' pref-height='15' flexible-width='0' flexible-height='0'>
       <ss-row id='player-root' active='~player-active' pref-width='62' pref-height='15' child-align='MiddleLeft' spacing='2.6'>
         <ss-col pref-width='13' pref-height='15' child-align='MiddleCenter'>
-          <image id='avatar-image' ss-skew='true' ss-outline-color='~avatar-ring' preserve-aspect='true' pref-width='11.2' pref-height='11.2' />
+          <clickable-image id='avatar-image' ss-skew='true' on-click='clicked-profile' hover-hint='View profile' ss-outline-color='~avatar-ring' preserve-aspect='true' pref-width='11.2' pref-height='11.2' />
         </ss-col>
 
         <ss-col pref-width='46.4' pref-height='15' child-align='MiddleLeft' spacing='1.2'>

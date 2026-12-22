@@ -56,12 +56,6 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             rect.offsetMax = new Vector2(-insetX, -insetY);
         }
 
-        internal static void PlayClickSound() {
-            if (BeatSaberUI.BasicUIAudioManager != null) {
-                BeatSaberUI.BasicUIAudioManager.HandleButtonClickEvent();
-            }
-        }
-
         internal static void ShowModal(ModalView modal, bool animated = true, bool moveToCenter = true, int? minSortingOrder = null, Action position = null) {
             if (modal == null) {
                 return;

@@ -298,7 +298,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
                 return;
             }
 
-            UIElements.PlayClickSound();
+            ButtonClickSound.Play();
             _selected(_score);
         }
 
@@ -307,7 +307,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
                 return;
             }
 
-            UIElements.PlayClickSound();
+            ButtonClickSound.Play();
             _playerSelected(_score.Score.Player.Id);
         }
 

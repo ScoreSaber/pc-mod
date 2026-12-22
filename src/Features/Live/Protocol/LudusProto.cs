@@ -192,7 +192,7 @@ namespace ScoreSaber.Features.Live.Protocol {
             ProtoLudusEnvelope frame;
             try {
                 using (var stream = new MemoryStream(bytes)) {
-                    frame = Serializer.Deserialize<ProtoLudusEnvelope>(stream);
+                    frame = Serializer.Merge(stream, new ProtoLudusEnvelope());
                 }
             } catch (Exception ex) {
                 Plugin.Log.Warn($"Failed to parse ludus protobuf frame: {ex.Message}");
@@ -280,7 +280,7 @@ namespace ScoreSaber.Features.Live.Protocol {
             envelope.Sequence = sequence;
             envelope.ClientTimeUnixMs = clientTimeUnixMs;
             using (var stream = new MemoryStream()) {
-                Serializer.Serialize(stream, envelope);
+                Serializer.NonGeneric.Serialize(stream, envelope);
                 return stream.ToArray();
             }
         }

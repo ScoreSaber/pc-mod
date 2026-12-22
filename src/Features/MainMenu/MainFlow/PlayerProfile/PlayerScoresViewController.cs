@@ -462,7 +462,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                 return;
             }
 
-            UIElements.PlayClickSound();
+            ButtonClickSound.Play();
             OpenProfileModal(_profile.Id);
         }
 

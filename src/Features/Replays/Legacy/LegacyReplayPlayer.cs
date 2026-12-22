@@ -80,6 +80,7 @@ namespace ScoreSaber.Features.Replays.Legacy {
 
             _desktopCamera = Resources.FindObjectsOfTypeAll<Camera>().First(x => (x.name == "RecorderCamera"));
 
+            _desktopCamera.SetHeadsetRendering(false);
             _desktopCamera.fieldOfView = _settings.Current.replayCameraFOV;
             _desktopCamera.transform.position = new Vector3(_desktopCamera.transform.position.x, _desktopCamera.transform.position.y, _desktopCamera.transform.position.z);
             _desktopCamera.gameObject.SetActive(true);
@@ -92,12 +93,16 @@ namespace ScoreSaber.Features.Replays.Legacy {
             // camera2 finds these cameras by object path, so keep the names and hierarchy stable
             GameObject spectatorObject = new GameObject("SpectatorParent");
             _spectatorCamera = UnityEngine.Object.Instantiate(_desktopCamera);
+#if BEAT_SABER_1_46_0
+            // the game's only listener is under the disabled MainCamera, add after cloning so there's just one
+            _desktopCamera.gameObject.AddComponent<AudioListener>();
+#endif
             spectatorObject.transform.position = _roomSettings.Center;
             Quaternion rotation = new Quaternion {
                 eulerAngles = new Vector3(0.0f, _roomSettings.Rotation, 0.0f)
             };
             spectatorObject.transform.rotation = rotation;
-            _spectatorCamera.stereoTargetEye = StereoTargetEyeMask.Both;
+            _spectatorCamera.SetHeadsetRendering(true);
             _mainCamera.CopyTrackedPoseDriverTo(_spectatorCamera);
             _spectatorCamera.gameObject.SetActive(true);
             _spectatorCamera.depth = 0;

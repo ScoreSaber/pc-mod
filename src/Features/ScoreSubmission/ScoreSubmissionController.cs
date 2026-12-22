@@ -48,7 +48,7 @@ namespace ScoreSaber.Features.ScoreSubmission {
         }
 
         private void HandleStandardLevelFinished(StandardLevelScenesTransitionSetupData transition, LevelCompletionResults results) {
-            HandleLevelFinished(new ScoreSubmissionRequest(transition.gameMode, transition.GetBeatmapLevel(), transition.GetBeatmapKey(), results, transition.practiceSettings != null, results.endSongTime));
+            HandleLevelFinished(new ScoreSubmissionRequest(transition.GetGameMode(), transition.GetBeatmapLevel(), transition.GetBeatmapKey(), results, transition.practiceSettings != null, results.endSongTime));
         }
 
         private void HandleMultiplayerLevelFinished(MultiplayerLevelScenesTransitionSetupData transition, MultiplayerResultsData resultsData) {
@@ -65,7 +65,7 @@ namespace ScoreSaber.Features.ScoreSubmission {
                 return;
             }
 
-            HandleLevelFinished(new ScoreSubmissionRequest(transition.gameMode, transition.GetBeatmapLevel(), transition.GetBeatmapKey(), multiplayerResults.levelCompletionResults, false, multiplayerResults.levelCompletionResults.endSongTime));
+            HandleLevelFinished(new ScoreSubmissionRequest(transition.GetGameMode(), transition.GetBeatmapLevel(), transition.GetBeatmapKey(), multiplayerResults.levelCompletionResults, false, multiplayerResults.levelCompletionResults.endSongTime));
         }
 
         private void HandleLevelFinished(ScoreSubmissionRequest request) {
@@ -144,12 +144,12 @@ namespace ScoreSaber.Features.ScoreSubmission {
                 return true;
             }
 
-            if (request.Results.multipliedScore > playerScore.ModifiedScore) {
-                Plugin.Log.Debug($"Score beats cached API PB ({request.Results.multipliedScore} > {playerScore.ModifiedScore}); showing score upload status");
+            if (request.Results.GetMultipliedScore() > playerScore.ModifiedScore) {
+                Plugin.Log.Debug($"Score beats cached API PB ({request.Results.GetMultipliedScore()} > {playerScore.ModifiedScore}); showing score upload status");
                 return true;
             }
 
-            Plugin.Log.Debug($"Score did not beat cached API PB ({request.Results.multipliedScore} <= {playerScore.ModifiedScore}); uploading silently");
+            Plugin.Log.Debug($"Score did not beat cached API PB ({request.Results.GetMultipliedScore()} <= {playerScore.ModifiedScore}); uploading silently");
             return false;
         }
 
@@ -167,7 +167,7 @@ namespace ScoreSaber.Features.ScoreSubmission {
                 return false;
             }
 
-            if (request.GameMode != "Solo" && request.GameMode != "Multiplayer") {
+            if (request.GameMode != GameMode.Solo && request.GameMode != GameMode.Multiplayer) {
                 reason = "unsupported game mode";
                 return false;
             }
@@ -182,7 +182,7 @@ namespace ScoreSaber.Features.ScoreSubmission {
                 return false;
             }
 
-            if (request.Results.multipliedScore <= 0) {
+            if (request.Results.GetMultipliedScore() <= 0) {
                 reason = "score is 0, server would reject it";
                 return false;
             }
@@ -222,7 +222,7 @@ namespace ScoreSaber.Features.ScoreSubmission {
                 return false;
             }
 
-            if (request.GameMode != "Solo" && request.GameMode != "Multiplayer") {
+            if (request.GameMode != GameMode.Solo && request.GameMode != GameMode.Multiplayer) {
                 return false;
             }
 
@@ -230,7 +230,7 @@ namespace ScoreSaber.Features.ScoreSubmission {
                 return false;
             }
 
-            return request.Results.multipliedScore > 0 || request.Results.missedCount > 0 || request.Results.badCutsCount > 0;
+            return request.Results.GetMultipliedScore() > 0 || request.Results.GetMissedCount() > 0 || request.Results.badCutsCount > 0;
         }
 
         private ScoreSaberPlayOutcome? GetPlayOutcomeOverride(ScoreSubmissionRequest request) {
@@ -249,7 +249,7 @@ namespace ScoreSaber.Features.ScoreSubmission {
     }
 
     internal readonly struct ScoreSubmissionRequest {
-        internal ScoreSubmissionRequest(string gameMode, BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, LevelCompletionResults results, bool practicing, float playOutcomeTime) {
+        internal ScoreSubmissionRequest(GameMode gameMode, BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, LevelCompletionResults results, bool practicing, float playOutcomeTime) {
             GameMode = gameMode;
             BeatmapLevel = beatmapLevel;
             BeatmapKey = beatmapKey;
@@ -258,7 +258,7 @@ namespace ScoreSaber.Features.ScoreSubmission {
             PlayOutcomeTime = playOutcomeTime;
         }
 
-        internal string GameMode { get; }
+        internal GameMode GameMode { get; }
         internal BeatmapLevel BeatmapLevel { get; }
         internal BeatmapKey BeatmapKey { get; }
         internal LevelCompletionResults Results { get; }

@@ -2,7 +2,7 @@
   <macro.ss-palette />
   <ss-col id='profile-content' active='~profile-set' pref-width='78' pref-height='52' pad='3' spacing='1.2' child-align='UpperCenter'>
     <ss-row pref-width='72' pref-height='15' child-align='MiddleLeft' spacing='2.4'>
-      <clickable-image id='avatar-image' ss-skew='true' on-click='open-profile' hover-hint='Open on ScoreSaber' preserve-aspect='true' pref-width='14' pref-height='14' ss-outline-color='~avatar-ring' />
+      <clickable-image id='avatar-image' ss-skew='true' on-click='open-scores' hover-hint='View player scores' preserve-aspect='true' pref-width='14' pref-height='14' ss-outline-color='~avatar-ring' />
 
       <ss-col pref-width='40.6' pref-height='15' child-align='UpperLeft' spacing='0.6'>
         <ss-row pref-width='40.6' pref-height='5' child-align='MiddleLeft' spacing='1'>

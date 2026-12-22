@@ -206,7 +206,7 @@ namespace ScoreSaber.Features.Replays {
 
             _scoreSubmissionService.SuspendForReplay();
             _menuTransitionsHelper.StartStandardLevel(
-                "Replay",
+                GameMode.Development,
                 beatmapKey,
                 beatmapLevel,
                 overrideEnvironmentSettings,

@@ -383,7 +383,7 @@ namespace ScoreSaber.Features.Replays.UI {
             }
 
             if (!_watchButtonHasNativeClickSound) {
-                UIElements.PlayClickSound();
+                ButtonClickSound.Play();
             }
 
             ShowConfirmation();

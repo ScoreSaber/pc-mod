@@ -123,7 +123,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
                 return;
             }
 
-            UIElements.PlayClickSound();
+            ButtonClickSound.Play();
             _selected(_player);
         }
 

@@ -94,9 +94,7 @@ namespace ScoreSaber.Features.MainMenu {
             }
 
             _playerDataModel.playerData.SetLastSelectedBeatmapDifficulty(key.difficulty);
-            if (key.beatmapCharacteristic != null) {
-                _playerDataModel.playerData.SetLastSelectedBeatmapCharacteristic(key.beatmapCharacteristic);
-            }
+            _playerDataModel.playerData.SetLastSelectedBeatmapCharacteristic(key);
 
             bool isCustom = ScoreSaberBeatmapKey.IsCustomLevel(key);
             SelectLevelCategoryViewController.LevelCategory category = isCustom

@@ -516,7 +516,7 @@ namespace ScoreSaber.Features.Replays.UI {
             _stepperSpeedText.color = LeaderboardStyle.Foreground;
             PointerTarget resetTarget = resetHit.gameObject.AddComponent<PointerTarget>();
             resetTarget.Clicked = () => {
-                UIElements.PlayClickSound();
+                ButtonClickSound.Play();
                 _timeSync.ResetSpeed();
             };
             resetTarget.Hovered = hovered => {
@@ -545,7 +545,7 @@ namespace ScoreSaber.Features.Replays.UI {
             var option = new PopoverOption(bg, text, null);
             PointerTarget target = bg.gameObject.AddComponent<PointerTarget>();
             target.Clicked = () => {
-                UIElements.PlayClickSound();
+                ButtonClickSound.Play();
                 _timeSync.SetSpeed(ratio);
                 ClosePopovers();
             };
@@ -621,7 +621,7 @@ namespace ScoreSaber.Features.Replays.UI {
             var option = new PopoverOption(bg, text, suffixText);
             PointerTarget target = bg.gameObject.AddComponent<PointerTarget>();
             target.Clicked = () => {
-                UIElements.PlayClickSound();
+                ButtonClickSound.Play();
                 onClick();
             };
             target.Hovered = hovered => {
@@ -644,7 +644,7 @@ namespace ScoreSaber.Features.Replays.UI {
 
             PointerTarget target = bg.gameObject.AddComponent<PointerTarget>();
             target.Clicked = () => {
-                UIElements.PlayClickSound();
+                ButtonClickSound.Play();
                 onClick();
             };
             target.Hovered = hovered => {

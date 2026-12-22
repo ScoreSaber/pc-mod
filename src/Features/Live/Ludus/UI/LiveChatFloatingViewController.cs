@@ -408,7 +408,7 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
             _viewerText.color = LeaderboardStyle.Muted;
 
             _resetButton = CreateHeaderIconButton(root, "ResetPose", new Vector2(32.0f, 35.2f), new Vector2(5.4f, 5.0f), _resetSprite, "Reset chat position", () => {
-                UIElements.PlayClickSound();
+                ButtonClickSound.Play();
                 ResetPoseRequested?.Invoke();
             });
 
@@ -422,7 +422,7 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
             lockHint.text = "Lock or unlock chat dragging";
             PointerTarget lockTarget = _lockButton.gameObject.AddComponent<PointerTarget>();
             lockTarget.Clicked = () => {
-                UIElements.PlayClickSound();
+                ButtonClickSound.Play();
                 LockToggled?.Invoke();
             };
             lockTarget.Hovered = hovered => _lockButton.color = hovered ? LeaderboardStyle.Primary : (_locked ? LeaderboardStyle.Primary : LeaderboardStyle.Control);
@@ -494,7 +494,7 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
             _sendLabel.color = LeaderboardStyle.Foreground;
             PointerTarget sendTarget = _sendButton.gameObject.AddComponent<PointerTarget>();
             sendTarget.Clicked = () => {
-                UIElements.PlayClickSound();
+                ButtonClickSound.Play();
                 OpenKeyboard();
             };
             sendTarget.Hovered = hovered => _sendButton.color = hovered ? LeaderboardStyle.Primary : LeaderboardStyle.Control;
@@ -537,7 +537,7 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
             PointerTarget target = button.gameObject.AddComponent<PointerTarget>();
             target.Clicked = () => {
                 if (button.raycastTarget) {
-                    UIElements.PlayClickSound();
+                    ButtonClickSound.Play();
                     onClick();
                 }
             };
@@ -683,7 +683,7 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
         }
 
         private void JumpToLatest() {
-            UIElements.PlayClickSound();
+            ButtonClickSound.Play();
             _scrollOffset = 0;
             _unreadWhileScrolled = 0;
             RenderVisibleRows(animateNew: false);
@@ -1098,7 +1098,7 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
                 PointerTarget pointer = _background.gameObject.AddComponent<PointerTarget>();
                 pointer.Clicked = () => {
                     if (_linkTarget != null) {
-                        UIElements.PlayClickSound();
+                        ButtonClickSound.Play();
                         _openLink(_linkTarget);
                     }
                 };

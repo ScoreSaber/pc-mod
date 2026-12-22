@@ -156,7 +156,7 @@ namespace ScoreSaber.Features.Players.Profile {
                 return;
             }
 
-            UIElements.PlayClickSound();
+            ButtonClickSound.Play();
             OpenScores();
         }
 

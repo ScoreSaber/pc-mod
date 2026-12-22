@@ -311,16 +311,11 @@ namespace ScoreSaber.Features.Leaderboards.Services {
                 beatmapKey: beatmapKey,
                 startBpm: beatmapLevel.beatsPerMinute,
                 loadingForDesignatedEnvironment: false,
-#if BEAT_SABER_1_37_1
-                environmentInfo: null,
-#else
                 originalEnvironmentInfo: null,
                 targetEnvironmentInfo: null,
-#endif
                 beatmapLevelDataVersion: beatmapLevelDataVersion,
                 gameplayModifiers: null,
-                playerSpecificSettings: null,
-                enableBeatmapDataCaching: false);
+                playerSpecificSettings: null);
         }
 #endif
     }

@@ -183,13 +183,12 @@ namespace ScoreSaber.Features.Live.Compete.Services {
         }
 
         private static float GetDisplayRefreshRate() {
-#if !BEAT_SABER_1_29_0
-            XRDisplaySubsystem display = XRSubsystemHelper.GetCurrentDisplaySubsystem();
-            if (display != null && display.TryGetDisplayRefreshRate(out float displayRefreshRate) && displayRefreshRate > 0f) {
-                return displayRefreshRate;
-            }
-#endif
+#if BEAT_SABER_1_29_0
             return XRDevice.refreshRate;
+#else
+            XRDisplaySubsystem display = XRSubsystemHelper.GetCurrentDisplaySubsystem();
+            return display != null && display.TryGetDisplayRefreshRate(out float displayRefreshRate) ? displayRefreshRate : 0f;
+#endif
         }
     }
 }

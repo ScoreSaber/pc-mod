@@ -143,7 +143,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                 return;
             }
 
-            UIElements.PlayClickSound();
+            ButtonClickSound.Play();
             _selected?.Invoke(_play);
         }
 
@@ -152,7 +152,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                 return;
             }
 
-            UIElements.PlayClickSound();
+            ButtonClickSound.Play();
             _mapSelected?.Invoke(_play);
         }
 
