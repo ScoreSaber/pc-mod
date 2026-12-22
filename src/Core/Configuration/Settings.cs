@@ -21,6 +21,7 @@ namespace ScoreSaber.Core.Configuration {
         [JsonProperty("showScorePP")]
         private bool? legacyShowScorePP { set => _legacyShowScorePP = value; }
         public bool showStatusText { get; set; }
+        public bool showPPPredictor { get; set; }
         public string dismissedUpdateVersion { get; set; }
         public bool saveLocalReplays { get; set; }
         public bool enableCountryLeaderboards { get; set; }
@@ -65,6 +66,7 @@ namespace ScoreSaber.Core.Configuration {
             hiddenLeaderboardElements = DefaultHiddenLeaderboardElements();
             personalBestRowMode = PersonalBestRowMode.Always;
             showStatusText = true;
+            showPPPredictor = false;
             dismissedUpdateVersion = null;
             saveLocalReplays = true;
             enableCountryLeaderboards = true;
@@ -126,11 +128,7 @@ namespace ScoreSaber.Core.Configuration {
         internal bool Shows(LeaderboardElement element) => !hiddenLeaderboardElements.Contains(element);
 
         private static HashSet<LeaderboardElement> DefaultHiddenLeaderboardElements() =>
-            new HashSet<LeaderboardElement> {
-                LeaderboardElement.Score,
-                LeaderboardElement.Modifiers,
-                LeaderboardElement.ScoreAge
-            };
+            new HashSet<LeaderboardElement> { LeaderboardElement.Score };
 
         public void SetDefaultSpectatorPositions() {
 

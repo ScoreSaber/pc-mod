@@ -238,6 +238,17 @@ namespace ScoreSaber.Core.Api {
             return GeneratedModelMapper.ToDomain(response);
         }
 
+        public async Task<PPCurve> GetPPCurve(LeaderboardDetails leaderboard, CancellationToken cancellationToken) {
+            RealmPPCurveResponse response = await ReadRealm((id, session) => _client.GetRealmPPCurveAsync(
+                id ?? leaderboard.RealmId,
+                leaderboard.Id,
+                session?.SessionId,
+                session?.SessionKey,
+                cancellationToken), cancellationToken);
+
+            return GeneratedModelMapper.ToDomain(response, leaderboard);
+        }
+
         public Task<MapDetailsResponse> GetMapById(int mapId, CancellationToken cancellationToken) {
             return ReadRealm((id, session) => _client.GetMapByIdAsync(mapId, id, session?.SessionId, session?.SessionKey, cancellationToken), cancellationToken);
         }

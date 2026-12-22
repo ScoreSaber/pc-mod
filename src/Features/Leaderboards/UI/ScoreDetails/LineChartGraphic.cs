@@ -33,7 +33,6 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
         protected override void Awake() {
             base.Awake();
             material = Utilities.ImageResources.NoGlowMat;
-            raycastTarget = false;
         }
 
         internal float Reveal {

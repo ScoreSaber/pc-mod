@@ -10,6 +10,7 @@ using ScoreSaber.Core.Presentation;
 using ScoreSaber.Core.Presentation.BSML;
 using ScoreSaber.Features.Leaderboards.Domain;
 using System;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,6 +31,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
         private const float NameHeight = 5f;
         private const float ChipHeight = 4.8f;
         private const float ChipFontSize = 3.05f;
+        private static readonly string[] NoPPMods = { "NF", "NO", "NB", "NA", "SS" };
         private const string Resource = "ScoreSaber.Features.Leaderboards.UI.ScoreDetails.ScoreDetailModal.bsml";
 
         [UIComponent("modal")]
@@ -129,7 +131,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
 
             _ring = SpriteFactory.Create(EmbeddedResources.Read(Assembly.GetExecutingAssembly(), "ScoreSaber.Resources.icons.ring.png"));
             _statsView = new ScoreStatsView(_hands, _statChips, _ring, _materials, _animator);
-            _chartView = new ScoreChartView(_chart, _animator);
+            _chartView = new ScoreChartView(_chart, _materials, _animator);
             SegmentedTabs.Configure(_chartTabs, new[] { "Accuracy", "Per hand" }, 2.85f, width: 36f, height: 4.8f);
             ApplyChartTab();
         }
@@ -143,7 +145,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             }
         }
 
-        internal void SetScoreInfo(LeaderboardScore score, bool ranked, double accuracy, Action watchReplay, bool replayDownloading, Func<CancellationToken, Task<ScoreStatsResponse>> statsLoader = null) {
+        internal void SetScoreInfo(LeaderboardScore score, LeaderboardDetails leaderboard, double accuracy, Action watchReplay, bool replayDownloading, Func<CancellationToken, Task<ScoreStatsResponse>> statsLoader = null) {
             _score = score;
             _watchReplay = watchReplay;
             _replayDownloading = replayDownloading;
@@ -164,6 +166,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
 
             _accuracyChip.Set(LeaderboardFormatting.Percent(accuracy), LeaderboardStyle.Accuracy);
 
+            bool ranked = leaderboard.Status == LeaderboardStatus.Ranked;
             bool hasPP = ranked && score.PP > 0;
             _ppChip.SetActive(hasPP);
             if (hasPP) {
@@ -193,7 +196,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             }
 
             UpdateReplayButton();
-            LoadStats(score, statsLoader).RunTask();
+            LoadStats(score, ranked ? leaderboard : null, statsLoader).RunTask();
         }
 
         private static string FormatOutcomeSubtitle(LeaderboardScore score) {
@@ -279,7 +282,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
 
         private bool CanWatchReplay => _score != null && _watchReplay != null && _allowReplayWatching && !_replayDownloading;
 
-        private async Task LoadStats(LeaderboardScore score, Func<CancellationToken, Task<ScoreStatsResponse>> statsLoader) {
+        private async Task LoadStats(LeaderboardScore score, LeaderboardDetails rankedLeaderboard, Func<CancellationToken, Task<ScoreStatsResponse>> statsLoader) {
             CancelStats();
             _statsCancellation = new CancellationTokenSource();
             CancellationToken cancellationToken = _statsCancellation.Token;
@@ -290,6 +293,10 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
 
             ShowStatsPane(StatsPane.Loading);
             ApplyStatsHeight(LoadingStatsHeight);
+            bool cleared = score.PlayOutcome == ScoreSaberPlayOutcome.Clear;
+            bool fullCombo = score.FullCombo && cleared;
+            bool showFCPP = rankedLeaderboard != null && cleared && !fullCombo && !score.Mods.Intersect(NoPPMods).Any();
+            Task<PPCurve> curveTask = showFCPP ? LoadPPCurve(rankedLeaderboard, cancellationToken) : Task.FromResult<PPCurve>(null);
             try {
                 ScoreStatsResponse stats = statsLoader != null
                     ? await statsLoader(cancellationToken)
@@ -304,7 +311,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
                 }
 
                 ShowStatsPane(StatsPane.Content);
-                float chipsHeight = _statsView.Set(stats, score.FullCombo && score.PlayOutcome == ScoreSaberPlayOutcome.Clear);
+                float chipsHeight = _statsView.Set(stats, fullCombo);
                 bool hasChips = chipsHeight > 0f;
                 _statChips.gameObject.SetActive(hasChips);
                 if (hasChips) {
@@ -315,6 +322,10 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
                 ApplyStatsHeight(contentHeight);
                 _chartView.Set(stats);
                 _animator.Settle(_statsContent);
+                PPCurve curve = await curveTask;
+                if (curve != null && !cancellationToken.IsCancellationRequested) {
+                    _statsView.SetFCPP(curve.PP(stats.FcAcc));
+                }
             } catch (Exception) when (cancellationToken.IsCancellationRequested) {
             } catch (OperationCanceledException) {
             } catch (Exception ex) {
@@ -322,6 +333,18 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
                     Plugin.Log.Warn($"Failed to load score stats for {score.Id}: {ex.Message}");
                     ShowStatsMessage("Couldn't load the detailed stats");
                 }
+            }
+        }
+
+        private async Task<PPCurve> LoadPPCurve(LeaderboardDetails leaderboard, CancellationToken cancellationToken) {
+            try {
+                return await _apiClient.GetPPCurve(leaderboard, cancellationToken);
+            } catch (Exception ex) {
+                if (!cancellationToken.IsCancellationRequested) {
+                    Plugin.Log.Warn($"Failed to load the PP curve for {leaderboard.Id}: {ex.Message}");
+                }
+
+                return null;
             }
         }
 

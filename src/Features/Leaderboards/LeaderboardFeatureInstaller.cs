@@ -20,6 +20,7 @@ namespace ScoreSaber.Features.Leaderboards {
             Container.BindInterfacesAndSelfTo<LeaderboardModalFlow>().AsSingle();
             Container.Bind<LeaderboardMenu>().AsSingle();
             Container.Bind<PlayerPlaysFilterModal>().AsSingle();
+            Container.Bind<PPPredictorModal>().AsSingle();
 
             Container.Bind<PanelView>().FromNewComponentAsViewController().AsSingle();
             Container.Bind<ScoreSaberLeaderboardCoreViewController>().FromNewComponentAsViewController().AsSingle();

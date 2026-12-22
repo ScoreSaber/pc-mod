@@ -46,7 +46,7 @@ try {
     $content = $content -replace "(?m)[ `t]+$", ""
     $content = $content -replace "\bLegacyHm[d]Id\b", "LegacyHMDId"
     $content = $content -replace "\bHm[d]\b", "HMD"
-    $content = $content -replace "\bP[p]\b", "PP"
+    $content = $content -replace "\bP[p]\b(?!-)", "PP"
     Set-Content -LiteralPath $generatedFile -Value $content -NoNewline
 } finally {
     Remove-Item -LiteralPath $specFile -Force -ErrorAction SilentlyContinue

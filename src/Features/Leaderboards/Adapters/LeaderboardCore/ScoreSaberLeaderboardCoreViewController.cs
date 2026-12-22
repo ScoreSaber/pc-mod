@@ -51,7 +51,8 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             nameof(ErrorText),
             nameof(LeaderboardStatusLabel),
             nameof(StatusStarsActive),
-            nameof(LeaderboardStatusStars)
+            nameof(LeaderboardStatusStars),
+            nameof(PPPredictorActive)
         };
 
         private static readonly LeaderboardScreenScope[] Scopes = {
@@ -293,6 +294,9 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             }
         }
 
+        [UIValue("pp-predictor-active")]
+        private bool PPPredictorActive => _settings.Current.showPPPredictor && StatusStarsActive;
+
         [UIValue("leaderboard-status-stars")]
         private string LeaderboardStatusStars {
             get {
@@ -509,6 +513,13 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
             button.Background.color = borderColor;
             button.Icon.color = active ? LeaderboardStyle.Primary : (mutedIconWhenInactive ? LeaderboardStyle.Muted : LeaderboardStyle.Foreground);
             button.Label.color = active ? LeaderboardStyle.Primary : LeaderboardStyle.Foreground;
+        }
+
+        [UIAction("pp-predictor-clicked")]
+        private void PPPredictorClicked() {
+            if (PPPredictorActive) {
+                _modalFlow.ShowPPPredictor(_state.Leaderboard.LeaderboardInfo.Leaderboard);
+            }
         }
 
         [UIAction("up-clicked")]

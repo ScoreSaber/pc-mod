@@ -430,6 +430,7 @@
     <EmbeddedResource Include="Features\SettingsMenu\SettingsModal.bsml" />
     <EmbeddedResource Include="Features\Leaderboards\UI\LeaderboardMenu.bsml" />
     <EmbeddedResource Include="Features\Leaderboards\UI\PlayerPlaysFilterModal.bsml" />
+    <EmbeddedResource Include="Features\Leaderboards\UI\PPPredictorModal.bsml" />
     <EmbeddedResource Include="Features\Leaderboards\UI\ScoreDetails\ScoreDetailModal.bsml" />
     <EmbeddedResource Include="Features\MainMenu\MainFlow\PlayerProfile\PlayerScoresViewController.bsml" />
     <EmbeddedResource Include="Features\MainMenu\MainFlow\GlobalLeaderboard\GlobalViewController.bsml" />

@@ -328,6 +328,7 @@ internal static class Operations {
         new("/api/v2/players/{id}/scores", "get", "GetPlayerScores", null, "PlayerScoresResponse", injectGameSessionHeaders: true),
         new("/api/v2/realms", "get", "GetRealms", null, "RealmSummary", injectGameSessionHeaders: true),
         new("/api/v2/realms/{id}", "get", "GetRealm", null, "RealmDetailsResponse", injectGameSessionHeaders: true),
+        new("/api/v2/realms/{id}/pp-curve", "get", "GetRealmPPCurve", null, "RealmPPCurveResponse", injectGameSessionHeaders: true),
         new("/api/v2/live/player/tournaments", "get", "ListLivePlayerTournaments", null, "LivePlayerTournamentSummary", injectGameSessionHeaders: true),
         new("/api/v2/live/player/tournaments/{tournamentId}/rooms", "get", "ListLivePlayerRooms", null, "LivePlayerRoomSummary", injectGameSessionHeaders: true),
         new("/api/v2/live/player/tournaments/{tournamentId}/rooms/{matchId}", "get", "GetLivePlayerRoom", null, "LivePlayerRoomDetails", injectGameSessionHeaders: true),

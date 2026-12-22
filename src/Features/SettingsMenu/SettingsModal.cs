@@ -137,6 +137,12 @@ namespace ScoreSaber.Features.SettingsMenu {
             set => _settings.Current.showLocalPlayerRank = value;
         }
 
+        [UIValue("showPPPredictor")]
+        public bool ShowPPPredictor {
+            get => _settings.Current.showPPPredictor;
+            set => _settings.Current.showPPPredictor = value;
+        }
+
         [UIValue("hideNAScores")]
         public bool HideNAScores {
             get => _settings.Current.hideNAScoresFromLeaderboard;

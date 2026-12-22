@@ -509,7 +509,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             _scoreDetailView.Show();
             _scoreDetailView.SetScoreInfo(
                 play.Score,
-                play.Leaderboard.Status == LeaderboardStatus.Ranked,
+                play.Leaderboard,
                 play.DisplayAccuracy * 100d,
                 canReplay ? () => WatchReplayFromModal(play) : (Action)null,
                 _actionInProgress,

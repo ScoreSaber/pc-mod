@@ -4,7 +4,7 @@ using System.IO;
 
 namespace ScoreSaber.Core.Configuration {
     internal class SettingsService {
-        private const int CurrentVersion = 13;
+        private const int CurrentVersion = 14;
         private static readonly JsonSerializerSettings SerializerSettings = new JsonSerializerSettings {
             ReferenceLoopHandling = ReferenceLoopHandling.Ignore,
             Formatting = Formatting.Indented
@@ -103,11 +103,13 @@ namespace ScoreSaber.Core.Configuration {
                 settings.shareHsvProfiles = false;
             }
             if (settings.fileVersion < 13) {
-                settings.hiddenLeaderboardElements.Add(LeaderboardElement.Modifiers);
-                settings.hiddenLeaderboardElements.Add(LeaderboardElement.ScoreAge);
                 settings.personalBestRowMode = settings.hiddenLeaderboardElements.Contains(LeaderboardElement.PersonalBest)
                     ? PersonalBestRowMode.Hidden
                     : PersonalBestRowMode.Always;
+            }
+            if (settings.fileVersion < 14) {
+                settings.hiddenLeaderboardElements.Remove(LeaderboardElement.Modifiers);
+                settings.hiddenLeaderboardElements.Remove(LeaderboardElement.ScoreAge);
             }
         }
     }

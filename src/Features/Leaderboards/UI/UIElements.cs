@@ -91,6 +91,14 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             }
         }
 
+        internal static bool TryGetPointerPoint(RectTransform rect, PointerEventData eventData, out Vector2 point) {
+            point = Vector2.zero;
+            GameObject hit = eventData.pointerCurrentRaycast.gameObject;
+            return hit != null && hit.transform is RectTransform
+                && RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, eventData.position, null, out point)
+                && !float.IsNaN(point.x) && !float.IsNaN(point.y);
+        }
+
         internal static ImageView CreateImage(RectTransform parent, string name, Vector2 position, Vector2 size) {
             ImageView image = CreateRect(parent, name, position, size).gameObject.AddComponent<ImageView>();
             image.material = Utilities.ImageResources.NoGlowMat;
@@ -121,12 +129,12 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             layout.preferredHeight = height;
         }
 
-        internal static void AddCardBackground(RectTransform host, ScoreSaberUIMaterials materials, float radius) {
+        internal static void AddCardBackground(RectTransform host, ScoreSaberUIMaterials materials, float radius, Color? fillColor = null) {
             ImageView border = AddBackgroundLayer(host, "CardBorder", 0f);
             ImageView fill = AddBackgroundLayer(host, "CardFill", 0f);
             materials.ConfigureRoundedRect(fill, radius);
             materials.ConfigureOutlinedRect(border, radius);
-            fill.color = LeaderboardStyle.Card;
+            fill.color = fillColor ?? LeaderboardStyle.Card;
             border.color = LeaderboardStyle.Hairline;
         }
 
@@ -183,6 +191,81 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         public void OnPointerExit(PointerEventData eventData) => Hovered?.Invoke(false);
     }
 
+    internal sealed class PointerTracker : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler {
+        private PointerEventData _pointer;
+
+        internal Action<Vector2?> Moved { get; set; }
+
+        public void OnPointerEnter(PointerEventData eventData) => _pointer = eventData;
+
+        public void OnPointerExit(PointerEventData eventData) => Stop();
+
+        private void OnDisable() => Stop();
+
+        private void Update() {
+            if (_pointer != null && UIElements.TryGetPointerPoint((RectTransform)transform, _pointer, out Vector2 point)) {
+                Moved?.Invoke(point);
+            }
+        }
+
+        private void Stop() {
+            _pointer = null;
+            Moved?.Invoke(null);
+        }
+    }
+
+    internal sealed class SliderDrag : MonoBehaviour, IPointerDownHandler, IInitializePotentialDragHandler, IDragHandler {
+        private float? _lastX;
+
+        internal Action<float> Dragged { get; set; }
+
+        public void OnPointerDown(PointerEventData eventData) => _lastX = PointerX(eventData);
+
+        public void OnInitializePotentialDrag(PointerEventData eventData) => eventData.useDragThreshold = false;
+
+        public void OnDrag(PointerEventData eventData) {
+            float? x = PointerX(eventData);
+            if (x is float current && _lastX is float last) {
+                Dragged?.Invoke(current - last);
+            }
+
+            _lastX = x ?? _lastX;
+        }
+
+        private float? PointerX(PointerEventData eventData) =>
+            UIElements.TryGetPointerPoint((RectTransform)transform, eventData, out Vector2 point) ? point.x : (float?)null;
+    }
+
+    internal sealed class Tooltip {
+        private const float Height = 4.4f;
+        private const float HorizontalPadding = 1.6f;
+        private const float FontSize = 2.9f;
+
+        private readonly RectTransform _root;
+        private readonly CurvedTextMeshPro _text;
+
+        internal Tooltip(RectTransform parent, ScoreSaberUIMaterials materials) {
+            _root = UIElements.CreateRect(parent, "Tooltip", Vector2.zero, new Vector2(Height, Height));
+            _root.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            _text = UIElements.CreateNumber(_root, "Text", Vector2.zero, new Vector2(Height, Height), FontSize, TextAlignmentOptions.Center);
+            _text.fontStyle = FontStyles.Bold | FontStyles.Italic;
+            UIElements.AddCardBackground(_root, materials, 0.8f, LeaderboardStyle.Background);
+            Hide();
+        }
+
+        internal float Width => _root.sizeDelta.x;
+
+        internal void Show(string text) {
+            _root.gameObject.SetActive(true);
+            _text.text = text;
+            _root.sizeDelta = new Vector2(_text.GetPreferredValues(text).x + HorizontalPadding * 2f, Height);
+        }
+
+        internal void SetPosition(Vector2 position) => _root.anchoredPosition = position;
+
+        internal void Hide() => _root.gameObject.SetActive(false);
+    }
+
     internal sealed class StatCard {
         [UIComponent("value")]
         private readonly CurvedTextMeshPro _value = null;
@@ -208,6 +291,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         private readonly LayoutElement _layout;
         private readonly float? _fixedWidth;
         private readonly float? _maxWidth;
+        private PointerTarget _pointerTarget;
 
         internal StatChip(RectTransform parent, string name, float height, float fontSize, float? width = null, TextAlignmentOptions alignment = TextAlignmentOptions.Center, float? maxWidth = null) {
             _fixedWidth = width;
@@ -249,6 +333,19 @@ namespace ScoreSaber.Features.Leaderboards.UI {
                 float clamped = _maxWidth.HasValue ? Mathf.Min(preferred, _maxWidth.Value) : preferred;
                 SetSize(new Vector2(clamped, _root.sizeDelta.y));
             }
+        }
+
+        internal void SetHovered(Action<bool> hovered) {
+            _text.raycastTarget = hovered != null;
+            if (_pointerTarget == null) {
+                if (hovered == null) {
+                    return;
+                }
+
+                _pointerTarget = _text.gameObject.AddComponent<PointerTarget>();
+            }
+
+            _pointerTarget.Hovered = hovered;
         }
 
         internal void SetX(float x) => _root.anchoredPosition = new Vector2(x, _root.anchoredPosition.y);

@@ -25,6 +25,7 @@
 							<macro.for-each hosts='header-element-toggles'>
 								<toggle-setting text='~label' value='shown' apply-on-change='true' preferred-height='5.4' />
 							</macro.for-each>
+							<toggle-setting text='PP predictor' value='showPPPredictor' apply-on-change='true' preferred-height='5.4' hover-hint='Adds a button next to the realm switcher on ranked maps that shows the PP for any accuracy' />
 							<vertical pref-width='46' pref-height='2' />
 							<ss-col pref-width='46' child-align='UpperLeft' spacing='1.2'>
 								<text text='Your score row' font-size='3.5' color='~muted' align='Left' />

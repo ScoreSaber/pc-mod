@@ -15,6 +15,7 @@ namespace ScoreSaber.Core.Api {
         Task<List<RealmSummary>> GetRealms(GameSession session, CancellationToken cancellationToken);
         Task<LeaderboardSnapshot> GetLeaderboard(LeaderboardQuery query, CancellationToken cancellationToken);
         Task<LeaderboardDetails> GetLeaderboardDetails(LeaderboardQuery query, CancellationToken cancellationToken);
+        Task<PPCurve> GetPPCurve(LeaderboardDetails leaderboard, CancellationToken cancellationToken);
         Task<MapDetailsResponse> GetMapById(int mapId, CancellationToken cancellationToken);
         Task<MapDetailsResponse> GetMapByHash(string hash, CancellationToken cancellationToken);
         Task<PagedResult<PlayerSummary>> GetPlayers(PlayerListQuery query, CancellationToken cancellationToken);

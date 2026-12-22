@@ -21,6 +21,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
     internal sealed class PanelView : BSMLAutomaticViewController {
         private const float PromptHiddenY = 7.6f;
         private const float PromptVisibleY = 11.2f;
+        private const float PromptOverhang = 4f;
         private const float UpdateHeight = 5.2f;
         private const string PromptShow = "prompt-show";
         private const string PromptDismiss = "prompt-dismiss";
@@ -230,6 +231,14 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             ApplyState(_state);
             SyncUpdateNotice(animate: false);
             Ready?.Invoke();
+        }
+
+        protected override void DidActivate(bool firstActivation, bool addedToHierarchy, bool screenSystemEnabling) {
+            base.DidActivate(firstActivation, addedToHierarchy, screenSystemEnabling);
+            RectMask2D screenMask = GetComponentInParent<RectMask2D>();
+            if (screenMask != null) {
+                screenMask.padding = new Vector4(0f, 0f, 0f, -PromptOverhang);
+            }
         }
 
         internal void ApplyState(LocalPlayerPanelState state) {

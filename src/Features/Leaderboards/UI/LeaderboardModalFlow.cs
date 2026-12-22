@@ -33,6 +33,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         private readonly SettingsModal _settingsModal;
         private readonly LeaderboardMenu _leaderboardMenu;
         private readonly PlayerPlaysFilterModal _playerPlaysFilterModal;
+        private readonly PPPredictorModal _ppPredictorModal;
         private readonly ScoreDetailView _scoreDetailView;
         private readonly RealmSelection _realms;
 
@@ -57,6 +58,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             SettingsModal settingsModal,
             LeaderboardMenu leaderboardMenu,
             PlayerPlaysFilterModal playerPlaysFilterModal,
+            PPPredictorModal ppPredictorModal,
             UIAnimator animator) {
 
             _panelView = panelView;
@@ -68,6 +70,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             _settingsModal = settingsModal;
             _leaderboardMenu = leaderboardMenu;
             _playerPlaysFilterModal = playerPlaysFilterModal;
+            _ppPredictorModal = ppPredictorModal;
             _scoreDetailView = new ScoreDetailView(remoteImageService, materials, deviceIcons, apiClient, animator);
             _scoreDetailView.showProfile += ShowProfile;
             _realms = realms;
@@ -101,7 +104,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
                 ? (Func<CancellationToken, Task<ScoreStatsResponse>>)(ct => LoadScoreStatsAsync(score, ct))
                 : null;
             _scoreDetailView.Show();
-            _scoreDetailView.SetScoreInfo(score.Score, score.Parent.Leaderboard.Status == LeaderboardStatus.Ranked, score.Accuracy,
+            _scoreDetailView.SetScoreInfo(score.Score, score.Parent.Leaderboard, score.Accuracy,
                 hasReplay ? () => StartReplay(score) : (Action)null, _replayDownloading, statsLoader);
         }
 
@@ -169,7 +172,17 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             _playerPlaysFilterModal.Show(_modalParent);
         }
 
+        internal void ShowPPPredictor(LeaderboardDetails leaderboard) {
+            if (_modalParent == null) {
+                return;
+            }
+
+            CloseModals();
+            _ppPredictorModal.Show(_modalParent, leaderboard);
+        }
+
         private void HideDetails() {
+            _ppPredictorModal.Hide(false);
             _scoreDetailView.Hide(false);
             _profileDetailView?.Hide(false);
         }
@@ -180,6 +193,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             _settingsModal?.Hide(false);
             _leaderboardMenu?.Hide(false);
             _playerPlaysFilterModal?.Hide(false);
+            _ppPredictorModal.Hide(false);
             _realmSwitcher?.Hide(false);
         }
 
@@ -194,6 +208,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             _settingsModal?.Hide(false);
             _leaderboardMenu?.Hide(false);
             _playerPlaysFilterModal?.Hide(false);
+            _ppPredictorModal.Hide(false);
             _realmSwitcher?.Hide(false);
         }
 

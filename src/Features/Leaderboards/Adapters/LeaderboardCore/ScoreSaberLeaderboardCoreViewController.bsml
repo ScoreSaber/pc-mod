@@ -26,6 +26,7 @@
             </ss-row>
           </ss-row>
           <ss-realm-switcher id='realm-switcher' />
+          <clickable-image active='~pp-predictor-active' src='ScoreSaber.Resources.icons.calculator.png' ss-skew='true' on-click='pp-predictor-clicked' hover-hint='PP predictor' default-color='~muted' highlight-color='~primary' preserve-aspect='true' pref-width='3.4' pref-height='3.4' />
           <ss-separator pref-width='20' />
         </ss-row>
 

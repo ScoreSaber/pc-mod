@@ -1,0 +1,14 @@
+<bg xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance' xsi:noNamespaceSchemaLocation='https://monkeymanboy.github.io/BSML-Docs/BSMLSchema.xsd'>
+  <macro.ss-palette />
+  <modal id='pp-predictor-modal' click-off-closes='true' size-delta-x='72' size-delta-y='28'>
+    <ss-col pref-width='72' pref-height='28' pad='3' spacing='1' child-align='UpperCenter'>
+      <ss-row pref-width='66' pref-height='4.5' child-align='MiddleLeft'>
+        <text text='PP predictor' font-size='3' color='~muted' align='CaplineLeft' />
+      </ss-row>
+      <ss-row pref-width='66' pref-height='8' child-align='MiddleCenter'>
+        <text text='~pp-text' font-size='6.5' bold='true' italics='true' color='~pp-color' align='Capline' word-wrapping='false' overflow-mode='Overflow' />
+      </ss-row>
+      <slider-setting text='Acc' formatter='format-accuracy' show-buttons='true' min='85' max='100' increment='0.01' preferred-width='66' />
+    </ss-col>
+  </modal>
+</bg>

@@ -1,3 +1,4 @@
+using BeatSaberMarkupLanguage;
 using HMUI;
 using ScoreSaber.Core.Api.Generated;
 using System;
@@ -23,9 +24,11 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
         private readonly CurvedTextMeshPro _startLabel;
         private readonly CurvedTextMeshPro _endLabel;
         private readonly UIAnimator _animator;
+        private readonly ImageView _cursor;
+        private readonly Tooltip _tooltip;
         private ScoreStatsResponse _stats;
 
-        internal ScoreChartView(RectTransform stack, UIAnimator animator) {
+        internal ScoreChartView(RectTransform stack, ScoreSaberUIMaterials materials, UIAnimator animator) {
             _animator = animator;
             RectTransform root = UIElements.CreateFreeRect(stack, "Chart");
             float plotWidth = PlotRight - PlotLeft;
@@ -44,6 +47,13 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             _endLabel = UIElements.CreateNumber(root, "End", new Vector2(PlotRight - 4.6f, PlotBottom - 2.3f), new Vector2(9.2f, 2.8f), 2.4f, TextAlignmentOptions.Right);
             _startLabel.color = LeaderboardStyle.Muted;
             _endLabel.color = LeaderboardStyle.Muted;
+
+            _cursor = UIElements.CreateImage(_graphic.rectTransform, "Cursor", Vector2.zero, new Vector2(0.2f, plotHeight));
+            _cursor.sprite = Utilities.ImageResources.WhitePixel;
+            _cursor.color = LeaderboardStyle.WithAlpha(LeaderboardStyle.Foreground, 0.6f);
+            _tooltip = new Tooltip(_graphic.rectTransform, materials);
+            _graphic.gameObject.AddComponent<PointerTracker>().Moved = Hover;
+            Hover(null);
         }
 
         internal bool ShowingHands { get; private set; }
@@ -60,6 +70,47 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
 
             ShowingHands = hands;
             Render();
+        }
+
+        private void Hover(Vector2? pointer) {
+            Rect plot = _graphic.rectTransform.rect;
+            float progress = pointer is Vector2 point ? Mathf.InverseLerp(plot.xMin, plot.xMax, point.x) : 0f;
+            string values = pointer.HasValue && _stats != null ? HoverValues(progress) : string.Empty;
+            bool visible = values.Length > 0;
+            _cursor.gameObject.SetActive(visible);
+            if (!visible) {
+                _tooltip.Hide();
+                return;
+            }
+
+            float x = Mathf.Lerp(plot.xMin, plot.xMax, progress);
+            _cursor.rectTransform.anchoredPosition = new Vector2(x, 0f);
+            _tooltip.Show($"<color={LeaderboardStyle.MutedHex}>{LeaderboardFormatting.Duration(progress * _stats.EndTime)}</color>{values}");
+            float side = progress > 0.5f ? -1f : 1f;
+            _tooltip.SetPosition(new Vector2(x + side * (_tooltip.Width / 2f + 1.4f), Mathf.Clamp(pointer.Value.y, plot.yMin + 2.2f, plot.yMax - 2.2f)));
+        }
+
+        private string HoverValues(float progress) {
+            if (!ShowingHands) {
+                return HoverValue(_stats.ScoreGraph, progress, value => LeaderboardFormatting.Percent(value * 100d), LeaderboardStyle.Accuracy);
+            }
+
+            ScoreStatsResponseAccuracyTimeline timeline = _stats.AccuracyTimeline;
+            string Cut(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
+            return HoverValue(timeline.Left.Actual, progress, Cut, LeaderboardStyle.LeftHand)
+                + HoverValue(timeline.Right.Actual, progress, Cut, LeaderboardStyle.RightHand);
+        }
+
+        private static string HoverValue(List<double> values, float progress, Func<double, string> format, Color color) {
+            if (values.Count == 0) {
+                return string.Empty;
+            }
+
+            float index = progress * (values.Count - 1);
+            int from = Mathf.FloorToInt(index);
+            int to = Mathf.Min(from + 1, values.Count - 1);
+            double value = values[from] + (values[to] - values[from]) * (index - from);
+            return $"  <color=#{ColorUtility.ToHtmlStringRGB(color)}>{format(value)}</color>";
         }
 
         private void Render() {

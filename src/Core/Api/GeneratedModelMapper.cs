@@ -35,6 +35,13 @@ namespace ScoreSaber.Core.Api {
             source.Realm.RealmId,
             source.Realm.RealmName);
 
+        internal static PPCurve ToDomain(RealmPPCurveResponse source, LeaderboardDetails leaderboard) {
+            const double starsToPP = 450d / 10.685333512d;
+            double maxPP = source.MaxPP > 0d ? source.MaxPP : Math.Round(leaderboard.Stars * starsToPP, 2);
+            bool positiveModifiers = leaderboard.PositiveModifiers && source.PositiveModifierCurve.Count > 0;
+            return new PPCurve(maxPP, positiveModifiers ? source.PositiveModifierCurve : source.Curve);
+        }
+
         internal static LeaderboardScore ToDomain(LeaderboardScoresResponseDataItem source) => MapScore(
             source.Id,
             source.Rank,

@@ -26,6 +26,8 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
         private readonly RectTransform _chipArea;
         private readonly StatChip[] _chips;
         private readonly UIAnimator _animator;
+        private readonly Tooltip _fcPPTooltip;
+        private StatChip _fcAccuracyChip;
 
         internal ScoreStatsView(RectTransform hands, RectTransform chips, Sprite ring, ScoreSaberUIMaterials materials, UIAnimator animator) {
             _animator = animator;
@@ -55,6 +57,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
 
             _chipArea = UIElements.CreateFreeRect(chips, "Chips");
             _chips = Enumerable.Range(0, 8).Select(_ => new StatChip(_chipArea, "Stat", ChipHeight, ChipFontSize)).ToArray();
+            _fcPPTooltip = new Tooltip(_chipArea, materials);
         }
 
         internal float Set(ScoreStatsResponse stats, bool fullCombo) {
@@ -63,6 +66,19 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             _animator.SettleAll(_cellBackgrounds, 0.12f, 0.022f);
             SetGrid(stats.GridCutDetails.Grid);
             return SetChips(stats, fullCombo);
+        }
+
+        internal void SetFCPP(double pp) {
+            StatChip chip = _fcAccuracyChip;
+            chip?.SetHovered(hovered => {
+                if (!hovered) {
+                    _fcPPTooltip.Hide();
+                    return;
+                }
+
+                _fcPPTooltip.Show($"<color=#{ColorUtility.ToHtmlStringRGB(LeaderboardStyle.PP)}>{LeaderboardFormatting.PP(pp)}</color> with an FC");
+                _fcPPTooltip.SetPosition(chip.Root.anchoredPosition + new Vector2(0f, ChipHeight + 0.6f));
+            });
         }
 
         private void SetGrid(List<ScoreStatsResponseGridCutDetailsGridItem> grid) {
@@ -110,7 +126,10 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
             HandPair("Misses", stats.LeftMiss, stats.RightMiss, LeaderboardStyle.Negative);
             HandPair("Bad cuts", stats.LeftBadCuts, stats.RightBadCuts, LeaderboardStyle.Negative);
             HandPair("Bombs", stats.LeftBombs, stats.RightBombs, LeaderboardStyle.Negative);
+            _fcAccuracyChip = null;
+            _fcPPTooltip.Hide();
             if (!fullCombo) {
+                _fcAccuracyChip = _chips[entries.Count];
                 entries.Add(("FC acc", LeaderboardFormatting.Percent(stats.FcAcc * 100d), LeaderboardStyle.Accuracy));
             }
 
@@ -135,6 +154,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
                 }
 
                 _chips[i].SetActive(active);
+                _chips[i].SetHovered(null);
                 if (active) {
                     _chips[i].SetLabelled(entries[i].Label, entries[i].Value, entries[i].Accent);
                 }
