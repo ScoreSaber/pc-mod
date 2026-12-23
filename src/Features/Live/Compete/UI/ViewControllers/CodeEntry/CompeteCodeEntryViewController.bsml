@@ -16,5 +16,5 @@
     </vertical>
   </vertical>
 
-  <modal-keyboard show-event="open-code-keyboard" click-off-closes="true" value="join-code" on-enter="code-entered" clear-on-open="false" />
+  <modal-keyboard id="code-keyboard" show-event="open-code-keyboard" click-off-closes="true" value="join-code" on-enter="code-entered" clear-on-open="false" />
 </bg>

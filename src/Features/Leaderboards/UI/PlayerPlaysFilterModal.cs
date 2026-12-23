@@ -31,7 +31,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             UIElements.ShowModal(_modal);
         }
 
-        internal void Hide(bool animated = false) => _modal?.Hide(animated);
+        internal void Hide(bool animated = false) => UIElements.HideModal(_modal, animated);
 
         [UIAction("close")]
         private void Close() => _modal?.Hide(true);

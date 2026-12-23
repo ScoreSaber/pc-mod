@@ -119,11 +119,7 @@ namespace ScoreSaber.Features.Live.Compete.UI.FlowCoordinators {
             UnsubscribeTournamentBrowserEvents();
 
             if (removedFromHierarchy) {
-                lock (_promptLock) {
-                    _pendingPrompts.Clear();
-                    _promptShowing = false;
-                }
-
+                ClearPrompts();
                 _roomTransitioning = false;
                 _loadingTransitioning = false;
                 _selectedRoom = null;

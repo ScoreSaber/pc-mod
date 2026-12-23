@@ -54,7 +54,7 @@ namespace ScoreSaber.Features.Realms {
             _ppv3.Label.text = unlocked ? "PPv3" : "PPv3  <size=75%>·  Locked</size>";
         }
 
-        internal void Hide(bool animated = false) => _modal?.Hide(animated);
+        internal void Hide(bool animated = false) => UIElements.HideModal(_modal, animated);
 
         [UIAction("open")]
         private void Open() {

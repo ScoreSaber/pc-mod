@@ -70,7 +70,7 @@
     </horizontal>
   </vertical>
 
-  <modal show-event="show-organiser-prompt" hide-event="hide-organiser-prompt" size-delta-x="82" size-delta-y="42" click-off-closes="false">
+  <modal id="organiser-prompt-modal" show-event="show-organiser-prompt" hide-event="hide-organiser-prompt" size-delta-x="82" size-delta-y="42" click-off-closes="false">
     <vertical pref-width="78" pref-height="34" horizontal-fit="PreferredSize" vertical-fit="PreferredSize" pad="2" spacing="2">
       <text text="~prompt-message" align="Center" font-size="3.8" word-wrapping="true" pref-width="70" pref-height="16" />
       <horizontal horizontal-fit="PreferredSize" vertical-fit="PreferredSize" spacing="2">
@@ -80,7 +80,7 @@
     </vertical>
   </modal>
 
-  <modal show-event="show-map-start-countdown" hide-event="hide-map-start-countdown" size-delta-x="64" size-delta-y="44" click-off-closes="false">
+  <modal id="map-start-countdown-modal" show-event="show-map-start-countdown" hide-event="hide-map-start-countdown" size-delta-x="64" size-delta-y="44" click-off-closes="false">
     <vertical pref-width="60" pref-height="40" horizontal-fit="PreferredSize" vertical-fit="PreferredSize" pad="2" spacing="1.5" child-align="MiddleCenter">
       <text text="Map starting" align="Center" font-size="6" overflow-mode="Ellipsis" />
       <text text="~map-start-countdown-number" align="Center" font-size="16" />

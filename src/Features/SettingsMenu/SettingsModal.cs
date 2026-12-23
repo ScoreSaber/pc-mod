@@ -71,7 +71,7 @@ namespace ScoreSaber.Features.SettingsMenu {
             UIElements.ShowModal(_modal);
         }
 
-        internal void Hide(bool animated = false) => _modal?.Hide(animated);
+        internal void Hide(bool animated = false) => UIElements.HideModal(_modal, animated);
 
         [UIValue("personalBestModeDescription")]
         public string PersonalBestModeDescription => ResolvePersonalBestMode() switch {

@@ -53,7 +53,7 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
         private const float KeyboardDismissHeight = 110f;
         private const float StatusAutoClearSeconds = 3.2f;
         private const string DefaultStatus = "Spectator chat";
-        private const string KeyboardMarkup = "<modal-keyboard id='chat-keyboard' show-event='open-chat-keyboard' hide-event='hide-chat-keyboard' click-off-closes='true' move-to-center='false' value='chat-draft' on-enter='chat-entered' clear-on-open='false' />";
+        private const string KeyboardMarkup = "<modal-keyboard id='chat-keyboard' show-event='open-chat-keyboard' click-off-closes='true' move-to-center='false' value='chat-draft' on-enter='chat-entered' clear-on-open='false' />";
         private const string GlyphWarmupText = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 :.-_!?/[]()";
 
         private static readonly Color CardFillMenu = LeaderboardStyle.WithAlpha(LeaderboardStyle.Card, 0.88f);
@@ -947,9 +947,9 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
             keyboardParent.localScale = Vector3.one * KeyboardContentScale;
         }
 
-        internal void HideKeyboard() {
+        internal void HideKeyboard(bool animated = false) {
             if (_chatKeyboard != null) {
-                _keyboardParserParams?.EmitEvent("hide-chat-keyboard");
+                UIElements.HideModal(_chatKeyboard.GetComponent<ModalView>(), animated);
             }
         }
 
@@ -997,7 +997,7 @@ namespace ScoreSaber.Features.Live.Ludus.UI {
             image.raycastTarget = true;
 
             PointerTarget target = zoneObject.AddComponent<PointerTarget>();
-            target.Clicked = HideKeyboard;
+            target.Clicked = () => HideKeyboard(true);
         }
 
         private static string EscapeRichText(string value) => (value ?? string.Empty).Replace("<", "<\u2060");

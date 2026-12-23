@@ -19,6 +19,8 @@ namespace ScoreSaber.Features.Leaderboards.UI {
 
         private static readonly FieldAccessor<ModalView, GameObject>.Accessor ModalBlocker =
             FieldAccessor<ModalView, GameObject>.GetAccessor("_blockerGO");
+        private static readonly FieldAccessor<ModalView, bool>.Accessor ModalShown =
+            FieldAccessor<ModalView, bool>.GetAccessor("_isShown");
         private static readonly FieldAccessor<ImageView, float>.Accessor ImageSkew =
             FieldAccessor<ImageView, float>.GetAccessor("_skew");
 
@@ -89,6 +91,19 @@ namespace ScoreSaber.Features.Leaderboards.UI {
                     }
                 }
             }
+        }
+
+        internal static void HideModal(ModalView modal, bool animated = false) {
+            if (modal == null || !modal.gameObject.activeSelf) {
+                return;
+            }
+
+            if (!animated) {
+                // Hide ignores modals that are already fading out, so an interrupted fade would leave them stuck on screen
+                ModalShown(ref modal) = true;
+            }
+
+            modal.Hide(animated);
         }
 
         internal static bool TryGetPointerPoint(RectTransform rect, PointerEventData eventData, out Vector2 point) {

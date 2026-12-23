@@ -98,20 +98,27 @@ namespace ScoreSaber.Core.BeatSaver {
 
         internal async Task DownloadAndRefresh(string hash, BeatSaverVersion version, CancellationToken cancellationToken, Action onRefreshing = null) {
             string trimmedHash = hash?.Trim() ?? string.Empty;
-            Task downloadTask;
-            lock (MapDownloadsLock) {
-                if (!MapDownloadsByHash.TryGetValue(trimmedHash, out downloadTask)) {
-                    downloadTask = DownloadAndRefreshCore(trimmedHash, version, onRefreshing, cancellationToken);
-                    MapDownloadsByHash[trimmedHash] = downloadTask;
-                }
-            }
-
-            try {
-                await downloadTask;
-            } finally {
+            while (true) {
+                Task downloadTask;
+                bool joined;
                 lock (MapDownloadsLock) {
-                    if (MapDownloadsByHash.TryGetValue(trimmedHash, out Task currentTask) && ReferenceEquals(currentTask, downloadTask)) {
-                        MapDownloadsByHash.Remove(trimmedHash);
+                    joined = MapDownloadsByHash.TryGetValue(trimmedHash, out downloadTask);
+                    if (!joined) {
+                        downloadTask = DownloadAndRefreshCore(trimmedHash, version, onRefreshing, cancellationToken);
+                        MapDownloadsByHash[trimmedHash] = downloadTask;
+                    }
+                }
+
+                try {
+                    await downloadTask;
+                    return;
+                } catch (OperationCanceledException) when (joined && !cancellationToken.IsCancellationRequested) {
+                    // the caller that started this download cancelled it, so go again with our own token
+                } finally {
+                    lock (MapDownloadsLock) {
+                        if (MapDownloadsByHash.TryGetValue(trimmedHash, out Task currentTask) && ReferenceEquals(currentTask, downloadTask)) {
+                            MapDownloadsByHash.Remove(trimmedHash);
+                        }
                     }
                 }
             }

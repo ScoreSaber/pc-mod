@@ -87,6 +87,11 @@ namespace ScoreSaber.Features.Live.Compete.UI.ViewControllers.Room.Left {
             MoveTeamOneScrollbarToLeft();
         }
 
+        protected override void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling) {
+            _profileDetailView?.Hide(false);
+            base.DidDeactivate(removedFromHierarchy, screenSystemDisabling);
+        }
+
         [UIAction("#post-parse")]
         private void Parsed() {
             if (_profileDetailView != null) {

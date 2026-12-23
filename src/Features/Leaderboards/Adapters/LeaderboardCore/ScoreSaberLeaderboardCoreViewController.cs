@@ -548,6 +548,7 @@ namespace ScoreSaber.Features.Leaderboards.Adapters.LeaderboardCore {
         }
 
         protected override void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling) {
+            _modalFlow.HideModals();
             RestorePlatformControls();
             base.DidDeactivate(removedFromHierarchy, screenSystemDisabling);
         }

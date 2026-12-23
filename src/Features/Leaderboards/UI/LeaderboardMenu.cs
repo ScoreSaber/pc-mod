@@ -73,10 +73,10 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             _animator.SettleAll(visible.Select(item => item.Row).ToArray(), 0.04f, 0.035f);
         }
 
-        internal void Hide(bool animated = false) => _modal?.Hide(animated);
+        internal void Hide(bool animated = false) => UIElements.HideModal(_modal, animated);
 
         private Action Choose(Func<Action> selected) => () => {
-            _modal.Hide(false);
+            UIElements.HideModal(_modal);
             selected()?.Invoke();
         };
 

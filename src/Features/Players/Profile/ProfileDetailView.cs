@@ -143,7 +143,7 @@ namespace ScoreSaber.Features.Players.Profile {
             if (_nameText != null) {
                 _nameText.fontStyle = FontStyles.Bold | FontStyles.Italic;
             }
-            profileModalRoot?.Hide(animated);
+            UIElements.HideModal(profileModalRoot, animated);
         }
 
         internal void UseHotReload(IDisposable hotReload) {

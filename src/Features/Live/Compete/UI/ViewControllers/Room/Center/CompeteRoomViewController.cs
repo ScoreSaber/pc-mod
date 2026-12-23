@@ -2,6 +2,7 @@ using BeatSaberMarkupLanguage.Attributes;
 using BeatSaberMarkupLanguage.Parser;
 using BeatSaberMarkupLanguage.ViewControllers;
 using HMUI;
+using ScoreSaber.Features.Leaderboards.UI;
 using ScoreSaber.Features.Live.Compete.Domain;
 using ScoreSaber.Features.Live.Compete.UI.Components;
 using System;
@@ -19,6 +20,12 @@ namespace ScoreSaber.Features.Live.Compete.UI.ViewControllers.Room.Center {
 
         [UIParams]
         private readonly BSMLParserParams _parserParams = null;
+
+        [UIComponent("organiser-prompt-modal")]
+        private readonly ModalView _organiserPromptModal = null;
+
+        [UIComponent("map-start-countdown-modal")]
+        private readonly ModalView _mapStartCountdownModal = null;
 
         [UIComponent("song-cover")]
         private readonly ImageView _songCoverImage = null;
@@ -148,6 +155,15 @@ namespace ScoreSaber.Features.Live.Compete.UI.ViewControllers.Room.Center {
             base.DidActivate(firstActivation, addedToHierarchy, screenSystemEnabling);
             BindSongPreview();
             _songPreview.RefreshVisuals();
+            if (_activePrompt != null) {
+                _parserParams.EmitEvent("show-organiser-prompt");
+            }
+        }
+
+        protected override void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling) {
+            UIElements.HideModal(_organiserPromptModal);
+            UIElements.HideModal(_mapStartCountdownModal);
+            base.DidDeactivate(removedFromHierarchy, screenSystemDisabling);
         }
 
         [UIAction("#post-parse")]
@@ -172,7 +188,9 @@ namespace ScoreSaber.Features.Live.Compete.UI.ViewControllers.Room.Center {
             promptMessage = prompt.Message;
             promptPrimary = prompt.PrimaryText;
             promptSecondary = prompt.SecondaryText;
-            _parserParams.EmitEvent("show-organiser-prompt");
+            if (isActivated) {
+                _parserParams.EmitEvent("show-organiser-prompt");
+            }
         }
 
         internal void ClearPrompt() {
@@ -216,9 +234,10 @@ namespace ScoreSaber.Features.Live.Compete.UI.ViewControllers.Room.Center {
         }
 
         private void AnswerPrompt(bool accepted) {
-            _parserParams.EmitEvent("hide-organiser-prompt");
-            PromptAnswered?.Invoke(_activePrompt, accepted);
+            CompeteOrganizerPrompt prompt = _activePrompt;
             _activePrompt = null;
+            _parserParams.EmitEvent("hide-organiser-prompt");
+            PromptAnswered?.Invoke(prompt, accepted);
         }
 
         private static string CountdownDetail(int remainingSeconds) {

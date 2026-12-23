@@ -45,7 +45,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
             LoadCurve(leaderboard).RunTask();
         }
 
-        internal void Hide(bool animated = false) => _modal?.Hide(animated);
+        internal void Hide(bool animated = false) => UIElements.HideModal(_modal, animated);
 
         private void ConfigureSlider() {
             _slider = _modal.GetComponentInChildren<RangeValuesTextSlider>(true);

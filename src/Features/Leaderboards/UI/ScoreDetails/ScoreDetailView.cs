@@ -140,9 +140,7 @@ namespace ScoreSaber.Features.Leaderboards.UI.ScoreDetails {
 
         internal void Hide(bool animated = true) {
             CancelStats();
-            if (detailModalRoot != null) {
-                detailModalRoot.Hide(animated);
-            }
+            UIElements.HideModal(detailModalRoot, animated);
         }
 
         internal void SetScoreInfo(LeaderboardScore score, LeaderboardDetails leaderboard, double accuracy, Action watchReplay, bool replayDownloading, Func<CancellationToken, Task<ScoreStatsResponse>> statsLoader = null) {

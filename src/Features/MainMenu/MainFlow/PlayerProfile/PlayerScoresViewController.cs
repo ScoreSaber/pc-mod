@@ -302,8 +302,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             CancelAction();
             CancelHeaderLoad();
             CancelDownload();
-            _searchKeyboard?.Hide(false);
-            _downloadModal?.Hide(false);
+            UIElements.HideModal(_searchKeyboard);
+            UIElements.HideModal(_downloadModal);
             _scoreDetailView?.Hide(false);
             _profileDetailView?.Hide(false);
             base.DidDeactivate(removedFromHierarchy, screenSystemDisabling);
@@ -329,7 +329,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
 
         [UIAction("open-search")]
         private void OpenSearch() {
-            _downloadModal?.Hide(false);
+            UIElements.HideModal(_downloadModal);
             _scoreDetailView?.Hide(false);
             _profileDetailView?.Hide(false);
             UIElements.ShowModal(_searchKeyboard);
@@ -371,8 +371,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
 
         [UIAction("open-rankings")]
         private void OpenRankings() {
-            _searchKeyboard?.Hide(false);
-            _downloadModal?.Hide(false);
+            UIElements.HideModal(_searchKeyboard);
+            UIElements.HideModal(_downloadModal);
             _scoreDetailView?.Hide(false);
             _profileDetailView?.Hide(false);
             RankingsSelected?.Invoke();
@@ -478,8 +478,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                 return;
             }
 
-            _searchKeyboard?.Hide(false);
-            _downloadModal?.Hide(false);
+            UIElements.HideModal(_searchKeyboard);
+            UIElements.HideModal(_downloadModal);
             _scoreDetailView?.Hide(false);
             _profileDetailView.Show();
             _profileDetailView.ShowProfile(playerId).RunTask();
@@ -501,8 +501,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
                 return;
             }
 
-            _searchKeyboard?.Hide(false);
-            _downloadModal?.Hide(false);
+            UIElements.HideModal(_searchKeyboard);
+            UIElements.HideModal(_downloadModal);
             _profileDetailView?.Hide(false);
             bool canReplay = _playsService.ReplaySource(play, _targetPlayerId) != PlayReplaySource.None;
             bool hasStats = _playsService.HasStats(play);
@@ -608,7 +608,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.PlayerProfile {
             _downloadInProgress = false;
             _downloadCoverBinding?.Load(play.Leaderboard.CoverImage);
             NotifyDownloadChanged();
-            _searchKeyboard?.Hide(false);
+            UIElements.HideModal(_searchKeyboard);
             _scoreDetailView?.Hide(false);
             _profileDetailView?.Hide(false);
             UIElements.ShowModal(_downloadModal);

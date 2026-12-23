@@ -200,8 +200,7 @@ namespace ScoreSaber.Features.Leaderboards.UI {
         internal void HideModals() {
             if (_scoreDetailView.detailModalRoot != null) {
                 AnimateParentCanvas(ref _scoreDetailView.detailModalRoot) = true;
-                _scoreDetailView.detailModalRoot.Hide(false);
-                _scoreDetailView.detailModalRoot.gameObject.SetActive(false);
+                _scoreDetailView.Hide(false);
             }
 
             _profileDetailView?.Hide(false);

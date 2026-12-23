@@ -175,7 +175,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
 
         [UIAction("open-search")]
         private void OpenSearch() {
-            _faqModal.Hide(false);
+            UIElements.HideModal(_faqModal);
             UIElements.ShowModal(_searchKeyboard);
             _searchKeyboard.GetComponent<ModalKeyboard>()?.SetText(_searchQuery);
         }
@@ -188,7 +188,7 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
 
         [UIAction("show-faq-click")]
         private void ShowFaq() {
-            _searchKeyboard?.Hide(false);
+            UIElements.HideModal(_searchKeyboard);
             UIElements.ShowModal(_faqModal);
         }
 
@@ -250,6 +250,14 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
 
         private void OnPlayerScoresSelected(string playerId) => PlayerScoresSelected?.Invoke(playerId);
 
+        protected override void DidDeactivate(bool removedFromHierarchy, bool screenSystemDisabling) {
+            UIElements.HideModal(_faqModal);
+            UIElements.HideModal(_searchKeyboard);
+            _profileDetailView?.Hide(false);
+            _realmSwitcher?.Hide(false);
+            base.DidDeactivate(removedFromHierarchy, screenSystemDisabling);
+        }
+
         protected override void OnDestroy() {
             _realms.Changed -= RealmChanged;
             if (_profileDetailView != null) {
@@ -260,8 +268,8 @@ namespace ScoreSaber.Features.MainMenu.MainFlow.GlobalLeaderboard {
         }
 
         private void ShowProfile(string playerId) {
-            _faqModal.Hide(false);
-            _searchKeyboard?.Hide(false);
+            UIElements.HideModal(_faqModal);
+            UIElements.HideModal(_searchKeyboard);
             _profileDetailView.Show();
             _profileDetailView.ShowProfile(playerId).RunTask();
         }
