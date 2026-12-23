@@ -218,6 +218,12 @@ namespace ScoreSaber.Features.SettingsMenu {
             }
         }
 
+        [UIValue("shareCustomSabers")]
+        public bool ShareCustomSabers {
+            get => _settings.Current.shareCustomSabers;
+            set => _settings.Current.shareCustomSabers = value;
+        }
+
         [UIValue("locationFilterOptions")]
         public List<object> LocationFilterOptions { get; } = new List<object> {
             "Country",

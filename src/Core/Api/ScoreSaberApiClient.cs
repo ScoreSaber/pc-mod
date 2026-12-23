@@ -4,6 +4,7 @@ using ScoreSaber.Core.Api.UploadTrust;
 using ScoreSaber.Core.Api.Generated;
 using ScoreSaber.Core.Api.Paging;
 using ScoreSaber.Core.Timing;
+using ScoreSaber.Features.CustomSabers.Domain;
 using ScoreSaber.Features.Players.Domain;
 using ScoreSaber.Features.Leaderboards.Domain;
 using ScoreSaber.Features.Realms;
@@ -77,7 +78,7 @@ namespace ScoreSaber.Core.Api {
             }
         }
 
-        public async Task<ScoreUploadResult> UploadScore(GameSession session, string uploadData, string uploadVersionHash, byte[] replay, CancellationToken cancellationToken) {
+        public async Task<ScoreUploadResult> UploadScore(GameSession session, string uploadData, string uploadVersionHash, byte[] replay, PlayedSaber saber, CancellationToken cancellationToken) {
             cancellationToken.ThrowIfCancellationRequested();
 
             if (session == null || !session.IsAuthenticated) {
@@ -101,6 +102,9 @@ namespace ScoreSaber.Core.Api {
                 var form = new WWWForm();
                 form.AddField("data", uploadData);
                 form.AddBinaryData("zr", replay, "replay.dat", "application/octet-stream");
+                if (saber != null) {
+                    form.AddField("saber", JsonConvert.SerializeObject(saber));
+                }
 
                 Dictionary<string, string> headers = UploadTrustHeaderBuilder.BuildUploadHeaders(
                     sessionId.ToString(),
@@ -338,6 +342,34 @@ namespace ScoreSaber.Core.Api {
                     await response.Stream.CopyToAsync(memoryStream, 81920, cancellationToken);
                     return memoryStream.ToArray();
                 }
+            }
+        }
+
+        public async Task<bool> AddStoredSaber(GameSession session, string name, string sha256) {
+            try {
+                await _client.AddStoredSaberAsync(sha256, new AddStoredSaberRequest { Name = name }, session.SessionId, session.SessionKey);
+                return true;
+            } catch (GeneratedApiException ex) when (ex.StatusCode == 404) {
+                return false;
+            } catch (GeneratedApiException ex) when (ex.StatusCode == 400) {
+                throw new ScoreSaberRejectedException(MapError(ex).Message, ex);
+            }
+        }
+
+        public async Task UploadSaber(GameSession session, string name, byte[] saber) {
+            var form = new WWWForm();
+            form.AddField("name", name);
+            form.AddBinaryData("saber", saber, "upload.saber", "application/octet-stream");
+
+            try {
+                await _http.PostAsync("/api/v2/sabers", form, new Dictionary<string, string> {
+                    { "x-session-id", session.SessionId },
+                    { "x-session-key", session.SessionKey }
+                });
+            } catch (HttpErrorException ex) when (ex.statusCode == 400) {
+                throw new ScoreSaberRejectedException(GetHttpErrorMessage(ex), ex);
+            } catch (HttpErrorException ex) {
+                throw new InvalidOperationException(GetHttpErrorMessage(ex), ex);
             }
         }
 

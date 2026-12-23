@@ -1,10 +1,12 @@
 using ScoreSaber.Core;
 using ScoreSaber.Core.Timing;
+using ScoreSaber.Features.CustomSabers.Domain;
 using ScoreSaber.Features.Live.Compete.Services;
 using ScoreSaber.Features.Live.Ludus.Services;
 using ScoreSaber.Features.Replays.Format;
 using ScoreSaber.Live.V1;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Zenject;
 using ReplayMetadataSource = ScoreSaber.Features.Replays.Format.Metadata;
 
@@ -29,6 +31,7 @@ namespace ScoreSaber.Features.Live.Replay {
         private ReplayMetadataSource _metadata;
         private bool _canUsePublicPresence;
         private byte[] _hsvConfig;
+        private Task<PlayedSaber> _saber;
         private StreamReplayEventBatch _pendingBatch;
         private List<ReplayExtension> _pendingExtensions;
         private ReplayEventCounts _counts;
@@ -91,6 +94,7 @@ namespace ScoreSaber.Features.Live.Replay {
             _metadata = default;
             _canUsePublicPresence = false;
             _hsvConfig = null;
+            _saber = null;
             _playerFollowRequested = false;
             _followViewerCount = 0;
             _paused = false;

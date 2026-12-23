@@ -251,9 +251,10 @@ namespace ScoreSaber.Core.Api.Generated
         /// <param name="x_upload_protocol">Upload protocol marker. Use scoresaber-upload-v2 for signed uploads.</param>
         /// <param name="data">Encrypted score payload string.</param>
         /// <param name="zr">Replay binary file data.</param>
+        /// <param name="saber">JSON description of the custom saber used for the play: its SHA-256, size and trail.</param>
         /// <returns>Score upload result</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<GameUploadResponse> UploadScoreAsync(string x_session_key, System.Guid x_session_id, string x_upload_version_hash = null, string x_upload_signature = null, string x_replay_sha256 = null, string x_upload_nonce = null, string x_upload_timestamp = null, string x_client_build_id = null, string x_upload_protocol = null, string data = null, FileParameter zr = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<GameUploadResponse> UploadScoreAsync(string x_session_key, System.Guid x_session_id, string x_upload_version_hash = null, string x_upload_signature = null, string x_replay_sha256 = null, string x_upload_nonce = null, string x_upload_timestamp = null, string x_client_build_id = null, string x_upload_protocol = null, string data = null, FileParameter zr = null, string saber = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             var client_ = _httpClient;
             var disposeClient_ = false;
@@ -310,6 +311,13 @@ namespace ScoreSaber.Core.Api.Generated
                         if (!string.IsNullOrEmpty(zr.ContentType))
                             content_zr_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse(zr.ContentType);
                         content_.Add(content_zr_, "zr", zr.FileName ?? "zr");
+                    }
+
+                    if (saber == null)
+                        throw new System.ArgumentNullException("saber");
+                    else
+                    {
+                        content_.Add(new System.Net.Http.StringContent(ConvertToString(saber, System.Globalization.CultureInfo.InvariantCulture)), "saber");
                     }
                     request_.Content = content_;
                     request_.Method = new System.Net.Http.HttpMethod("POST");
@@ -1843,6 +1851,102 @@ namespace ScoreSaber.Core.Api.Generated
         }
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Add an already stored saber to the library
+        /// </summary>
+        /// <remarks>
+        /// Lets clients skip the upload when someone has already uploaded the same file.
+        /// </remarks>
+        /// <param name="x_session_id">Game session ID from auth.</param>
+        /// <param name="x_session_key">Game session key from auth.</param>
+        /// <returns>Stored saber</returns>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<SaberResponse> AddStoredSaberAsync(string sha256, AddStoredSaberRequest body, string x_session_id = null, string x_session_key = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (sha256 == null)
+                throw new System.ArgumentNullException("sha256");
+
+            if (body == null)
+                throw new System.ArgumentNullException("body");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+
+                    if (x_session_id != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-id", ConvertToString(x_session_id, System.Globalization.CultureInfo.InvariantCulture));
+
+                    if (x_session_key != null)
+                        request_.Headers.TryAddWithoutValidation("x-session-key", ConvertToString(x_session_key, System.Globalization.CultureInfo.InvariantCulture));
+                    var json_ = Newtonsoft.Json.JsonConvert.SerializeObject(body, JsonSerializerSettings);
+                    var content_ = new System.Net.Http.StringContent(json_);
+                    content_.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("application/json");
+                    request_.Content = content_;
+                    request_.Method = new System.Net.Http.HttpMethod("PUT");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
+                    // Operation Path: "api/v2/sabers/stored/{sha256}"
+                    urlBuilder_.Append("api/v2/sabers/stored/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(sha256, System.Globalization.CultureInfo.InvariantCulture)));
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<SaberResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await response_.Content.ReadAsStringAsync().ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <returns>Detailed replay statistics for a score</returns>
         /// <exception cref="ApiException">A server side error occurred.</exception>
         public virtual async System.Threading.Tasks.Task<ScoreStatsResponse> GetScoreStatsAsync(int id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
@@ -2407,6 +2511,12 @@ namespace ScoreSaber.Core.Api.Generated
         /// </summary>
         [Newtonsoft.Json.JsonProperty("zr", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public byte[] Zr { get; set; }
+
+        /// <summary>
+        /// JSON description of the custom saber used for the play: its SHA-256, size and trail.
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("saber", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Saber { get; set; }
 
         private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
 
@@ -4835,6 +4945,44 @@ namespace ScoreSaber.Core.Api.Generated
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class SaberResponse
+    {
+        [Newtonsoft.Json.JsonProperty("saberId", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Guid SaberId { get; set; }
+
+        /// <summary>
+        /// SHA-256 hex digest of the .saber file
+        /// </summary>
+        [Newtonsoft.Json.JsonProperty("sha256", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Sha256 { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("state", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+        public SaberResponseState State { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("name", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Name { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class AddStoredSaberRequest
+    {
+        [Newtonsoft.Json.JsonProperty("name", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string Name { get; set; }
+
+        private System.Collections.Generic.IDictionary<string, object> _additionalProperties;
+
+        [Newtonsoft.Json.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class ScoreStatsResponseAverageHeadPosition
     {
         [Newtonsoft.Json.JsonProperty("x", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
@@ -6024,6 +6172,24 @@ namespace ScoreSaber.Core.Api.Generated
 
         [System.Runtime.Serialization.EnumMember(Value = @"FLAT")]
         FLAT = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.3.0.0 (NJsonSchema v11.2.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum SaberResponseState
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"QUEUED")]
+        QUEUED = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"CONVERTING")]
+        CONVERTING = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"READY")]
+        READY = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"FAILED")]
+        FAILED = 3,
 
     }
 

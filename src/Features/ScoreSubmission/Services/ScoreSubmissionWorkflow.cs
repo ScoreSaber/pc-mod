@@ -1,6 +1,8 @@
 using ScoreSaber.Core.Api;
 using ScoreSaber.Core.Gameplay;
 using ScoreSaber.Core.Platform;
+using ScoreSaber.Features.CustomSabers.Domain;
+using ScoreSaber.Features.CustomSabers.Services;
 using ScoreSaber.Features.Leaderboards.Domain;
 using ScoreSaber.Features.Leaderboards.Services;
 using ScoreSaber.Features.LocalPlays.Domain;
@@ -25,6 +27,7 @@ namespace ScoreSaber.Features.ScoreSubmission.Services {
         private readonly BeatmapScoreTimelineService _beatmapScoreTimelineService;
         private readonly ScoreUploadPayloadBuilder _payloadBuilder;
         private readonly IScoreSaberApiClient _apiClient;
+        private readonly CustomSaberSharingService _customSaberSharing;
 
         public ScoreSubmissionWorkflow(
             GameSessionService gameSessionService,
@@ -33,7 +36,8 @@ namespace ScoreSaber.Features.ScoreSubmission.Services {
             BeatmapMaxScoreCache maxScoreCache,
             BeatmapScoreTimelineService beatmapScoreTimelineService,
             ScoreUploadPayloadBuilder payloadBuilder,
-            IScoreSaberApiClient apiClient) {
+            IScoreSaberApiClient apiClient,
+            CustomSaberSharingService customSaberSharing) {
             _gameSessionService = gameSessionService;
             _replayService = replayService;
             _localPlayStore = localPlayStore;
@@ -41,6 +45,7 @@ namespace ScoreSaber.Features.ScoreSubmission.Services {
             _beatmapScoreTimelineService = beatmapScoreTimelineService;
             _payloadBuilder = payloadBuilder;
             _apiClient = apiClient;
+            _customSaberSharing = customSaberSharing;
         }
 
         internal async Task<ScoreUploadResult> SubmitScore(BeatmapLevel beatmapLevel, BeatmapKey beatmapKey, LevelCompletionResults results, float playOutcomeTime, ScoreSaberPlayOutcome? playOutcomeOverride, Action<ScoreSubmissionStatus> statusChanged) {
@@ -60,9 +65,11 @@ namespace ScoreSaber.Features.ScoreSubmission.Services {
             ScoreUploadPayload payload = _payloadBuilder.Build(beatmapLevel, beatmapKey, results, _gameSessionService.LocalPlayerInfo, outcomeTime, playOutcomeOverride);
 
             Plugin.Log.Debug($"Upload payload size: data={payload.EncryptedScoreData.Length} chars, replay={replay.Replay.Length} bytes");
-            ScoreUploadResult result = await UploadWithRetries(payload.EncryptedScoreData, payload.ScoreData.InfoHash, replay.Replay, statusChanged);
+            PlayedSaber saber = await replay.Saber;
+            ScoreUploadResult result = await UploadWithRetries(payload.EncryptedScoreData, payload.ScoreData.InfoHash, replay.Replay, saber, statusChanged);
             if (result.Success) {
                 _localPlayStore.MarkUploaded(localRecord);
+                _ = _customSaberSharing.EnsureUploaded(saber);
             }
 
             return result;
@@ -193,12 +200,12 @@ namespace ScoreSaber.Features.ScoreSubmission.Services {
 
         private static float GetPlayOutcomeTime(LevelCompletionResults results, float playOutcomeTime, float recordedFailTime) => results.levelEndStateType == LevelCompletionResults.LevelEndStateType.Failed && recordedFailTime > 0f ? recordedFailTime : playOutcomeTime;
 
-        private async Task<ScoreUploadResult> UploadWithRetries(string uploadData, string uploadVersionHash, byte[] replay, Action<ScoreSubmissionStatus> statusChanged) {
+        private async Task<ScoreUploadResult> UploadWithRetries(string uploadData, string uploadVersionHash, byte[] replay, PlayedSaber saber, Action<ScoreSubmissionStatus> statusChanged) {
             for (int attempt = 1; attempt <= MaxUploadAttempts; attempt++) {
                 Report(statusChanged, ScoreUploadStatus.Uploading, "Uploading score...");
                 Plugin.Log.Info("Attempting score upload...");
 
-                ScoreUploadResult result = await _apiClient.UploadScore(_gameSessionService.GameSession, uploadData, uploadVersionHash, replay, CancellationToken.None);
+                ScoreUploadResult result = await _apiClient.UploadScore(_gameSessionService.GameSession, uploadData, uploadVersionHash, replay, saber, CancellationToken.None);
                 if (result.Success) {
                     return result;
                 }

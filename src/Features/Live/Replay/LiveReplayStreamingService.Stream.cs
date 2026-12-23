@@ -1,8 +1,11 @@
+using Newtonsoft.Json;
 using ScoreSaber.Core;
 using ScoreSaber.Core.Gameplay;
 using ScoreSaber.Features.Replays.Format;
 using ScoreSaber.Live.V1;
 using System;
+using System.Collections.Generic;
+using System.Text;
 
 namespace ScoreSaber.Features.Live.Replay {
     internal partial class LiveReplayStreamingService {
@@ -107,7 +110,7 @@ namespace ScoreSaber.Features.Live.Replay {
 
             TrySendPlayingPresence();
             bool shouldStream = _ludus.IsInTournamentRoom || (canUsePublicPresence && _playerFollowRequested && _ludus.IsInPublicPresence);
-            if (!shouldStream) {
+            if (!shouldStream || !_saber.IsCompleted) {
                 return;
             }
 
@@ -129,7 +132,7 @@ namespace ScoreSaber.Features.Live.Replay {
                     GameSessionId = _ludus.GameSessionId,
                     Features = { ReplayFeature.ReplayFeatureSpectatorCatchup },
                     ReplayMetadata = StreamMetadata(),
-                    ReplayExtensions = ToReplayExtensions(ReplayExtensionPayloads.CreateStartExtensions(_metadata, _hsvConfig))
+                    ReplayExtensions = ToReplayExtensions(StartExtensions())
                 }
             };
             if (!_ludus.SendReplayPacket(startPacket)) {
@@ -142,6 +145,15 @@ namespace ScoreSaber.Features.Live.Replay {
             if (_paused) {
                 PublishPauseState(_lastPauseSongTime);
             }
+        }
+
+        private List<ReplayExtensionEntry> StartExtensions() {
+            List<ReplayExtensionEntry> extensions = ReplayExtensionPayloads.CreateStartExtensions(_metadata, _hsvConfig);
+            if (_saber.Result != null) {
+                extensions.Add(new ReplayExtensionEntry(ReplayExtensionPayloads.CustomSaberExtension, 1, Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(_saber.Result))));
+            }
+
+            return extensions;
         }
 
         private void TrySendPlayingPresence() {

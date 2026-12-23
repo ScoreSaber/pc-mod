@@ -1,7 +1,9 @@
 using ScoreSaber.Core;
+using ScoreSaber.Features.CustomSabers.Domain;
 using ScoreSaber.Features.Replays.Format;
 using ScoreSaber.Live.V1;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using ReplayComboEventSource = ScoreSaber.Features.Replays.Format.ComboEvent;
 using ReplayEnergyEventSource = ScoreSaber.Features.Replays.Format.EnergyEvent;
 using ReplayHeightEventSource = ScoreSaber.Features.Replays.Format.HeightEvent;
@@ -13,10 +15,11 @@ using ReplayScoreEventSource = ScoreSaber.Features.Replays.Format.ScoreEvent;
 
 namespace ScoreSaber.Features.Live.Replay {
     internal partial class LiveReplayStreamingService {
-        internal void Begin(ReplayMetadataSource metadata, byte[] hsvConfig) {
+        internal void Begin(ReplayMetadataSource metadata, byte[] hsvConfig, Task<PlayedSaber> saber) {
             _metadata = metadata;
             _canUsePublicPresence = CanUsePublicPresenceForCurrentLevel();
             _hsvConfig = hsvConfig;
+            _saber = saber;
             _paused = false;
             _lastPauseSongTime = 0f;
             _lastStreamSongTime = 0f;

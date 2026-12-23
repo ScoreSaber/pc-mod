@@ -1,5 +1,6 @@
 ﻿using ScoreSaber.Core.Presentation;
 using ScoreSaber.Core.Timing;
+using ScoreSaber.Features.CustomSabers.Services;
 using ScoreSaber.Features.Live.Compete.Services;
 using ScoreSaber.Features.Live.Replay;
 using ScoreSaber.Features.LocalPlays.Services;
@@ -21,6 +22,7 @@ namespace ScoreSaber.Core {
             Container.Bind<ReplayFileCodec>().AsSingle();
             Container.Bind<LocalPlayStore>().AsSingle();
             Container.Bind<PendingReplayLaunchService>().AsSingle();
+            Container.Bind<SelectedSaberResolver>().AsSingle();
             Container.Bind<ReplayService>().AsSingle().NonLazy();
             Container.Bind<CompeteGameplayState>().AsSingle();
             Container.Bind<CompeteGameplayControl>().AsSingle();

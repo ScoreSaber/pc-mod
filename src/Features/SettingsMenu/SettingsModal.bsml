@@ -53,6 +53,7 @@
 						<toggle-setting text='Override handedness' value='replayOverrideHandedness' apply-on-change='true' hover-hint='This might break replays with modded requirements!'/>
 						<toggle-setting text='Use Recorded Player Settings' value='useRecordedPlayerSettings' apply-on-change='true' hover-hint='Use recorded colors, jump distance, environment, lights, and arc preferences when available.' />
 						<toggle-setting text='Share HSV Profile' value='shareHsvProfiles' bind-value='true' apply-on-change='true' hover-hint='Include your selected HitScoreVisualizer profile in replay files and live streams.' />
+						<toggle-setting text='Share Custom Saber' value='shareCustomSabers' apply-on-change='true' hover-hint='Upload the sabers you play with and show them on your ScoreSaber replays. Delete them any time in your ScoreSaber website settings.' />
 						<slider-setting show-buttons='true' increment='0.1' min='60' max='120' text='Camera FOV' value='replayCameraFOV' apply-on-change='true' hover-hint='This only applies to the base game camera!' />
 						<slider-setting show-buttons='true' increment='0.1' min='-180' max='180'  text='X Rot' value='currentXValueRotation' apply-on-change='true' />
 						<slider-setting show-buttons='true' increment='0.01' min='-10' max='10'  text='X Offset' value='currentXValueOffset' apply-on-change='true' />

@@ -333,6 +333,7 @@ internal static class Operations {
         new("/api/v2/live/player/tournaments/{tournamentId}/rooms", "get", "ListLivePlayerRooms", null, "LivePlayerRoomSummary", injectGameSessionHeaders: true),
         new("/api/v2/live/player/tournaments/{tournamentId}/rooms/{matchId}", "get", "GetLivePlayerRoom", null, "LivePlayerRoomDetails", injectGameSessionHeaders: true),
         new("/api/v2/live/player/rooms/by-invite-code/{inviteCode}", "get", "GetLivePlayerRoomByInviteCode", null, "LivePlayerRoomDetails", injectGameSessionHeaders: true),
+        new("/api/v2/sabers/stored/{sha256}", "put", "AddStoredSaber", "AddStoredSaberRequest", "SaberResponse", injectGameSessionHeaders: true),
         new("/api/v2/scores/{id}/stats", "get", "GetScoreStats", null, "ScoreStatsResponse"),
         new("/api/v2/scores/{id}/replay", "get", "DownloadReplay", null, null),
     };

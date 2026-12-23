@@ -1,4 +1,5 @@
-﻿using ScoreSaber.Features.Replays.Format;
+﻿using ScoreSaber.Features.CustomSabers.Domain;
+using ScoreSaber.Features.Replays.Format;
 using System;
 using System.Threading.Tasks;
 
@@ -56,7 +57,7 @@ namespace ScoreSaber.Features.Replays {
                 if (ReferenceEquals(_replayRecorder, recorder)) {
                     ReplaySerialized?.Invoke(serializedReplay);
                 }
-                return new ReplaySerializationResult(serializedReplay, replayFile, failTime);
+                return new ReplaySerializationResult(serializedReplay, replayFile, failTime, recorder.Saber);
             } finally {
                 ClearRecorder(recorder);
             }
@@ -70,14 +71,16 @@ namespace ScoreSaber.Features.Replays {
     }
 
     internal class ReplaySerializationResult {
-        internal ReplaySerializationResult(byte[] replay, ReplayFile replayFile, float failTime) {
+        internal ReplaySerializationResult(byte[] replay, ReplayFile replayFile, float failTime, Task<PlayedSaber> saber) {
             Replay = replay;
             ReplayFile = replayFile;
             FailTime = failTime;
+            Saber = saber;
         }
 
         internal byte[] Replay { get; }
         internal ReplayFile ReplayFile { get; }
         internal float FailTime { get; }
+        internal Task<PlayedSaber> Saber { get; }
     }
 }

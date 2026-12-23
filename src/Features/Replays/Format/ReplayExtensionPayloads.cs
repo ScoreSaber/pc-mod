@@ -11,6 +11,7 @@ namespace ScoreSaber.Features.Replays.Format {
         internal const string WallEventsExtension = "scoresaber.wall-events";
         internal const string ControllerOffsetsExtension = "scoresaber.controller-offsets";
         internal const string HsvConfigExtension = "scoresaber.hsv-config";
+        internal const string CustomSaberExtension = "scoresaber.custom-saber";
 
         private delegate int WriteItem<T>(T value, MemoryStream outputStream);
 

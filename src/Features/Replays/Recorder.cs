@@ -1,9 +1,12 @@
 ﻿using ScoreSaber.Core.Configuration;
+using ScoreSaber.Features.CustomSabers.Domain;
+using ScoreSaber.Features.CustomSabers.Services;
 using ScoreSaber.Features.Live.Replay;
 using ScoreSaber.Features.Replays.Format;
 using ScoreSaber.Features.Replays.Recorders;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Zenject;
 
 namespace ScoreSaber.Features.Replays {
@@ -18,6 +21,7 @@ namespace ScoreSaber.Features.Replays {
         private readonly PauseEventRecorder _pauseEventRecorder;
         private readonly WallEventRecorder _wallEventRecorder;
         private readonly HsvConfigRecorder _hsvConfigRecorder;
+        private readonly SelectedSaberResolver _selectedSaber;
         private readonly LiveReplayStreamingService _liveReplayStreamingService;
         private readonly SettingsService _settings;
         private readonly IGamePause _gamePause;
@@ -25,8 +29,9 @@ namespace ScoreSaber.Features.Replays {
         private byte[] _hsvConfig;
 
         internal string Id { get; }
+        internal Task<PlayedSaber> Saber { get; private set; }
 
-        public Recorder(PoseRecorder poseRecorder, MetadataRecorder metadataRecorder, NoteEventRecorder noteEventRecorder, ScoreEventRecorder scoreEventRecorder, HeightEventRecorder heightEventRecorder, EnergyEventRecorder energyEventRecorder, PauseEventRecorder pauseEventRecorder, WallEventRecorder wallEventRecorder, HsvConfigRecorder hsvConfigRecorder, ReplayService replayService, LiveReplayStreamingService liveReplayStreamingService, SettingsService settings, [InjectOptional] IGamePause gamePause, [InjectOptional] AudioTimeSyncController audioTimeSyncController) {
+        public Recorder(PoseRecorder poseRecorder, MetadataRecorder metadataRecorder, NoteEventRecorder noteEventRecorder, ScoreEventRecorder scoreEventRecorder, HeightEventRecorder heightEventRecorder, EnergyEventRecorder energyEventRecorder, PauseEventRecorder pauseEventRecorder, WallEventRecorder wallEventRecorder, HsvConfigRecorder hsvConfigRecorder, SelectedSaberResolver selectedSaber, ReplayService replayService, LiveReplayStreamingService liveReplayStreamingService, SettingsService settings, [InjectOptional] IGamePause gamePause, [InjectOptional] AudioTimeSyncController audioTimeSyncController) {
 
             _poseRecorder = poseRecorder;
             _replayService = replayService;
@@ -38,6 +43,7 @@ namespace ScoreSaber.Features.Replays {
             _pauseEventRecorder = pauseEventRecorder;
             _wallEventRecorder = wallEventRecorder;
             _hsvConfigRecorder = hsvConfigRecorder;
+            _selectedSaber = selectedSaber;
             _liveReplayStreamingService = liveReplayStreamingService;
             _settings = settings;
             _gamePause = gamePause;
@@ -50,8 +56,9 @@ namespace ScoreSaber.Features.Replays {
         public void Initialize() {
 
             _replayService.NewPlayStarted(this);
+            Saber = _settings.Current.shareCustomSabers ? _selectedSaber.Identify() : Task.FromResult<PlayedSaber>(null);
             _hsvConfig = _settings.Current.shareHsvProfiles ? _hsvConfigRecorder.Export() : null;
-            _liveReplayStreamingService.Begin(_metadataRecorder.Export(), _hsvConfig);
+            _liveReplayStreamingService.Begin(_metadataRecorder.Export(), _hsvConfig, Saber);
             if (_gamePause != null) {
                 _gamePause.didPauseEvent += GamePauseDidPauseEvent;
                 _gamePause.didResumeEvent += GamePauseDidResumeEvent;

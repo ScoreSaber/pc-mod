@@ -29,7 +29,8 @@ namespace ScoreSaber.Core.Configuration {
         public bool replayCameraSmoothing { get; set; }
         public bool replayOverrideHandedness { get; set; }
         public bool useRecordedPlayerSettings { get; set; }
-        public bool shareHsvProfiles { get; set; } = false;
+        public bool shareHsvProfiles { get; set; } = true;
+        public bool shareCustomSabers { get; set; } = false;
         public bool publicLivePresenceOptOut { get; set; } = false;
         public bool liveChatOverlayEnabled { get; set; } = true;
         public bool liveChatOverlayAlwaysShow { get; set; } = false;
@@ -74,7 +75,8 @@ namespace ScoreSaber.Core.Configuration {
             replayCameraSmoothing = true;
             replayOverrideHandedness = false;
             useRecordedPlayerSettings = true;
-            shareHsvProfiles = false;
+            shareHsvProfiles = true;
+            shareCustomSabers = false;
             publicLivePresenceOptOut = false;
             liveChatOverlayEnabled = true;
             liveChatOverlayAlwaysShow = false;
